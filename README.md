@@ -851,7 +851,7 @@ the commit that removed it.
 
 ### erb_lint
 
-**40 of 379** applications use `erb_lint` directly. 7 dropped it and now use Herb, and 22 run both.
+**40 of 379** applications use `erb_lint` directly. 7 dropped it and now use Herb, and 23 run both.
 
 > History could not be searched in 97 repositories, so the dropped and migrated counts are lower bounds.
 
@@ -872,7 +872,7 @@ the commit that removed it.
 - [licketysplit](https://github.com/raghubetina/licketysplit/tree/653a98432b4e5fff2416c9dcc7931d8238522ece): Adopted `erb_lint` in 2025, still using it 12 months later, started Herb in 2025.
   [2025-11-16](https://github.com/raghubetina/licketysplit/commit/0397f780489185fcdc4101b4f23a88c98e685fdd "added Gemfile") · [herb 2025-11-16](https://github.com/raghubetina/licketysplit/commit/0397f780489185fcdc4101b4f23a88c98e685fdd "first seen in Gemfile")
 
-**Running both** (22)
+**Running both** (23)
 
 - [consuldemocracy](https://github.com/consuldemocracy/consuldemocracy/tree/6e00be91eee0acd66042115db178c2e9070f780a): Adopted `erb_lint` in 2019, still using it 7 years later, started Herb in 2026.
   [2019-03-02](https://github.com/consuldemocracy/consuldemocracy/commit/f30afab9e3963586c1323aa55d80c30ddc16f058 "added .erb-lint.yml") · gem `0.9.0` · `.erb_lint.yml` · [herb 2026-10-06](https://github.com/consuldemocracy/consuldemocracy/commit/9754129968b3abcbf4c0ec958e9985f1e2a6fd75 "first seen in package.json")
@@ -916,10 +916,12 @@ the commit that removed it.
   [2026-03-30](https://github.com/sebaherrera07/jira-project-estimator/commit/ae6911257dddc0c1b6b892d4461438fc49110b67 "added .erb_lint.yml") · `.erb_lint.yml` · [herb 2026-03-30](https://github.com/sebaherrera07/jira-project-estimator/commit/28dd823458428b399f813539bce872eba3cfe489 "first seen in Gemfile")
 - [f2](https://github.com/dreikanter/f2/tree/662fea19535ebdd445d0bec520aace6d94560d81): Adopted `erb_lint` in 2026, still using it 6 months later, started Herb in 2026.
   [2026-05-13](https://github.com/dreikanter/f2/commit/fceaf3fd3367eed73c960d2d19956a4a29276719 "added .erb_lint.yml") · `.erb_lint.yml` · [herb 2026-06-20](https://github.com/dreikanter/f2/commit/51cce61ee4f8ef388aa2c3c2cdfbd038d14b3769 "first seen in .herb.yml")
+- [butterflown](https://github.com/dschmura/butterflown/tree/4630c6fef668c33a40e5a333e44afd4e762d0822): Adopted `erb_lint` in 2026, still using it 4 months later, started Herb in 2026.
+  [2026-07-14](https://github.com/dschmura/butterflown/commit/801065af20ba8f55c4e0da5411245484696fbbef "added Gemfile") · gem `0.9.0` · `.erb_lint.yml` · [herb 2026-07-14](https://github.com/dschmura/butterflown/commit/801065af20ba8f55c4e0da5411245484696fbbef "first seen in Gemfile")
 - [neighbourly](https://github.com/sofiabesenski4/neighbourly/tree/bfcc21279618f48637c4a8e87c2a124fe6b726f0): Adopted `erb_lint` in 2026, still using it 2 months later, started Herb in 2026.
   [2026-09-30](https://github.com/sofiabesenski4/neighbourly/commit/81ee758b5b96d8dee2c45df1e8f537b24bfb5ccd "added Gemfile") · gem `0.9.0` · [herb 2026-09-30](https://github.com/sofiabesenski4/neighbourly/commit/81ee758b5b96d8dee2c45df1e8f537b24bfb5ccd "first seen in Gemfile")
 
-**Still on erb_lint** (18)
+**Still on erb_lint** (17)
 
 - [publify](https://github.com/publify/publify/tree/aea9fdbbcb40cf67574d6cac71d1d04b39095998): Adopted `erb_lint` in 2018, still using it 7 years later.
   [2018-12-30](https://github.com/publify/publify/commit/12cb58660970a90f74b7f8e8a9ba8ce74b10583f "added .erb-lint.yml") · `.erb-lint.yml`
@@ -951,8 +953,6 @@ the commit that removed it.
   [2025-06-09](https://github.com/MarkUsProject/Markus/commit/ab3637bac2b511d736276cb19dda4d3e6950b95f "added .erb_lint.yml") · gem `0.9.0` · `.erb_lint.yml`
 - [annict](https://github.com/annict/annict/tree/efddcb94c8d8a2d6c437601701923425cb6254ec): Adopted `erb_lint` in 2025, still using it 12 months later.
   [2025-11-29](https://github.com/annict/annict/commit/1afb57063803b033eb77d0a5c47efa333cc95f8a "added Gemfile") · gem `0.8.0` · `.erb_lint.yml`
-- [butterflown](https://github.com/dschmura/butterflown/tree/4630c6fef668c33a40e5a333e44afd4e762d0822): Adopted `erb_lint` in 2026, still using it 4 months later.
-  [2026-07-14](https://github.com/dschmura/butterflown/commit/801065af20ba8f55c4e0da5411245484696fbbef "added Gemfile") · gem `0.9.0` · `.erb_lint.yml`
 - [lalabase](https://github.com/lalabase/lalabase/tree/33c132d7daaa6e2a826e2d8f1205a19bc6b7a1cc): Adopted `erb_lint` in 2026, still using it 1 month later.
   [2026-10-12](https://github.com/lalabase/lalabase/commit/c8f6e4acf5deca9444ea3b87c75251c9246e8ec4 "added Gemfile") · gem `0.9.0` · `.erb-lint.yml`
 - [website](https://github.com/crimethinc/website/tree/2448e91c68091662fa6ad59152650a0bc1ddee0e): Uses `erb_lint`.
