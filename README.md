@@ -9,9 +9,9 @@ Every application is pinned to an exact commit, so results are reproducible acro
 
 | Corpus | |
 | --- | --- |
-| Applications and engines | **380** |
-| `.erb`, `.rhtml` and `.herb` files in `erb/` | **44,326** from 313 apps |
-| Size of `erb/` | ~69 MB |
+| Applications and engines | **381** |
+| `.erb`, `.rhtml` and `.herb` files in `erb/` | **44,970** from 314 apps |
+| Size of `erb/` | ~70 MB |
 | Excluded pending license review | 67 apps |
 
 <!-- corpus:stats:end -->
@@ -222,7 +222,7 @@ cannot make a comparison silently measure the same Herb twice.
 
 ### Herb
 
-**160 of 380** applications use Herb: `herb` 105, `@herb-tools/linter` 65, `@herb-tools/formatter` 39, `.herb.yml` 119, `.herb/` 3.
+**161 of 381** applications use Herb: `herb` 106, `@herb-tools/linter` 65, `@herb-tools/formatter` 39, `.herb.yml` 119, `.herb/` 3.
 
 | App | Component | Version | Dependency | Adopted |
 | --- | --- | --- | --- | --- |
@@ -349,6 +349,8 @@ cannot make a comparison silently measure the same Herb twice.
 |  |  |  |  |  |
 | [digibujo](https://github.com/spacepolice10/digibujo/tree/1ccba0b458427cbd9f82dcd93edeb6736a870b09) | herb | 0.10.2 | explicit | [2026-03-09](https://github.com/spacepolice10/digibujo/commit/8127cf464e7996390a3f96b4e39e1ad3cf4c68f4 "first seen in Gemfile") |
 |  | .herb.yml | 0.10.3 | – | [2026-07-16](https://github.com/spacepolice10/digibujo/commit/8f683320be67157b760b2b962a7091f29924236a "first seen in .herb.yml") |
+|  |  |  |  |  |
+| [e621ng](https://github.com/e621ng/e621ng/tree/8c1dc9b454f496df88a91b757e2a3ae764486e56) | herb | 0.11.2 | transitive | [2026-11-06](https://github.com/e621ng/e621ng/commit/2f94589ec2c0af713f405cec3dbd3c43a9c1f548 "first seen in Gemfile.lock") |
 |  |  |  |  |  |
 | [EI_PointOfSale](https://github.com/calmacleod/EI_PointOfSale/tree/65e037dd346ea92091bf89e1b585adde81b57d3b) | herb | 0.11.1 | explicit | [2026-02-14](https://github.com/calmacleod/EI_PointOfSale/commit/9104f80acc4b3c42ddda22d444e9e0cf51532608 "first seen in Gemfile") |
 |  | linter | latest | explicit | [2026-02-14](https://github.com/calmacleod/EI_PointOfSale/commit/fe3c278a797a48e3de0fac5b3cc060c6d777d7a7 "first seen in package.json") |
@@ -719,7 +721,7 @@ cannot make a comparison silently measure the same Herb twice.
 
 ### ReActionView
 
-**30 of 380** applications use ReActionView: `reactionview` 30.
+**30 of 381** applications use ReActionView: `reactionview` 30.
 
 | App | Component | Version | Dependency | Adopted |
 | --- | --- | --- | --- | --- |
@@ -789,20 +791,20 @@ cannot make a comparison silently measure the same Herb twice.
 xychart
   title "Cumulative adoption, by project"
   x-axis ["2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]
-  y-axis "Apps" 0 --> 161
-  line [3, 8, 16, 23, 35, 48, 56, 67, 83, 94, 106, 114, 128, 136, 142, 155, 159, 160]
+  y-axis "Apps" 0 --> 162
+  line [3, 8, 16, 23, 35, 48, 56, 67, 83, 94, 106, 114, 128, 136, 142, 155, 160, 161]
   line [0, 0, 6, 10, 17, 17, 18, 19, 21, 22, 22, 24, 25, 27, 28, 29, 30, 30]
 ```
 
-Herb 160 · ReActionView 30
+Herb 161 · ReActionView 30
 
 ### Herb releases in use
 
 ```mermaid
 pie showData
-  title Herb releases across 102 apps
+  title Herb releases across 103 apps
   "0.11.3" : 1
-  "0.11.2" : 46
+  "0.11.2" : 47
   "0.11.1" : 20
   "0.11.0" : 10
   "0.10.4" : 1
@@ -854,7 +856,7 @@ the commit that removed it.
 
 ### erb_lint
 
-**41 of 380** applications use `erb_lint` directly. 7 dropped it and now use Herb, and 24 run both.
+**41 of 381** applications use `erb_lint` directly. 7 dropped it and now use Herb, and 24 run both.
 
 > History could not be searched in 97 repositories, so the dropped and migrated counts are lower bounds.
 
@@ -965,7 +967,7 @@ the commit that removed it.
 
 ### better_html
 
-**9 of 380** applications use `better_html` directly. 4 dropped it and now use Herb, and 6 run both.
+**9 of 381** applications use `better_html` directly. 4 dropped it and now use Herb, and 6 run both.
 
 > History could not be searched in 100 repositories, so the dropped and migrated counts are lower bounds.
 
@@ -1006,7 +1008,7 @@ the commit that removed it.
 
 ### erb-formatter
 
-**5 of 380** applications use `erb-formatter` directly. 6 dropped it and now use Herb, and 4 run both.
+**5 of 381** applications use `erb-formatter` directly. 6 dropped it and now use Herb, and 4 run both.
 
 > History could not be searched in 97 repositories, so the dropped and migrated counts are lower bounds.
 

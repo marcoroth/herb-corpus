@@ -1,0 +1,77 @@
+<title><%= get_title %></title>
+<%= render "layouts/favicon" %>
+<meta name="theme-color" content="#00549e">
+<meta name="RATING" content="RTA-5042-1996-1400-1577-RTA" />
+<link rel="top" title="<%= Danbooru.config.app_name %>" href="/">
+<%= csrf_meta_tag %>
+<% unless disable_mobile_mode? %>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+<% end %>
+
+<% if CurrentUser.user.blacklisted_tags.present? %>
+  <meta name="blacklisted-tags" content="<%= CurrentUser.user.blacklisted_tags.split(/(?:\r|\n)+/).to_json %>">
+  <meta name="blacklist-users" content="<%= CurrentUser.blacklist_users? %>">
+<% else %>
+  <meta name="blacklisted-tags" content="[]">
+  <meta name="blacklist-users" content="false">
+<% end %>
+
+<%# Data for autocomplete %>
+<meta name="metatags" content="<%= TagQuery::METATAGS.to_json %>">
+<meta name="order-metatags" content="<%= TagQuery::ORDER_METATAGS_AUTOCOMPLETE.to_json %>">
+<meta name="tag-categories" content="<%= TagCategory::MAPPING.keys.to_json %>">
+<meta name="tag-category-ids" content="<%= TagCategory::CANONICAL_MAPPING.to_json %>">
+
+<%# Site configuration for JavaScript %>
+<script type="text/plain" id="site-settings" data-encoding="base64"><%= site_settings_base64 %></script>
+<script type="text/plain" id="site-user" data-encoding="base64"><%= site_user_base64 %></script>
+
+<% if CurrentUser.user.custom_style.present? %>
+  <%= stylesheet_link_tag custom_style_users_path(md5: Digest::MD5.hexdigest(CurrentUser.user.custom_style)), media: "screen", nonce: true %>
+<% end %>
+
+<% if flash[:notice] =~ /error/i %>
+  <meta name="errors" content="true">
+<% end %>
+<%= auto_discovery_link_tag :atom, posts_path(format: "atom", tags: params[:tags].is_a?(String) ? params[:tags] : nil) %>
+
+<%= vite_stylesheet_tag "styles" %>
+<%= vite_javascript_tag "application.ts", nonce: content_security_policy_nonce, defer: false %>
+<%= vite_script_for_controller %>
+<%= vite_script_for_controller_and_action %>
+<%= vite_javascript_tag "finalize.ts", nonce: content_security_policy_nonce, defer: true %>
+
+<script type="application/ld+json">
+{
+  "@context": "http://schema.org",
+  "@type": "WebSite",
+  "url" : "<%= root_url %>",
+  "potentialAction": [{
+    "@type": "SearchAction",
+    "target": "<%= posts_url %>?tags={search_term_string}",
+    "query-input": "required name=search_term_string"
+  }]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "http://schema.org",
+  "@type": "WebSite",
+  "name": "<%= Danbooru.config.app_name %>",
+  "alternateName": "<%= Danbooru.config.description %>",
+  "url" : "<%= root_url %>"
+}
+</script>
+
+<%# Inline so that nothing flashes before the stylesheet loads. The blacklist removes the class once a post is classified. %>
+<style>
+  .blacklistable { visibility: hidden !important; }
+</style>
+<noscript>
+  <style>
+    .blacklistable { visibility: visible !important; }
+  </style>
+</noscript>
+
+<%= raw Danbooru.config.custom_html_header_content %>
+<%= yield :html_header %>
