@@ -9,8 +9,8 @@ Every application is pinned to an exact commit, so results are reproducible acro
 
 | Corpus | |
 | --- | --- |
-| Applications and engines | **379** |
-| `.erb`, `.rhtml` and `.herb` files in `erb/` | **44,171** from 312 apps |
+| Applications and engines | **380** |
+| `.erb`, `.rhtml` and `.herb` files in `erb/` | **44,326** from 313 apps |
 | Size of `erb/` | ~69 MB |
 | Excluded pending license review | 67 apps |
 
@@ -222,7 +222,7 @@ cannot make a comparison silently measure the same Herb twice.
 
 ### Herb
 
-**159 of 379** applications use Herb: `herb` 104, `@herb-tools/linter` 65, `@herb-tools/formatter` 39, `.herb.yml` 119, `.herb/` 3.
+**160 of 380** applications use Herb: `herb` 105, `@herb-tools/linter` 65, `@herb-tools/formatter` 39, `.herb.yml` 119, `.herb/` 3.
 
 | App | Component | Version | Dependency | Adopted |
 | --- | --- | --- | --- | --- |
@@ -318,6 +318,8 @@ cannot make a comparison silently measure the same Herb twice.
 | [consuldemocracy](https://github.com/consuldemocracy/consuldemocracy/tree/6e00be91eee0acd66042115db178c2e9070f780a) | herb | 0.11.1 | explicit | [2026-10-06](https://github.com/consuldemocracy/consuldemocracy/commit/9754129968b3abcbf4c0ec958e9985f1e2a6fd75 "first seen in Gemfile") |
 |  | linter | =0.11.0 | explicit | [2026-10-06](https://github.com/consuldemocracy/consuldemocracy/commit/9754129968b3abcbf4c0ec958e9985f1e2a6fd75 "first seen in package.json") |
 |  | .herb.yml | 0.11.0 | – | [2026-10-06](https://github.com/consuldemocracy/consuldemocracy/commit/9754129968b3abcbf4c0ec958e9985f1e2a6fd75 "first seen in .herb.yml") |
+|  |  |  |  |  |
+| [content-block-manager](https://github.com/alphagov/content-block-manager/tree/b6ecb8ffc3d883d3ccadba502cc866f5de42a22e) | herb | 0.11.3 | transitive | [2026-12-04](https://github.com/alphagov/content-block-manager/commit/64d9ab42df111eb7a360a18670bf2fb79e90b463 "first seen in Gemfile.lock") |
 |  |  |  |  |  |
 | [Contribute-On-Rails](https://github.com/Nandosts/Contribute-On-Rails/tree/454ac41e56c841dba13c89b8b705c8d4a0c2a2fc) | herb | 0.10.1 | explicit | [2026-05-17](https://github.com/Nandosts/Contribute-On-Rails/commit/04a1942ad02462922c89f12ee92cfdca51ca300a "first seen in Gemfile") |
 |  | .herb.yml | 0.10.1 | – | [2026-05-17](https://github.com/Nandosts/Contribute-On-Rails/commit/04a1942ad02462922c89f12ee92cfdca51ca300a "first seen in .herb.yml") |
@@ -717,7 +719,7 @@ cannot make a comparison silently measure the same Herb twice.
 
 ### ReActionView
 
-**30 of 379** applications use ReActionView: `reactionview` 30.
+**30 of 380** applications use ReActionView: `reactionview` 30.
 
 | App | Component | Version | Dependency | Adopted |
 | --- | --- | --- | --- | --- |
@@ -786,19 +788,20 @@ cannot make a comparison silently measure the same Herb twice.
 ```mermaid
 xychart
   title "Cumulative adoption, by project"
-  x-axis ["2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]
-  y-axis "Apps" 0 --> 160
-  line [3, 8, 16, 23, 35, 48, 56, 67, 83, 94, 106, 114, 128, 136, 142, 155, 159]
-  line [0, 0, 6, 10, 17, 17, 18, 19, 21, 22, 22, 24, 25, 27, 28, 29, 30]
+  x-axis ["2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]
+  y-axis "Apps" 0 --> 161
+  line [3, 8, 16, 23, 35, 48, 56, 67, 83, 94, 106, 114, 128, 136, 142, 155, 159, 160]
+  line [0, 0, 6, 10, 17, 17, 18, 19, 21, 22, 22, 24, 25, 27, 28, 29, 30, 30]
 ```
 
-Herb 159 · ReActionView 30
+Herb 160 · ReActionView 30
 
 ### Herb releases in use
 
 ```mermaid
 pie showData
-  title Herb releases across 101 apps
+  title Herb releases across 102 apps
+  "0.11.3" : 1
   "0.11.2" : 46
   "0.11.1" : 20
   "0.11.0" : 10
@@ -851,7 +854,7 @@ the commit that removed it.
 
 ### erb_lint
 
-**40 of 379** applications use `erb_lint` directly. 7 dropped it and now use Herb, and 23 run both.
+**41 of 380** applications use `erb_lint` directly. 7 dropped it and now use Herb, and 24 run both.
 
 > History could not be searched in 97 repositories, so the dropped and migrated counts are lower bounds.
 
@@ -872,7 +875,7 @@ the commit that removed it.
 - [licketysplit](https://github.com/raghubetina/licketysplit/tree/653a98432b4e5fff2416c9dcc7931d8238522ece): Adopted `erb_lint` in 2025, still using it 12 months later, started Herb in 2025.
   [2025-11-16](https://github.com/raghubetina/licketysplit/commit/0397f780489185fcdc4101b4f23a88c98e685fdd "added Gemfile") · [herb 2025-11-16](https://github.com/raghubetina/licketysplit/commit/0397f780489185fcdc4101b4f23a88c98e685fdd "first seen in Gemfile")
 
-**Running both** (23)
+**Running both** (24)
 
 - [consuldemocracy](https://github.com/consuldemocracy/consuldemocracy/tree/6e00be91eee0acd66042115db178c2e9070f780a): Adopted `erb_lint` in 2019, still using it 7 years later, started Herb in 2026.
   [2019-03-02](https://github.com/consuldemocracy/consuldemocracy/commit/f30afab9e3963586c1323aa55d80c30ddc16f058 "added .erb-lint.yml") · gem `0.9.0` · `.erb_lint.yml` · [herb 2026-10-06](https://github.com/consuldemocracy/consuldemocracy/commit/9754129968b3abcbf4c0ec958e9985f1e2a6fd75 "first seen in package.json")
@@ -910,6 +913,8 @@ the commit that removed it.
   [2025-03-01](https://github.com/seahal/umaxica-apps-jit-global/commit/182b79dffd0c2ee758d0b452ac2201eb658f64b9 "added Gemfile") · gem `0.9.0` · `.erb_lint.yml` · [herb 2026-08-27](https://github.com/seahal/umaxica-apps-jit-global/commit/78c230958653fcea0d60628f4a13b09941abe011 "first seen in Gemfile.lock")
 - [ilv-store](https://github.com/lesm/ilv-store/tree/8a4c582fc7a04057c03a30ed7b15a5d4b3138d57): Adopted `erb_lint` in 2025, still using it 20 months later, started Herb in 2025.
   [2025-03-18](https://github.com/lesm/ilv-store/commit/b130bd4378d6e93cd55db14cfeb8b73760e4823d "added Gemfile") · gem `0.9.0` · `.erb_lint.yml` · [herb 2025-12-11](https://github.com/lesm/ilv-store/commit/071caeb4e38171f76b1b1fc0ccea4ea1652c1fad "first seen in .herb.yml")
+- [content-block-manager](https://github.com/alphagov/content-block-manager/tree/b6ecb8ffc3d883d3ccadba502cc866f5de42a22e): Adopted `erb_lint` in 2025, still using it 15 months later, started Herb in 2026.
+  [2025-08-18](https://github.com/alphagov/content-block-manager/commit/65bc664f8009e37e1bf9bdb6b8e1381ce3e19f72 "added Gemfile") · gem `0.9.0` · `.erb_lint.yml` · [herb 2026-12-04](https://github.com/alphagov/content-block-manager/commit/64d9ab42df111eb7a360a18670bf2fb79e90b463 "first seen in Gemfile.lock")
 - [ProPro](https://github.com/hackerspacemmu/ProPro/tree/5feca73dc53dc26f1c5889bdd9360e9bdcb2f75b): Adopted `erb_lint` in 2025, still using it 11 months later, started Herb in 2026.
   [2025-12-14](https://github.com/hackerspacemmu/ProPro/commit/a7396a24f8033e3c6fd55eb64700c4ddbb4d521a "added Gemfile") · gem `0.9.0` · [herb 2026-01-09](https://github.com/hackerspacemmu/ProPro/commit/561bf4be823811d50366653cb1f2556d16de53d0 "first seen in package.json")
 - [jira-project-estimator](https://github.com/sebaherrera07/jira-project-estimator/tree/1697c4c059e0af967b796d2e94cab7afc395dc9f): Adopted `erb_lint` in 2026, still using it 8 months later, started Herb in 2026.
@@ -960,7 +965,7 @@ the commit that removed it.
 
 ### better_html
 
-**9 of 379** applications use `better_html` directly. 4 dropped it and now use Herb, and 6 run both.
+**9 of 380** applications use `better_html` directly. 4 dropped it and now use Herb, and 6 run both.
 
 > History could not be searched in 100 repositories, so the dropped and migrated counts are lower bounds.
 
@@ -1001,7 +1006,7 @@ the commit that removed it.
 
 ### erb-formatter
 
-**5 of 379** applications use `erb-formatter` directly. 6 dropped it and now use Herb, and 4 run both.
+**5 of 380** applications use `erb-formatter` directly. 6 dropped it and now use Herb, and 4 run both.
 
 > History could not be searched in 97 repositories, so the dropped and migrated counts are lower bounds.
 

@@ -1,0 +1,108 @@
+<% content_for :context, context %>
+<% content_for :title, page_title(block_type: @edition.block_type.humanize.downcase) %>
+
+<% content_for :back_link do %>
+  <%= render "govuk_publishing_components/components/back_link", {
+    href: back_path,
+  } %>
+<% end %>
+
+<% if @edition.schema.embeddable_as_block? %>
+  <% content_for :title_side do %>
+    <%= render "shared/preview_link", edition: @edition %>
+  <% end %>
+<% end %>
+
+<% if @error_summary_errors %>
+  <%= render "govuk_publishing_components/components/error_summary", {
+    title: "There is a problem",
+    items: @error_summary_errors,
+  } %>
+<% end %>
+
+<div id="edition_<%= @edition.id %>">
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-full">
+      <%= render(
+            Edition::Show::ConfirmSummaryCardComponent.new(
+              edition: @edition,
+              ),
+            ) %>
+
+      <% @schema.subschemas.each do |subschema| %>
+        <% if @edition.details[subschema.id] %>
+
+          <% if subschema.relationship_type.one_to_one? %>
+            <%= render Shared::EmbeddedObject::SummaryCardComponent.new(
+              edition: @edition,
+              object_type: subschema.id,
+              redirect_url: redirect_url_for_subschema(subschema, @edition),
+              test_id_prefix: "review_sole_embedded",
+            ) %>
+          <% else %>
+            <%= render Shared::EmbeddedObjects::SummaryCardComponent.with_collection(
+              @edition.details[subschema.id].keys,
+              edition: @edition,
+              object_type: subschema.id,
+              redirect_url: redirect_url_for_subschema(subschema, @edition),
+              test_id_prefix: "review_embedded",
+            ) %>
+          <% end %>
+
+        <% end %>
+      <% end %>
+
+      <% unless @edition.document.is_new_block? %>
+        <%= render(
+              Edition::Show::NotesSummaryCardComponent.new(
+                edition: @edition,
+                ),
+              ) %>
+
+        <%= render(
+              Edition::Show::PublicationDetailsSummaryCardComponent.new(
+                edition: @edition,
+                ),
+              ) %>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-full">
+      <%= form_with(
+            url: workflow_path(@edition, step: :review),
+            method: :put,
+            id: "review",
+            data: ga4_data_attributes(edition: @edition),
+            ) do %>
+        <% if !pre_release_features? %>
+          <%= render "govuk_publishing_components/components/checkboxes", {
+            name: "has_checked_content",
+            id: "has_checked_content",
+            heading: "Confirm",
+            visually_hide_heading: true,
+            no_hint_text: true,
+            error: @check_content_error_copy,
+            items: [
+              {
+                label: I18n.t("edition.review.confirm"),
+                value: true,
+              },
+            ],
+          } %>
+        <% end %>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-full">
+      <%= render(
+            Edition::Workflow::ReviewActionsComponent.new(
+              edition: @edition,
+            ),
+          ) %>
+    </div>
+  </div>
+</div>
