@@ -1,0 +1,147 @@
+<%# locals: (membership:, grantable_subscriptions:, data_stream_scope: nil) -%>
+<%# `method: :post` explicite : après un refus, le rattachement garde en mémoire de quoi se croire
+    enregistré, et le formulaire ne doit pas passer en PATCH. L'adresse se lit par `email`, dont le champ
+    reçoit aussi les refus de l'agent désigné (déjà rattaché, SIRET déjà pris, adresse absente) et ceux du
+    formulaire entier, et les flux par les habilitations. Hors Turbo : l'envoi répond par la page relais vers
+    ProConnect quand la preuve de réauthentification a expiré, une réponse 200 que Turbo n'afficherait pas ;
+    un refus (422) se ré-affiche sans lui. %>
+<% email_errors = [:email, :agent, :agent_id, :organization_link, :base].flat_map { membership.errors.full_messages_for(it) } %>
+<% role_errors = membership.errors.full_messages_for(:role) %>
+<% codes_errors = membership.errors.full_messages_for(:data_stream_codes) %>
+<%# Un membre a toujours une habilitation : sans flux à proposer, seul un administrateur local s'ajoute. Le
+    choix du membre reste affiché, désactivé, pour dire pourquoi il manque ; le serveur le refuse de toute
+    façon. %>
+<% member_available = grantable_subscriptions.any? %>
+<% local_administrator = !member_available || membership.local_administrator? %>
+<% selected_role = local_administrator ? Membership.roles[:local_administrator] : membership.role %>
+<%# Un administrateur local sans habilitation voit tous les flux de la structure : il choisit d'abord
+    l'étendue, tous les flux ou certains. Tous : les cases des flux sont cachées et désactivées, l'envoi ne
+    porte aucun code. Le membre, toujours habilité, n'a que les cases. Sans flux à proposer, tous les flux
+    est le seul choix. Après un refus, l'étendue envoyée revient : « certains » sans case cochée reste
+    « certains ». %>
+<% all_data_streams = local_administrator && data_stream_scope != "some" && membership.data_stream_codes.empty? %>
+<%= form_with model: membership, url: agents_path, scope: :membership, method: :post,
+      data: {turbo: false, controller: "data-stream-scope"} do |f| %>
+  <%= render "input_group", f:, attribute: :email, errors: email_errors, input_type: "email", hint: t(".email_hint"),
+        input_options: {required: true, autocomplete: "off", spellcheck: false} %>
+
+  <%# Facultatifs, et rangés sur le rattachement : ils ne disent rien de l'agent lui-même. Le numéro se
+      saisit en forme nationale ou internationale ; la normalisation du modèle le range en E.164. %>
+  <%= render "input_group", f:, attribute: :job_title, errors: membership.errors.full_messages_for(:job_title) %>
+  <%= render "input_group", f:, attribute: :phone_number, errors: membership.errors.full_messages_for(:phone_number),
+        input_type: "tel", hint: t(".phone_hint"), input_options: {autocomplete: "tel"} %>
+  <%= render "input_group", f:, attribute: :mobile_phone_number, errors: membership.errors.full_messages_for(:mobile_phone_number),
+        input_type: "tel", hint: t(".phone_hint"), input_options: {autocomplete: "tel"} %>
+
+  <%# Un fieldset en erreur se relie à son message, comme l'écrit le DSFR. %>
+  <fieldset class="<%= class_names("fr-fieldset", "fr-fieldset--error" => role_errors.any?) %>" id="membership-role"
+            <% if role_errors.any? %>role="group" <% end %>aria-labelledby="<%= token_list("membership-role-legend", "membership-role-messages" => role_errors.any?) %>">
+    <legend class="fr-fieldset__legend--regular fr-fieldset__legend" id="membership-role-legend">
+      <%= Membership.human_attribute_name(:role) %>
+    </legend>
+    <% Membership.roles.each_key do |role| %>
+      <div class="fr-fieldset__element">
+        <div class="fr-radio-group">
+          <% unavailable = role == Membership.roles[:member] && !member_available %>
+          <%= f.radio_button :role, role, checked: selected_role == role, disabled: unavailable,
+                data: {data_stream_scope_target: "role", action: "data-stream-scope#pickRole"} %>
+          <%= f.label :role, value: role, class: "fr-label" do %>
+            <%= t("portail.memberships.roles.#{role}") %>
+            <% if unavailable %><span class="fr-hint-text"><%= t(".member_unavailable") %></span><% end %>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+    <% if role_errors.any? %>
+      <div class="fr-messages-group" id="membership-role-messages" aria-live="polite">
+        <% role_errors.each do |message| %>
+          <p class="fr-message fr-message--error"><%= message %></p>
+        <% end %>
+      </div>
+    <% end %>
+  </fieldset>
+
+  <%# Un fieldset en erreur se relie à son message, comme l'écrit le DSFR. La note des flux proposés,
+      hors de la légende, lui est reliée par `aria-describedby` : elle reste annoncée avec le groupe. %>
+  <fieldset class="<%= class_names("fr-fieldset", "fr-fieldset--error" => codes_errors.any?) %>"
+            id="membership-data-stream-codes" aria-describedby="membership-data-stream-codes-hint"
+            <% if codes_errors.any? %>role="group" aria-labelledby="membership-data-stream-codes-legend membership-data-stream-codes-messages"<% else %>aria-labelledby="membership-data-stream-codes-legend"<% end %>>
+    <legend class="fr-fieldset__legend--regular fr-fieldset__legend" id="membership-data-stream-codes-legend">
+      <%= Membership.human_attribute_name(:data_stream_codes) %>
+    </legend>
+    <%# Au-dessus des cases plutôt que dans la légende, où elle passait inaperçue. %>
+    <div class="fr-fieldset__element">
+      <p class="fr-message fr-message--info" id="membership-data-stream-codes-hint"><%= t(".api_data_streams_hint") %></p>
+    </div>
+    <% unless member_available %>
+      <div class="fr-fieldset__element">
+        <p class="fr-message fr-message--info"><%= t(".no_grantable_data_stream") %></p>
+      </div>
+    <% end %>
+    <%# L'étendue, hors du rattachement : elle n'est pas un attribut, elle juge seulement les codes. Le serveur
+        refuse « certains » sans case cochée ; « tous » retire les codes de l'envoi. Un groupe de boutons dans
+        le groupe des cases : l'élément porte le rôle `radiogroup`, la légende des habilitations le nomme. %>
+    <div class="fr-fieldset__element" id="membership-data-stream-scope" role="radiogroup"
+         aria-labelledby="membership-data-stream-codes-legend" data-data-stream-scope-target="scope"
+         <% unless local_administrator %>hidden<% end %>>
+      <% {all: all_data_streams, some: local_administrator && !all_data_streams}.each do |scope, checked| %>
+        <%# L'écart de deux éléments du fieldset entre les deux choix, comme ceux du rôle. %>
+        <div class="<%= class_names("fr-radio-group", "fr-mb-2w" => scope == :all) %>">
+          <%= radio_button_tag "data_stream_scope", scope, checked, id: "data-stream-scope-#{scope}",
+                disabled: scope == :some && !member_available,
+                data: {data_stream_scope_target: scope, action: "data-stream-scope#pickScope"} %>
+          <%= label_tag "data-stream-scope-#{scope}", class: "fr-label" do %>
+            <%= t(".data_stream_scopes.#{scope}") %>
+            <% if scope == :all %><span class="fr-hint-text"><%= t(".data_stream_scopes.all_hint") %></span><% end %>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+    <%# Sous « Seulement certains flux », en retrait ; cachés et désactivés pour tous les flux. %>
+    <% grantable_subscriptions.each_with_index do |subscription, index| %>
+      <div class="<%= class_names("fr-fieldset__element", "fr-ml-4w" => local_administrator) %>"
+           <% if all_data_streams %>hidden<% end %>>
+        <div class="fr-checkbox-group">
+          <%= check_box_tag "membership[data_stream_codes][]", subscription.data_stream_code,
+                membership.data_stream_codes.include?(subscription.data_stream_code),
+                id: "membership-data-stream-codes-#{index}", disabled: all_data_streams,
+                data: {data_stream_scope_target: "code"} %>
+          <%# Le statut en badge neutre et petit, sur la ligne du nom : la case garde sa hauteur. %>
+          <%= label_tag "membership-data-stream-codes-#{index}", class: "fr-label" do %>
+            <%= subscription.data_stream_display_name %>
+            <% if subscription.channel_undecided? %>
+              <%= data_stream_status_badge(:channel_undecided, spaced: true) %>
+            <% elsif !subscription.read_package %>
+              <%= data_stream_status_badge(:not_in_force, spaced: true) %>
+            <% end %>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+    <%# Chaque badge s'explique une fois, sous les cases, et seulement si un flux le porte ; les
+        explications ensemble, sans l'écart d'un élément de fieldset entre elles. %>
+    <% statuses = [(:channel_undecided if grantable_subscriptions.any?(&:channel_undecided?)),
+                   (:not_in_force if grantable_subscriptions.any? { !it.channel_undecided? && !it.read_package })].compact %>
+    <% if statuses.any? %>
+      <div class="fr-fieldset__element" id="membership-data-stream-codes-statuses" data-data-stream-scope-target="statuses"
+           <% if all_data_streams %>hidden<% end %>>
+        <% statuses.each do |status| %>
+          <p class="fr-message"><%= data_stream_status_badge(status) %> <%= t(".data_stream_#{status}") %></p>
+        <% end %>
+      </div>
+    <% end %>
+    <% if codes_errors.any? %>
+      <div class="fr-messages-group" id="membership-data-stream-codes-messages" aria-live="polite">
+        <% codes_errors.each do |message| %>
+          <p class="fr-message fr-message--error"><%= message %></p>
+        <% end %>
+      </div>
+    <% end %>
+  </fieldset>
+
+  <%# L'action principale, et le retour à la liste en secondaire. %>
+  <ul class="fr-btns-group fr-btns-group--inline-md">
+    <li><%= f.dsfr_submit t(".submit") %></li>
+    <li><%= link_to t(".cancel"), agents_path, class: "fr-btn fr-btn--secondary" %></li>
+  </ul>
+<% end %>

@@ -1,0 +1,66 @@
+<%# "Heute": the groups that hold a row, each under its name and the number it holds. Ticket rows
+    are the rows of "my open tickets" (one partial for both widgets); a to-do row is the partial its
+    PATCH answer redraws (overview/_today_task); a meeting row leads to the meeting. An unread row links to its own
+    address (NotificationsController#open: it marks the row read and leads on), never to what it is
+    about, and names the event and who acted. Nothing in any group -> one quiet line. %>
+<div>
+  <%= render WidgetHeaderComponent.new(title: t('overview.widgets.today')) %>
+  <% if groups.empty? %>
+    <%= render WidgetEmptyComponent.new(message: t('overview.today.empty')) %>
+  <% else %>
+    <div class="space-y-3">
+      <% groups.each do |group| %>
+        <section aria-label="<%= group_label(group) %>">
+          <div class="font-mono text-xs uppercase tracking-wider text-cream-600 mb-1">
+            <%= group_label(group) %> (<%= group.total %>)
+          </div>
+          <% if ticket_group?(group) %>
+            <%= render "overview/my_open_tickets_bucket", organisation: organisation, tickets: group.rows %>
+          <% elsif group.key == 'todos' %>
+            <ul class="divide-y divide-cream-200 border border-cream-300 rounded-lg bg-cream-50 overflow-hidden">
+              <% group.rows.each do |task| %>
+                <%= render "overview/today_task", task: task, organisation: organisation %>
+              <% end %>
+            </ul>
+          <% elsif group.key == 'meetings' %>
+            <ul class="divide-y divide-cream-200 border border-cream-300 rounded-lg bg-cream-50 overflow-hidden">
+              <% group.rows.each do |row| %>
+                <li>
+                  <%= link_to helpers.organisation_project_meeting_path(organisation, row.meeting.project, row.meeting),
+                        class: "block px-4 py-2.5 hover:bg-cream-100 transition-colors" do %>
+                    <span class="flex items-baseline gap-3">
+                      <span class="flex-1 truncate text-sm text-cream-900"><%= row.meeting.title %></span>
+                      <span class="font-mono text-xs text-cream-500 truncate max-w-[40%]"><%= row.meeting.project.name %></span>
+                    </span>
+                    <span class="block font-mono text-xs text-cream-500 mt-0.5"><%= t('overview.today.open_suggestions', count: row.open_suggestions) %></span>
+                  <% end %>
+                </li>
+              <% end %>
+            </ul>
+          <% else %>
+            <ul class="divide-y divide-cream-200 border border-cream-300 rounded-lg bg-cream-50 overflow-hidden">
+              <% group.rows.each do |notification| %>
+                <li>
+                  <%= link_to helpers.open_organisation_notification_path(organisation, notification),
+                        class: "flex items-start gap-3 px-4 py-2.5 hover:bg-cream-100 transition-colors" do %>
+                    <span class="w-1.5 h-1.5 mt-1.5 rounded-full shrink-0 bg-info" aria-hidden="true"></span>
+                    <span class="flex-1 min-w-0">
+                      <span class="flex items-baseline gap-2">
+                        <span class="flex-1 truncate text-sm text-cream-900"><%= t("notifications.titles.#{notification.event_type}", default: notification.event_type.to_s.humanize) %></span>
+                        <span class="font-mono text-xs text-cream-500 shrink-0"><%= t('overview.notifications.time_ago', time: helpers.time_ago_in_words(notification.happened_at)) %></span>
+                      </span>
+                      <% context = helpers.notification_context_label(notification) %>
+                      <% if context.present? %>
+                        <span class="block font-mono text-xs text-cream-500 truncate mt-0.5"><%= context %></span>
+                      <% end %>
+                    </span>
+                  <% end %>
+                </li>
+              <% end %>
+            </ul>
+          <% end %>
+        </section>
+      <% end %>
+    </div>
+  <% end %>
+</div>

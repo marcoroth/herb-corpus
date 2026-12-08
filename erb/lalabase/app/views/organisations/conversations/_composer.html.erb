@@ -1,0 +1,54 @@
+<%# locals: (conversation:, seen_up_to:, after:, body:, error:, viewport_mode:) %>
+<%# The reply field at the foot of a conversation. On a desk Enter sends and
+    Shift+Enter is a new line (never while a character is being composed); on
+    a phone Enter is a new line and the button sends. The button shows once
+    there is text. A reply that was refused comes back with its text and the
+    reason beside it.
+
+    Under the field stands the translate button (Neo::Translate::*, the form's
+    second controller): the control in the row of "Senden", its line beside
+    the hint, the organisation's part at the end.
+
+    The form says which page it stands on (viewport): the answer to a reply
+    draws this field again, from what the reply sent, and a phone's field
+    must come back as a phone's. %>
+<div id="conversation_composer">
+  <%= form_with url: organisation_conversation_posts_path(current_organisation, conversation), scope: :post,
+                class: 'people-form',
+                data: { controller: 'neo-chat-composer neo-translate', action: 'submit->neo-translate#holdSubmit' } do |form| %>
+    <%= render 'organisations/conversations/shown', seen_up_to: seen_up_to, after: after %>
+    <%= hidden_field_tag :viewport, viewport_mode, id: nil %>
+    <%= hidden_field_tag :conversation_view, conversation_view_token, id: nil %>
+    <% if error.present? %>
+      <p id="conversation-composer-error" class="people-callout people-callout--danger" role="alert">
+        <%= t('views.organisations.conversations.composer.not_sent') %> <%= error %>
+      </p>
+    <% end %>
+    <div class="people-form__field">
+      <%= form.label :body, t('views.organisations.conversations.composer.label'), for: 'conversation_reply', class: 'sr-only' %>
+      <% actions = ['input->neo-chat-composer#autogrow', 'input->neo-translate#edited'] %>
+      <% actions << 'keydown->neo-chat-composer#submitOnEnter' if conversation_enter_sends?(viewport_mode) %>
+      <%= form.text_area :body, id: 'conversation_reply', value: body, rows: (body.present? ? 2 : 1),
+                                placeholder: t('views.organisations.conversations.composer.placeholder'),
+                                class: 'people-input people-input--area',
+                                aria: { describedby: ['conversation-composer-hint', ('conversation-composer-error' if error.present?)].compact.join(' '),
+                                        invalid: (error.present? || nil) },
+                                data: { neo_chat_composer_target: 'field', neo_translate_target: 'field',
+                                        action: actions.join(' '), lane_draft: true } %>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <%= render Neo::Translate::ControlComponent.new(user: current_user) %>
+      <%= render Neo::Buttons::ButtonComponent.new(variant: :primary, size: :medium, tag: :button, type: 'submit',
+                                                    data: { neo_chat_composer_target: 'send' }) do %>
+        <%= t('views.organisations.conversations.composer.submit') %>
+      <% end %>
+    </div>
+    <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+      <%= render Neo::Translate::PanelComponent.new %>
+      <p id="conversation-composer-hint" class="text-xs text-muted">
+        <%= conversation_enter_sends?(viewport_mode) ? t('views.organisations.conversations.composer.hint_enter') : t('views.organisations.conversations.composer.hint_button') %>
+      </p>
+    </div>
+    <%= render Neo::Translate::SourceComponent.new(organisation: current_organisation, user: current_user) %>
+  <% end %>
+</div>

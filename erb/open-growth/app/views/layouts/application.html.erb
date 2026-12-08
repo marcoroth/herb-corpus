@@ -1,7 +1,8 @@
+<% authentication_page = content_for?(:authentication_page) %>
 <!DOCTYPE html>
 <html lang="<%= I18n.locale %>" class="<%= current_theme_palette_class %>" data-default-palette="<%= current_theme_palette %>">
   <head>
-    <title><%= content_for(:title) || "Diego App" %></title>
+    <title><%= authentication_page ? "#{content_for(:title)} · #{t("app.name", default: "Open Budget")}" : content_for(:title) || "Diego App" %></title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
@@ -10,7 +11,7 @@
 
     <%= yield :head %>
 
-    <script>
+    <script nonce="<%= request.content_security_policy_nonce %>">
       (() => {
         try {
           const paletteKey = "theme_palette"
@@ -56,70 +57,89 @@
     <%# Includes all stylesheet files in app/assets/stylesheets %>
     <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>
-    <script>
+    <script nonce="<%= request.content_security_policy_nonce %>">
       if ("serviceWorker" in navigator) {
         window.addEventListener("load", () => navigator.serviceWorker.register("/service-worker"))
       }
     </script>
   </head>
 
-  <body data-controller="theme quick-add-offline">
-    <%= render SidebarProviderComponent.new do %>
-      <%= render AppSidebarComponent.new(current_controller: controller_path) %>
-
-      <div data-sidebar-target="content" class="min-h-screen md:pl-[var(--sidebar-width,16rem)] transition-[padding-left] duration-200 ease-linear bg-[linear-gradient(180deg,hsl(var(--shell-gradient-start))_0%,hsl(var(--shell-gradient-end))_100%)]">
-        <header class="sticky top-0 z-30 <%= content_for?(:compact_page) ? 'mb-2' : 'mb-6' %> border-b border-sidebar-border bg-[hsl(var(--shell-main-surface))] p-3 text-sidebar-foreground shadow-sm md:hidden">
-          <div class="container mx-auto flex items-center justify-between gap-4">
-            <div class="min-w-0 max-w-[70%]">
-              <div class="truncate text-sm font-semibold" title="<%= nav_page_title %>"><%= nav_page_title %></div>
-              <% if Current.account %>
-                <% if Current.user&.accounts&.many? %>
-                  <%= form_with url: account_switch_path, method: :post, local: true, class: "-ml-1" do |f| %>
-                    <%= f.label :account_id, "Current account", class: "sr-only" %>
-                    <%= f.select :account_id,
-                        options_from_collection_for_select(Current.user.accounts, :id, :name, Current.account.id),
-                        {},
-                        { onchange: "this.form.submit()", aria: { label: "Switch account" }, class: "max-w-full cursor-pointer border-0 bg-transparent p-1 text-xs text-sidebar-foreground/70 focus:ring-0" } %>
-                  <% end %>
-                <% else %>
-                  <div class="truncate text-xs text-sidebar-foreground/70" title="Current account: <%= Current.account.name %>">Account: <%= Current.account.name %></div>
-                <% end %>
-              <% end %>
-            </div>
-            <div class="flex items-center gap-2">
-              <button
-                type="button"
-                data-action="theme#toggle"
-                class="inline-flex h-9 items-center justify-center rounded-md border border-sidebar-border px-2 text-xs font-medium text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-              >
-                <span data-theme-target="label">Dark mode</span>
-              </button>
-              <%= render SidebarTriggerComponent.new(variant: :menu) %>
-            </div>
-          </div>
+  <body data-controller="<%= authentication_page ? "theme" : "theme quick-add-offline" %>">
+    <% if authentication_page %>
+      <main class="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-4 py-10 sm:px-6">
+        <header class="mb-5 flex items-center gap-3">
+          <span aria-hidden="true" class="grid size-8 place-items-center rounded-md bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground">OB</span>
+          <span class="text-sm font-semibold text-foreground"><%= t("app.name", default: "Open Budget") %></span>
         </header>
 
-        <div class="mx-auto w-full max-w-7xl px-4 pt-4">
+        <div class="rounded-xl border border-border bg-card p-6 text-card-foreground sm:p-8">
+          <h1 class="mb-6 text-balance text-2xl font-semibold tracking-tight"><%= content_for(:title) %></h1>
+
           <div id="flash-container">
             <%= render "shared/flash" %>
           </div>
+
+          <%= yield %>
         </div>
+      </main>
+    <% else %>
+      <%= render SidebarProviderComponent.new do %>
+        <%= render AppSidebarComponent.new(current_controller: controller_path) %>
 
-        <% if Current.account.present? %>
-          <%= render QuickAddMenuComponent.new %>
-          <div id="quick-add-modal-container"></div>
-          <%= turbo_frame_tag "task_detail_panel" %>
-          <%= render "task/tasks/drawer" %>
-        <% end %>
+        <div data-sidebar-target="content" class="min-h-screen md:pl-[var(--sidebar-width,16rem)] transition-[padding-left] duration-200 ease-linear bg-[linear-gradient(180deg,hsl(var(--shell-gradient-start))_0%,hsl(var(--shell-gradient-end))_100%)]">
+          <header class="sticky top-0 z-30 <%= content_for?(:compact_page) ? 'mb-2' : 'mb-6' %> border-b border-sidebar-border bg-[hsl(var(--shell-main-surface))] p-3 text-sidebar-foreground shadow-sm md:hidden">
+            <div class="container mx-auto flex items-center justify-between gap-4">
+              <div class="min-w-0 max-w-[70%]">
+                <div class="truncate text-sm font-semibold" title="<%= nav_page_title %>"><%= nav_page_title %></div>
+                <% if Current.account %>
+                  <% if Current.user&.accounts&.many? %>
+                    <%= form_with url: account_switch_path, method: :post, local: true, class: "-ml-1" do |f| %>
+                      <%= f.label :account_id, "Current account", class: "sr-only" %>
+                      <%= f.select :account_id,
+                          options_from_collection_for_select(Current.user.accounts, :id, :name, Current.account.id),
+                          {},
+                          { onchange: "this.form.submit()", aria: { label: "Switch account" }, class: "max-w-full cursor-pointer border-0 bg-transparent p-1 text-xs text-sidebar-foreground/70 focus:ring-0" } %>
+                    <% end %>
+                  <% else %>
+                    <div class="truncate text-xs text-sidebar-foreground/70" title="Current account: <%= Current.account.name %>">Account: <%= Current.account.name %></div>
+                  <% end %>
+                <% end %>
+              </div>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  data-action="theme#toggle"
+                  class="inline-flex h-9 items-center justify-center rounded-md border border-sidebar-border px-2 text-xs font-medium text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                >
+                  <span data-theme-target="label">Dark mode</span>
+                </button>
+                <%= render SidebarTriggerComponent.new(variant: :menu) %>
+              </div>
+            </div>
+          </header>
 
-        <%= yield :overlays %>
-
-        <main class="mx-auto w-full <%= content_for?(:compact_page) ? 'max-w-none px-0 pt-0 pb-8' : 'max-w-7xl px-0 pt-4 pb-8 sm:px-4' %>">
-          <div class="<%= content_for?(:compact_page) ? 'rounded-none border-0 bg-transparent p-0 shadow-none' : 'rounded-none border-0 bg-[hsl(var(--shell-main-surface))] p-0 shadow-none sm:rounded-3xl sm:border sm:border-border sm:p-6 sm:shadow-[var(--shell-main-shadow)] sm:backdrop-blur-sm' %>">
-            <%= yield %>
+          <div class="mx-auto w-full max-w-7xl px-4 pt-4">
+            <div id="flash-container">
+              <%= render "shared/flash" %>
+            </div>
           </div>
-        </main>
-      </div>
+
+          <% if Current.account.present? %>
+            <%= render QuickAddMenuComponent.new %>
+            <div id="quick-add-modal-container"></div>
+            <%= turbo_frame_tag "task_detail_panel" %>
+            <%= render "task/tasks/drawer" %>
+          <% end %>
+
+          <%= yield :overlays %>
+
+          <main class="mx-auto w-full <%= content_for?(:compact_page) ? 'max-w-none px-0 pt-0 pb-8' : 'max-w-7xl px-0 pt-4 pb-8 sm:px-4' %>">
+            <div class="<%= content_for?(:compact_page) ? 'rounded-none border-0 bg-transparent p-0 shadow-none' : 'rounded-none border-0 bg-[hsl(var(--shell-main-surface))] p-0 shadow-none sm:rounded-3xl sm:border sm:border-border sm:p-6 sm:shadow-[var(--shell-main-shadow)] sm:backdrop-blur-sm' %>">
+              <%= yield %>
+            </div>
+          </main>
+        </div>
+      <% end %>
     <% end %>
   </body>
 </html>

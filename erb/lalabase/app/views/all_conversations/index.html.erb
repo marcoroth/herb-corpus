@@ -1,0 +1,100 @@
+<% content_for :title, t('views.all_conversations.title') %>
+<%# Back must not show an old copy of this page: its rows would call unread what
+    was read since, and its lane would not match the address. Turbo fetches the
+    page again instead. %>
+<% content_for :head, tag.meta(name: 'turbo-cache-control', content: 'no-cache') %>
+<%# The conversations above the organisations (AllConversationsController): one
+    list over every organisation of the person in which conversations are on,
+    the newest post first, in the shape of the list of one organisation
+    (organisations/conversations/index) and drawn by its row. Each row names its
+    organisation; the select narrows the list to one of them (`org`).
+
+    The address names what the lane holds: ?conversation=<id>, or
+    ?new=conversation for the form that starts one, which the one main action
+    of the page opens (the square "+" in the head). The lane loads by a request
+    of its own: its frame names this page's address, and that answer is drawn
+    inside the organisation of the conversation. The page itself reads no
+    conversation for the lane and has no organisation.
+
+    A phone has no lane: the list alone, a row leads to the page of the
+    conversation in its organisation, and the "+" to the page of the form where
+    the organisation to write in is clear (the list narrowed to one, or one
+    organisation alone that is on).
+
+    Everything shown is a plain value of Conversations::AcrossOrganisations:
+    this page runs without a tenant and reads no model. Width class "Split", no
+    cap (layout.css, "Page widths"). Full keys, not the lazy t('.x'). %>
+<% mobile = @viewport_mode == 'mobile' %>
+<% lane_open = @lane_address.present? %>
+<% new_message = t('views.organisations.conversations.shared.new_message') %>
+<% choice = @conversations.organisations.many? %>
+<div class="labor-layout-view people-page conversations-page all-conversations-page <%= 'show-content' if lane_open %> hide-panel"
+     data-all-conversations
+     <%= tag.attributes(data: conversations_page_data(viewport_mode: @viewport_mode)) %>>
+  <% list = capture do %>
+    <%# The head keeps its own margin below while no bar follows it, as on the list
+        of one organisation; with the bar of the select it drops it, as the people
+        above the organisations do. %>
+    <div class="people-head">
+      <%= render NeoTitleBoxComponent.new(title: t('views.all_conversations.title'), margin_bottom: (choice ? nil : 'mb-6')) do |box| %>
+        <% if mobile && compose_organisation %>
+          <% box.with_title_action do %>
+            <%= render Neo::Buttons::IconButtonComponent.new(
+                  variant: :primary, icon: 'plus-lg', size: :large,
+                  url: new_organisation_conversation_path(compose_organisation),
+                  title: new_message, aria: { label: new_message }, data: { conversation_new: true }
+                ) %>
+          <% end %>
+        <% elsif !mobile %>
+          <% box.with_title_action do %>
+            <%= render Neo::Buttons::IconButtonComponent.new(
+                  variant: :primary, icon: 'plus-lg', size: :medium,
+                  url: conversation_compose_in_list_path,
+                  title: new_message, aria: { label: new_message }, data: conversation_compose_link_data
+                ) %>
+          <% end %>
+        <% end %>
+      <% end %>
+    </div>
+
+    <% if choice %>
+      <div class="people-tools list-tab-bar">
+        <%= render 'all_conversations/tools', organisations: @conversations.organisations %>
+      </div>
+    <% end %>
+
+    <%# The rows, and what belongs to them, in one element of their own. They follow
+        what is written without a reload: conversation-list-live asks this address
+        with live=1 for that element again and puts it in its place (the head
+        above, the lane beside it and a draft in it stay as they are). %>
+    <div <%= tag.attributes(data: conversation_list_live_data) %>>
+      <%= render 'all_conversations/list', conversations: @conversations, viewport_mode: @viewport_mode,
+                                           open: (Lalabase::Uuid.dashed(params[:conversation].to_s) if lane_open) %>
+    </div>
+  <% end %>
+
+  <% if mobile %>
+    <%= list %>
+  <% else %>
+    <%= render NeoTwoColumnGridComponent.new(
+      selected_item: (lane_open || nil),
+      context_type: :conversations,
+      css_classes: "#{lane_open ? 'show-content' : 'hide-content'} hide-panel",
+      additional_targets: { "index-page-target" => "layout" },
+      chrome_height: NeoTwoColumnGridComponent::LANE_CHROME_HEIGHT_PX,
+      lane: true
+    ) do |grid| %>
+      <% grid.with_list do %>
+        <%= list %>
+      <% end %>
+
+      <% grid.with_main_content do %>
+        <% if lane_open %>
+          <%= turbo_frame_tag ConversationsHelper::LIST_LANE_FRAME_ID, src: @lane_address, class: 'block' %>
+        <% else %>
+          <%= render 'organisations/conversations/lane_empty' %>
+        <% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+</div>

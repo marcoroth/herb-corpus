@@ -1,13 +1,15 @@
 <%# locals: (criteria:, selectable_data_streams:, data_stream_names:) %>
 <%# Un panneau repliable, à part du menu d'états : naviguer par état est un clic, filtrer est
-    une soumission. Ouvert quand un filtre est posé, pour montrer ce qui restreint la liste. %>
+    une soumission. Replié une fois le filtre posé : les tags des filtres actifs disent ce qui
+    restreint la liste. Ouvert seulement quand il porte une erreur à corriger. %>
+<% period_inverted = criteria.inverted_period? %>
 <section class="fr-accordion fr-mb-3w">
   <h2 class="fr-accordion__title">
-    <button type="button" class="fr-accordion__btn" aria-expanded="<%= criteria.filtered? %>" aria-controls="delivery-filters">
+    <button type="button" class="fr-accordion__btn" aria-expanded="<%= period_inverted %>" aria-controls="delivery-filters">
       <%= t(".title") %>
     </button>
   </h2>
-  <div id="delivery-filters" class="<%= class_names("fr-collapse", "fr-collapse--expanded" => criteria.filtered?) %>">
+  <div id="delivery-filters" class="<%= class_names("fr-collapse", "fr-collapse--expanded" => period_inverted) %>">
     <%# En GET : l'état de navigation est l'URL, rechargeable et partageable. L'état et le tri
         voyagent en champs cachés parce que seule l'URL les connaît : filtrer ne doit pas remettre
         l'ordre par défaut. Les flux proposés sont ceux du périmètre. %>
@@ -16,10 +18,38 @@
         <%= f.hidden_field name, value: value %>
       <% end %>
 
-      <%# En tête : l'usage le plus fréquent. `maxlength` : la longueur d'un numéro complet, l'amont
-          refuse au-delà. %>
+      <%# Les champs courts d'abord : le numéro, l'usage le plus fréquent, puis la période. Les flux
+          ensuite : leur liste s'allonge avec les flux de la structure et ne doit pas éloigner les
+          champs courts du bouton. `maxlength` : la longueur d'un numéro complet, l'amont refuse
+          au-delà. %>
       <%= f.dsfr_input_field :numero, :search_field, label: t(".number"), hint: t(".number_hint"),
             value: criteria.number, maxlength: Portail::HubAPI::Deliveries::NUMBER_MAX_LENGTH %>
+
+      <%# Rien n'est transmis dans le futur : le sélecteur s'arrête à aujourd'hui. Chaque date borne
+          l'autre, posé par le contrôleur `period` seul : rendues ici, ces bornes empêcheraient, sans
+          JavaScript, de déplacer une date au-delà de l'autre en un envoi. Le serveur reste l'autorité.
+          Un fieldset en erreur se relie à son message, comme l'écrit le DSFR. %>
+      <% today = Date.current.iso8601 %>
+      <fieldset class="<%= class_names("fr-fieldset", "fr-fieldset--error" => period_inverted) %>" id="delivery-period"
+                <% if period_inverted %>role="group" <% end %>aria-labelledby="<%= token_list("delivery-period-legend", "delivery-period-messages" => period_inverted) %>"
+                data-controller="period" data-period-today-value="<%= today %>">
+        <legend class="fr-fieldset__legend" id="delivery-period-legend"><%= t(".period") %></legend>
+        <div class="fr-fieldset__element fr-fieldset__element--inline">
+          <%= f.dsfr_input_field :du, :date_field, label: t(".from"), value: criteria.transmitted_from,
+                max: today,
+                data: {period_target: "from", action: "input->period#bound"} %>
+        </div>
+        <div class="fr-fieldset__element fr-fieldset__element--inline">
+          <%= f.dsfr_input_field :au, :date_field, label: t(".to"), value: criteria.transmitted_to,
+                max: today,
+                data: {period_target: "to", action: "input->period#bound"} %>
+        </div>
+        <% if period_inverted %>
+          <div class="fr-messages-group" id="delivery-period-messages" aria-live="polite">
+            <p class="fr-message fr-message--error"><%= t(".inverted_period") %></p>
+          </div>
+        <% end %>
+      </fieldset>
 
       <fieldset class="fr-fieldset delivery-data-streams" id="delivery-data-streams" aria-labelledby="delivery-data-streams-legend">
         <legend class="fr-fieldset__legend" id="delivery-data-streams-legend">
@@ -33,19 +63,6 @@
             </div>
           </div>
         <% end %>
-      </fieldset>
-
-      <%# Rien n'est transmis dans le futur : le sélecteur s'arrête à aujourd'hui. %>
-      <fieldset class="fr-fieldset" id="delivery-period" aria-labelledby="delivery-period-legend">
-        <legend class="fr-fieldset__legend" id="delivery-period-legend"><%= t(".period") %></legend>
-        <div class="fr-fieldset__element fr-fieldset__element--inline">
-          <%= f.dsfr_input_field :du, :date_field, label: t(".from"), value: criteria.transmitted_from,
-                max: Date.current.iso8601 %>
-        </div>
-        <div class="fr-fieldset__element fr-fieldset__element--inline">
-          <%= f.dsfr_input_field :au, :date_field, label: t(".to"), value: criteria.transmitted_to,
-                max: Date.current.iso8601 %>
-        </div>
       </fieldset>
 
       <%= f.dsfr_submit t(".submit"), class: "fr-btn--secondary fr-mb-3w" %>

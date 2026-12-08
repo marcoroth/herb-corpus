@@ -1,20 +1,20 @@
-<% content_for :title, @service.name %>
+<% content_for :title, @service.display_name %>
 <% content_for :admin_actions do %>
   <%= link_to "Back to services", services_path, class: "admin-button-secondary" %>
   <%= link_to "Edit", edit_service_path(@service), class: "admin-button-primary" %>
   <% if policy(@service).destroy? %>
     <%= button_to "Delete", service_path(@service), method: :delete, class: "admin-button-danger",
-        data: { turbo_confirm: "Delete service '#{@service.name}'?" } %>
+        data: { turbo_confirm: "Delete service '#{@service.display_name}'?" } %>
   <% end %>
 <% end %>
 
-<% if @service.document && !@service.closed? %>
+<% if @service.imported? && !@service.closed? %>
   <p class="admin-panel mb-6 max-w-4xl px-5 py-4 text-sm leading-6 text-stone-600 sm:px-6">
     This service was imported, so it can't be deleted here. To take it off printouts and out of chat, edit it and mark it closed.
   </p>
 <% end %>
 
-<%= render "admin/page_header", title: @service.name, description: "Review the information held for this service." %>
+<%= render "admin/page_header", title: @service.display_name, description: "Review the information held for this service." %>
 
 <% location = @service.address&.one_line %>
 <dl class="admin-panel max-w-4xl divide-y divide-stone-100">
@@ -38,8 +38,13 @@
           Not confirmed yet
         <% end %>
       </p>
-      <% if policy(@service).update? %>
+      <% if policy(@service).update? && @service.removed? %>
+        <%# Only saving the form brings a removed service back, with a new version. %>
+        <%= link_to "Confirm details", edit_service_path(@service), class: "admin-button-secondary" %>
+      <% elsif policy(@service).update? %>
         <%= form_with url: confirm_service_path(@service), method: :post, class: "flex flex-wrap items-end gap-3" do |form| %>
+          <%# The version shown here, so a newer one isn't signed off by mistake. %>
+          <%= hidden_field_tag :document_id, @service.document&.id %>
           <div class="min-w-0 space-y-1">
             <%= form.label :confirmation_method, "How did you check the details are right?", class: "admin-label" %>
             <%= form.select :confirmation_method, Service::CHECKING_METHODS.map { |key, wording| [wording.capitalize, key] },
@@ -50,12 +55,13 @@
       <% end %>
     </dd>
   </div>
-  <% removed = @service.document&.removal_accepted? %>
-  <% if @service.closed? || removed %>
+  <% removed = @service.removed? %>
+  <% if @service.closed? || removed || @service.awaiting_enrichment? %>
     <div class="px-5 py-4 sm:px-6">
       <dt class="text-sm font-medium text-stone-500">Status</dt>
       <dd class="mt-2 text-sm leading-6 text-stone-900">
-        <%= [("Closed" if @service.closed?), ("Removed by a moderator after a report, so it is left off printouts" if removed)].compact.join(". ") %>
+        <%= [("Closed" if @service.closed?), ("Removed by a moderator after a report, so it is out of chat and off printouts. Confirm its details through the form to bring it back" if removed),
+              ("Waiting for AI to fill in what's blank" if @service.awaiting_enrichment?)].compact.join(". ") %>
       </dd>
     </div>
   <% end %>
@@ -80,18 +86,6 @@
       <dd class="mt-2 whitespace-pre-line break-words text-sm leading-6 text-stone-900"><%= service_detail_text(value) %></dd>
     </div>
   <% end %>
-  <div class="px-5 py-4 sm:px-6">
-    <dt class="text-sm font-medium text-stone-500">Added from</dt>
-    <dd class="mt-2 text-sm leading-6 text-stone-900">
-      <%# Members can't open documents or sources, so they see the names alone. %>
-      <% if @service.document %>
-        <%= link_to_if policy(@service.document).show?, @service.document.title.presence || "Imported row", @service.document, class: "admin-link" %>
-        in <%= link_to_if policy(@service.source).show?, @service.source.name, @service.source, class: "admin-link" %>
-      <% elsif @service.source.form? %>
-        Added on this site
-      <% else %>
-        <%= link_to_if policy(@service.source).show?, @service.source.name, @service.source, class: "admin-link" %>
-      <% end %>
-    </dd>
-  </div>
 </dl>
+
+<%= render "services/supporting_documents", service: @service %>

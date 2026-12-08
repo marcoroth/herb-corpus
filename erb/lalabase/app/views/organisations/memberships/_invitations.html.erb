@@ -1,17 +1,46 @@
 <section id="pending-invitations" class="mt-8" aria-labelledby="invitations-heading">
   <h3 id="invitations-heading" class="mb-3 text-sm font-semibold text-heading"><%= t('member_management.pending') %></h3>
+  <%# The sentence on roles an invitation cannot carry stands once under the list, and
+      only while a role select shows such a role (disabled). Every role select points at it. %>
+  <% role_refused = @roles.any? { |role| !role.grantable_by_invitation? } %>
   <ul><% @invitations.each do |invitation| %>
     <li class="members-invitation-row">
       <span class="min-w-0 flex-1 truncate text-sm text-heading"><%= invitation.email %></span>
+      <%# Role and language can be changed while the invitation is pending. Each select is
+          a form of its own, beside the menu and never inside it: the menu's entries are
+          forms too, and a form in a form loses its question. %>
+      <%= form_with model: [@current_organisation, invitation], class: 'shrink-0' do |form| %>
+        <% membership_list_params.each do |key, value| %><%= hidden_field_tag key, value, id: nil %><% end %>
+        <% fallback = invitation.conversation_only? ? t('organisations.roles.index.role_labels.guest') : t('member_management.default_role') %>
+        <%= form.select :role_id, invitation_role_options(@roles, selected: invitation.role_id, blank: fallback), {},
+              id: "invitation_#{invitation.id}_role", class: 'members-role-select w-auto max-w-48',
+              'aria-label': t('member_management.invitation_role_for', email: invitation.email),
+              'aria-describedby': ('invitation-role-refused' if role_refused),
+              data: { action: 'change->membership-workspace#submit' } %>
+        <noscript><button type="submit"><%= t('member_management.apply') %></button></noscript>
+      <% end %>
+      <%= form_with model: [@current_organisation, invitation], class: 'shrink-0' do |form| %>
+        <% membership_list_params.each do |key, value| %><%= hidden_field_tag key, value, id: nil %><% end %>
+        <%# An invitation sent before it could carry a language has none: the first entry
+            says so, and choosing one sets it. %>
+        <%= form.select :locale, options_for_select((invitation.known_locale ? [] : [['–', '']]) + invitation_language_options, invitation.known_locale.to_s), {},
+              id: "invitation_#{invitation.id}_locale", class: 'members-role-select w-auto max-w-48',
+              'aria-label': t('member_management.invitation_language_for', email: invitation.email),
+              data: { action: 'change->membership-workspace#submit' } %>
+        <noscript><button type="submit"><%= t('member_management.apply') %></button></noscript>
+      <% end %>
       <span class="text-xs text-muted"><%= t('member_management.sent') %> <time class="font-mono"><%= invitation.sent_at ? l(invitation.sent_at.to_date, format: :default) : '–' %></time></span>
       <details class="more-menu" data-action="keydown.esc->membership-workspace#closeMenu">
         <summary class="more-menu__trigger" title="<%= t('member_management.actions_for', name: invitation.email) %>" aria-label="<%= t('member_management.actions_for', name: invitation.email) %>"><i class="bi bi-three-dots" aria-hidden="true"></i></summary>
         <div class="more-menu__items">
-          <button type="button" data-action="membership-workspace#copyLink" data-url="<%= copy_link_organisation_invitation_path(@current_organisation, invitation) %>" data-copied="<%= t('member_management.copied') %>" data-error="<%= t('member_management.copy_failed') %>" aria-live="polite"><%= t('member_management.copy_link') %></button>
+          <% if policy(invitation).copy_link? %>
+            <button type="button" data-action="membership-workspace#copyLink" data-url="<%= copy_link_organisation_invitation_path(@current_organisation, invitation) %>" data-copied="<%= t('member_management.copied') %>" data-error="<%= t('member_management.copy_failed') %>" aria-live="polite"><%= t('member_management.copy_link') %></button>
+          <% end %>
           <%= button_to t('member_management.resend'), resend_organisation_invitation_path(@current_organisation, invitation), form: { data: { turbo_confirm: t('member_management.confirm_resend', email: invitation.email) } } %>
           <%= button_to t('member_management.withdraw'), organisation_invitation_path(@current_organisation, invitation), method: :delete, class: 'more-menu__danger', form: { data: { turbo_confirm: t('member_management.confirm_withdraw', email: invitation.email) } } %>
         </div>
       </details>
     </li>
   <% end %></ul>
+  <% if role_refused %><p id="invitation-role-refused" class="mt-3 text-xs text-muted"><%= t('member_management.invitation_role_refused') %></p><% end %>
 </section>

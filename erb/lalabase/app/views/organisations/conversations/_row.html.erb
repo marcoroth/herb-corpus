@@ -1,0 +1,58 @@
+<%# locals: (conversation:, unread:, last_message: nil, viewport_mode: 'desktop', open: false, organisation: nil) %>
+<%# One conversation in the list: a link, so it is reached and opened with the
+    keyboard like any other. On a desk the row opens the conversation in the
+    lane beside the list (list-row; its address is the list's own with
+    ?conversation=<id>, which also works without a script), and the open row is
+    marked as every list with a lane marks it (.selected-row). On a phone there
+    is no lane: the link leads to the page of the conversation.
+
+    ONE row for the list of an organisation and for the list above the
+    organisations (all_conversations/_list). conversation: what a list names of
+    a conversation (id, title, last_post_at, people): the record, or above the
+    organisations the plain values of Conversations::AcrossOrganisations::Row.
+    organisation: handed in only above the organisations, where a row names its
+    organisation, first in the line under the name (as a row of the inbox
+    above does) and in the name of its link (two conversations with one title
+    in two organisations are two names to a screen reader), and where the page
+    of a conversation is in that organisation.
+    The addresses of the list come from the page the row stands on
+    (ConversationsHelper#conversation_list_path).
+
+    The unread count is the person's own inbox row about this conversation (the
+    rule of the inbox); the dot before the name says the same to the eye, the
+    hidden text to a screen reader. The line under the name is the newest
+    message with who wrote it (last_message: the conversation's
+    Conversations::LastMessages::Line, read once for the whole page, nil without
+    a message). The id is the target of the read's answer, which draws this row
+    again inside the list that asked (read.turbo_stream.erb). %>
+<% name = conversation_name(conversation) %>
+<% people = conversation_people_names(conversation) %>
+<% preview_time = last_message&.created_at || conversation.last_post_at %>
+<% mobile = viewport_mode == 'mobile' %>
+<% last_line = last_message && conversation_last_line(text: last_message.text, author: last_message.author, own: last_message.own) %>
+<% context = [(tag.span(organisation.name, data: { conversation_organisation: true }) if organisation),
+              (people if conversation.title.present? && people.present?)].compact %>
+<li id="conversation_row_<%= conversation.id %>" data-conversation-row="<%= conversation.id %>" <%= 'data-unread' if unread.positive? %>>
+  <%= link_to (mobile ? organisation_conversation_path(organisation || current_organisation, conversation, viewport: 'mobile') : conversation_in_list_path(conversation)),
+              class: class_names('people-row', 'selected-row': open),
+              data: (conversation_row_data(conversation) unless mobile),
+              aria: { label: [t('views.organisations.conversations.index.open', name: name), organisation&.name,
+                              (t('views.organisations.conversations.index.unread_label', count: unread) if unread.positive?)].compact.join(', ') } do %>
+    <span class="w-2 flex-none" aria-hidden="true">
+      <% if unread.positive? %><span class="block h-2 w-2 rounded-full bg-ink" data-conversation-dot></span><% end %>
+    </span>
+    <span class="people-row__text">
+      <span class="people-row__name <%= 'font-semibold' if unread.positive? %>"><%= name %></span>
+      <% if context.any? %>
+        <span class="people-row__sub"><%= safe_join(context, ' · ') %></span>
+      <% end %>
+      <% if last_line %>
+        <span class="people-row__sub" data-conversation-last><%= last_line %></span>
+      <% end %>
+    </span>
+    <% if unread.positive? %>
+      <span class="flex-none text-xs font-semibold text-heading" data-conversation-unread><%= t('views.organisations.conversations.index.unread', count: unread) %></span>
+    <% end %>
+    <time class="people-row__last" datetime="<%= preview_time.iso8601 %>"><%= l(preview_time, format: :stamp) %></time>
+  <% end %>
+</li>

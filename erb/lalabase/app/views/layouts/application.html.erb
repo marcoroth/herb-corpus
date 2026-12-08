@@ -19,7 +19,8 @@
     </script>
 
     <%# Theme mode (Light/Dark/Pop): apply before the first paint (no FOUC) + toggle logic.
-        Test/dev switch at the bottom of the sidebar. See doc/token_layer_phase2_dark_plan.md %>
+        Test/dev switch at the bottom of the sidebar. See doc/token_layer_phase2_dark_plan.md
+        Also marks the platform for the shortcut label of the sidebar's search field (data-keys). %>
     <script>
       (function () {
         var KEY = 'lb-theme', root = document.documentElement;
@@ -36,14 +37,21 @@
           }
         }
         function set(t) { try { localStorage.setItem(KEY, t); } catch (e) {} apply(t); mark(); }
+        // The search field of the sidebar shows the shortcut of the platform: ⌘K on
+        // Apple devices, Ctrl K elsewhere. Both labels stand in its markup; the
+        // stylesheet shows the one this mark names (components/sidebar_nav.css).
+        function markKeys() {
+          root.setAttribute('data-keys', /Mac|iPhone|iPad|iPod/.test(navigator.platform || '') ? 'apple' : 'other');
+        }
         apply(get()); // vor dem Paint
+        markKeys();
         window.__lbTheme = { set: set, get: get };
         document.addEventListener('click', function (e) {
           var b = e.target.closest ? e.target.closest('[data-theme-set]') : null;
           if (b) { e.preventDefault(); set(b.getAttribute('data-theme-set')); }
         });
         document.addEventListener('DOMContentLoaded', mark);
-        document.addEventListener('turbo:load', function () { apply(get()); mark(); });
+        document.addEventListener('turbo:load', function () { apply(get()); mark(); markKeys(); });
       })();
     </script>
 
@@ -87,7 +95,7 @@
       the correct resting place. %>
   <% assistant_panel_full = assistant_panel_open && assistant_panel_state.full? %>
   <% assistant_panel_offset = assistant_panel_open ? assistant_panel_state.content_offset : nil %>
-  <body x-data="{ sidebar: false }" class="<%= 'mobile-app' if user_signed_in? && @current_organisation.present? %> font-sans text-base font-normal text-slate-700 bg-cream-100<%= ' assistant-panel-open' if assistant_panel_open %><%= ' assistant-panel-full' if assistant_panel_full %>" style="<%= "--assistant-panel-offset: #{assistant_panel_offset}px" if assistant_panel_offset %>" data-controller="undefined-url-guard turbo-cache search-overlay personal-tasks-drawer contextual-help-drawer" data-turbo-cache-target="body">
+  <body x-data="{ sidebar: false }" class="<%= 'mobile-app' if mobile_shell? %> font-sans text-base font-normal text-slate-700 bg-cream-100<%= ' assistant-panel-open' if assistant_panel_open %><%= ' assistant-panel-full' if assistant_panel_full %>" style="<%= "--assistant-panel-offset: #{assistant_panel_offset}px" if assistant_panel_offset %>" data-controller="undefined-url-guard turbo-cache search-overlay personal-tasks-drawer contextual-help-drawer" data-turbo-cache-target="body">
 
     <%= render 'layouts/session_sync' if user_signed_in? %>
     <%= render 'layouts/session_timeout' if user_signed_in? %>
@@ -171,7 +179,7 @@
             <%= render 'common/navigation_application', current_organisation: @current_organisation %>
             <% if user_signed_in? && @current_organisation.present? %>
               <%= turbo_stream_from Notifications::Streams.badge(current_user, @current_organisation) %>
-              <%= render 'notifications/count_data_frame', count: current_user.unread_notifications_count(@current_organisation) %>
+              <%= render 'notifications/count_data_frame', count: sidebar_unread.notifications_count, messages: sidebar_unread.messages_count %>
             <% end %>
             <%# No projects while the management area is open: the sidebar lists its
                 sections then (common/_navigation_management). %>
@@ -270,7 +278,7 @@
     </aside>
 
     <div class="mobile-app-screen">
-    <%= render 'layouts/mobile_header' if user_signed_in? && @current_organisation.present? %>
+    <%= render 'layouts/mobile_header' if mobile_shell? %>
     <!-- main -->
     <main class="content-compact relative lg:ms-64 transition-all duration-500 ease-in-out px-4 lg:px-6 py-4 bg-cream-100">
 
@@ -294,22 +302,12 @@
          <%= render 'layouts/email_confirmation' if user_signed_in? && current_user.awaiting_confirmation? && !current_user.deletion_scheduled? %>
          <%= render 'layouts/demo_banner' if user_signed_in? && Lalabase::Demo.enabled? %>
 
-         <%# Mount notification dropdown in test env so system specs can interact with it %>
-         <% if Rails.env.test? && user_signed_in? && @current_organisation.present? %>
-           <div id="test-notification-dropdown-mount" class="mt-2">
-             <%= render NeoNotificationDropdownComponent.new(
-                   user: current_user,
-                   organisation: @current_organisation,
-                   limit: 10
-                 ) %>
-           </div>
-         <% end %>
 
          <%= yield %>
       </div>
     </main>
-    <% if user_signed_in? && @current_organisation.present? %>
-      <%= render NeoMobileNavComponent.new(user: current_user, organisation: @current_organisation, current_project: current_project) %>
+    <% if mobile_shell? %>
+      <%= render NeoMobileNavComponent.new(user: current_user, organisation: @current_organisation, current_project: current_project, unread: sidebar_unread) %>
     <% end %>
     </div>
 

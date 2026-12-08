@@ -1,0 +1,93 @@
+<%# locals: (conversation:, page:, read_position:, label_project:, viewport_mode:, in_lane: false) %>
+<%# One conversation, for its own page (show.html.erb) and for a lane: the lane of an
+    inbox and the lane of the list of conversations
+    (ConversationsController#show with frame=content, inside the frame the lane holds):
+    who takes part, its posts oldest first (the newest page; older ones load on top), and
+    the reply field. The conversation came through the read rule, the posts through
+    ConversationPost.visible_to (Conversations::Timeline).
+
+    Opening it reads nothing. The conversation-read controller says what was shown, once
+    the newest post has stood on screen for a moment (PATCH read with up_to, the id of
+    that post); the "Neu" line stands before the first post of somebody else behind the
+    reader's read mark. A reply names the newest post drawn (seen_up_to). No stream
+    carries a post: the stream of the conversation carries a stamp
+    (Conversations::LiveSignal, heard through Conversations::LiveChannel, which asks the
+    read rule), and the controller then asks for what came since through the read rule,
+    as "Neue Nachrichten laden" and a reply do. The reply field is never redrawn by that,
+    so a draft stays, and seen_up_to stays where the reader's own action left it.
+
+    conversation-translate serves the translate button at a message somebody else wrote
+    in another language (_post.html.erb); the sentences it says stand here once.
+    hover-reveal shows that button, with a mouse, at the one message the pointer or the
+    keyboard is on. conversation-days keeps the date once per day, on a line above the
+    first post of that day, whichever answer brought the posts.
+
+    Answers target the conversation AND this opening's token. The familiar child ids
+    stay local to it; a late reply or timeline page cannot touch a replacement lane.
+    In the lane the name carries [data-lane-title], as every display the lane holds; a
+    participation that ends makes conversation-live leave, which reloads the page around
+    the lane (an inbox or the list), whose lane is then the missing one. Full keys, not the lazy t('.x'). %>
+<% name = conversation_name(conversation) %>
+<% newest = page.items.last %>
+<div data-controller="conversation-read conversation-live conversation-translate conversation-days hover-reveal"
+     data-conversation-id="<%= conversation.id %>"
+     data-conversation-view="<%= conversation_view_token %>"
+     data-action="conversation-read:read->conversation-live#read"
+     data-conversation-read-url-value="<%= read_organisation_conversation_path(current_organisation, conversation) %>"
+     data-conversation-read-delay-value="<%= conversation_read_after_ms %>"
+     data-conversation-read-read-value="<%= newest.id if newest && read_position >= newest.position %>"
+     data-conversation-live-url-value="<%= timeline_organisation_conversation_path(current_organisation, conversation, conversation_view: conversation_view_token) %>"
+     data-conversation-live-empty-stamp-value="<%= conversation_live_stamp(conversation.id, 0) %>"
+     data-conversation-live-arrived-one-value="<%= t('views.organisations.conversations.show.arrived.one') %>"
+     data-conversation-live-arrived-other-value="<%= t('views.organisations.conversations.show.arrived.other') %>"
+     data-conversation-translate-labels-value="<%= conversation_translation_labels.to_json %>"
+     data-conversation-translate-translate-value="<%= t('components.translate.button') %>"
+     data-conversation-translate-original-value="<%= t('components.translate.show_original') %>"
+     data-conversation-translate-busy-value="<%= t('components.translate.busy') %>"
+     data-conversation-translate-failed-value="<%= t('services.translations.failed') %>"
+     data-conversation-translate-throttled-value="<%= t('services.translations.throttled') %>">
+  <%# The live signal: a stamp on the stream of this conversation, never a post.
+      The page starts with the signal of what it shows (its newest post's
+      stamp); a different one makes it ask for what came since. %>
+  <%= conversation_live_source(conversation) %>
+  <%= render 'organisations/conversations/live_signal', stamp: conversation_live_stamp(conversation.id, newest&.position) %>
+  <%= yield if block_given? %>
+
+  <div class="<%= in_lane ? 'conversation-lane' : 'width-capped--wide' %>">
+    <header class="mb-4 border-b border-ink pb-3">
+      <h2 id="conversation_title" class="text-lg font-semibold text-heading" data-conversation-name <%= 'data-lane-title' if in_lane %>><%= name %></h2>
+      <p class="text-sm text-muted">
+        <span class="sr-only"><%= t('views.organisations.conversations.shared.people') %>:</span>
+        <span id="conversation_audience" data-conversation-people><%= conversation_audience(conversation) %></span>
+      </p>
+      <% if label_project %>
+        <p class="text-xs text-muted" data-conversation-project><%= t('views.organisations.conversations.shared.project_label', project: label_project.name) %></p>
+      <% end %>
+    </header>
+
+    <%= render 'organisations/conversations/older', conversation: conversation, page: page %>
+
+    <ol id="conversation_posts" class="mb-4" aria-label="<%= t('views.organisations.conversations.show.timeline_label') %>">
+      <% divider_shown = false %>
+      <% day_openers = conversation_day_openers(page.items) %>
+      <% page.items.each do |post| %>
+        <% if !divider_shown && post.position > read_position && post.user_id != current_user.id %>
+          <% divider_shown = true %>
+          <li class="my-2 flex items-center gap-2 text-xs font-semibold text-heading" data-conversation-new-divider>
+            <span class="h-px flex-1 bg-ink" aria-hidden="true"></span><%= t('views.organisations.conversations.show.new_divider') %><span class="h-px flex-1 bg-ink" aria-hidden="true"></span>
+          </li>
+        <% end %>
+        <%= render 'organisations/conversations/post', post: post, day_openers: day_openers %>
+      <% end %>
+    </ol>
+    <% if page.items.empty? %>
+      <p id="conversation_empty" class="mb-4 text-sm text-muted"><%= t('views.organisations.conversations.show.empty') %></p>
+    <% end %>
+
+    <%= render 'organisations/conversations/live_notice' %>
+    <%= render 'organisations/conversations/newer', conversation: conversation, position: newest&.position.to_i %>
+    <%= render 'organisations/conversations/composer', conversation: conversation, seen_up_to: newest&.id,
+                                                        after: newest&.position, body: '', error: nil,
+                                                        viewport_mode: viewport_mode %>
+  </div>
+</div>

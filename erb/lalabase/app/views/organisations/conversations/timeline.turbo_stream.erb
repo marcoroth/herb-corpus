@@ -1,0 +1,37 @@
+<%# A further page of the posts into the open conversation: older ones on top
+    with the next "older" link, or what came since at the foot (the
+    conversation-live controller puts them in by position), with the newest
+    post the page now shows written into the reply form.
+
+    Asked for by the live signal (@live), the answer moves only `after` in the
+    reply form, never seen_up_to: a post that arrived by itself was drawn, not
+    seen, and a reply books a read up to seen_up_to. A click on "load new" is
+    the reader's own, as before. %>
+<% if @older %>
+  <%= turbo_stream.prepend_all conversation_stream_target(@conversation, 'conversation_posts') do %>
+    <%= render partial: 'organisations/conversations/post', collection: @page.items, as: :post,
+               locals: { day_openers: conversation_day_openers(@page.items) } %>
+  <% end %>
+  <%= turbo_stream.replace_all conversation_stream_target(@conversation, 'conversation_older') do %>
+    <%= render 'organisations/conversations/older', conversation: @conversation, page: @page %>
+  <% end %>
+<% elsif @page.items.any? %>
+  <%= render 'organisations/conversations/audience_updates', conversation: @conversation if @page.audience_changed? %>
+  <%= turbo_stream.append_all conversation_stream_target(@conversation, 'conversation_posts') do %>
+    <%= render partial: 'organisations/conversations/post', collection: @page.items, as: :post,
+               locals: { day_openers: conversation_day_openers(@page.items) } %>
+  <% end %>
+  <%= turbo_stream.remove_all conversation_stream_target(@conversation, 'conversation_empty') %>
+  <% if @live %>
+    <%= turbo_stream.replace_all conversation_stream_target(@conversation, 'conversation_after') do %>
+      <%= hidden_field_tag(:after, @page.last_position, id: 'conversation_after') %>
+    <% end %>
+  <% else %>
+    <%= turbo_stream.replace_all conversation_stream_target(@conversation, 'conversation_shown') do %>
+      <%= render 'organisations/conversations/shown', seen_up_to: @page.items.last.id, after: @page.last_position %>
+    <% end %>
+  <% end %>
+  <%= turbo_stream.replace_all conversation_stream_target(@conversation, 'conversation_newer') do %>
+    <%= render 'organisations/conversations/newer', conversation: @conversation, position: @page.last_position %>
+  <% end %>
+<% end %>
