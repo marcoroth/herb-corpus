@@ -7,7 +7,13 @@
   h[:started_by] = frame["started_by"]
   data = h[:data] = {}
 
-  if frame["completed"].empty?
+  if strand.prog == "RolloutPatch"
+    data["remaining"] = frame["todo"].size + frame["in_progress"].size
+    data["in_progress"] = frame["in_progress"].size
+    data["completed"] = frame["completed"].size
+    data["failed"] = frame["failed"].size
+    data["custom_kernel_version"] = frame["custom_kernel_version"]
+  elsif frame["completed"].empty?
     if (time = frame["monitor_github_runners_until"])
       data["monitor_github_runners_until"] = Time.at(time).utc.strftime("%F %T UTC")
     end
@@ -55,6 +61,9 @@ end %>
       <%== f.input(:select, key: :image_name, label: "Image Name", required: true, add_blank: true, options: Prog::DownloadBootImage::BOOT_IMAGE_SHA256.keys) %>
       <%== f.input(:text, key: :version, label: "Version", required: true) %>
       <%== f.input(:select, key: :arch, label: "Arch", required: true, options: %w[x64 arm64].freeze, value: "x64") %>
+
+      <% boot_image_locations = Location.where(id: Prog::RolloutBootImage::STAGE_LOCATION_IDS).order(:name).select_map([:name, :id]).each { it[1] = UBID.to_ubid(it[1]) } %>
+      <%== f.input(:checkboxset, key: :location_ids, label: "Locations", options: boot_image_locations, wrapper_attr: {class: "rollout-checkboxset one-column"}) %>
       <%== f.input(:number, key: :concurrency, label: "Concurrency", required: true, attr: {min: 1}, value: 10) %>
       <%== f.input(:text, key: :exclude_vm_host_ids, label: "Exclude VM Host IDs (comma separated)") %>
       <%== f.input(:checkbox, key: :exclude_minio_hosts, label: "Exclude Minio Hosts", checked: true) %>
@@ -85,6 +94,7 @@ end %>
     <p class="rollout-desc">Deploy the latest rhizome code to all hosts.</p>
 
     <% form({action: "/rollouts/start/RolloutRhizome", method: "post", class: "rollout-form"}, button: "Start Rhizome Rollout", wrapper: :div) do |f| %>
+      <%== f.input(:number, key: :gap, id: "rhizome_gap", label: "Gap Between Hosts (seconds)", required: true, attr: {min: 1}, value: 30) %>
       <%== f.input(:checkbox, key: :auto_exit, id: "rhizome_auto_exit", label: "Exit After Completion", checked: true) %>
     <% end %>
   </section>

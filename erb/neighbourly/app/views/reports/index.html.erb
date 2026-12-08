@@ -1,6 +1,6 @@
-<% content_for :title, "Moderation" %>
+<% content_for :title, "Content Moderation" %>
 
-<%= render "admin/page_header", title: "Moderation", description: "Review document reports from users and keep community resources accurate." %>
+<%= render "admin/page_header", title: "Content Moderation", description: "Review document reports from users and keep community resources accurate." %>
 
 <% if @reports.any? %>
   <div class="admin-table-container" role="region" aria-label="Reported resources" tabindex="0">
@@ -23,8 +23,17 @@
             <td>
               <p class="font-medium text-stone-900"><%= report.document.title.presence || "Untitled" %></p>
               <%= link_to report.document.source.name, source_path(report.document.source), class: "admin-link text-xs" %>
-              <% if report.document.service %>
-                <p class="text-xs text-stone-600">Service: <%= link_to report.document.service.name, report.document.service, class: "admin-link" %></p>
+              <% service = report.document.service %>
+              <% if service %>
+                <p class="text-xs text-stone-600">Service: <%= link_to service.display_name, service, class: "admin-link" %></p>
+              <% end %>
+              <% if report.document.superseded? %>
+                <p class="mt-1 max-w-xs text-xs leading-5 text-amber-800">
+                  This version is no longer in use, but its details may still be in the current one.
+                  <% if service&.document %>
+                    <%= link_to "Current version", service.document, class: "admin-link" %>
+                  <% end %>
+                </p>
               <% end %>
             </td>
             <td><%= report.user&.email || "Anonymous" %></td>
@@ -35,14 +44,24 @@
               <% when "pending" %>
                 <span class="admin-badge bg-amber-100 text-amber-800">Pending</span>
               <% when "valid" %>
-                <span class="admin-badge bg-red-100 text-red-800">Removed</span>
+                <% if service&.removed? %>
+                  <span class="admin-badge bg-amber-100 text-amber-800">Needs confirmation</span>
+                <% elsif service %>
+                  <span class="admin-badge bg-sage-100 text-sage-800">Confirmed again</span>
+                <% else %>
+                  <span class="admin-badge bg-red-100 text-red-800">Removed</span>
+                <% end %>
               <% when "dismissed" %>
                 <span class="admin-badge bg-stone-100 text-stone-700">Dismissed</span>
               <% end %>
             </td>
             <td class="whitespace-nowrap"><time datetime="<%= report.created_at.iso8601 %>"><%= report.created_at.strftime("%b %d, %Y") %></time></td>
             <td>
-              <% if report.pending? %>
+              <% if report.valid_report? && service&.removed? %>
+                <div class="flex justify-end whitespace-nowrap">
+                  <%= link_to "Confirm details", edit_service_path(service), class: "admin-button-primary" %>
+                </div>
+              <% elsif report.pending? %>
                 <div class="flex justify-end gap-2 whitespace-nowrap">
                   <%= button_to "Accept removal", validate_report_path(report), method: :patch,
                       class: "admin-button-danger", data: { turbo_confirm: "This will remove '#{report.document.title}' from #{removal_places(report.document)}. Continue?" } %>

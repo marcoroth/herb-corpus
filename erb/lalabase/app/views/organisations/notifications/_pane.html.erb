@@ -13,38 +13,57 @@
                #ticket_display_frame).
       :card    an event without a display, or one whose object is gone (pane_event_card)
 
+    A conversation (switched on) is a :frame kind without a project: the head names the
+    organisation, the conversation's own controller draws it in the frame (found through
+    the read rule again), it books its own read (conversation-read), so the 5 s timer is
+    not drawn, and it has no "what was new" block. A lane opened by ?conversation= has no
+    row and nothing of the chrome that belongs to a row: it is the lane the list of the
+    conversations shows as well, one partial (organisations/conversations/_lane).
+    No address of an inbox reaches these parts at the moment: where a conversation has a
+    kind it has a place of its own, and the inbox answers the missing lane or leads the
+    page there (InboxLane). They stay until the kinds of the lane are tidied up.
+
     Partial names are written in full: above the organisations a relative name resolves
     against all_inboxes/. %>
 <% notification = @selected_notification %>
 <% kind = @lane_kind %>
 
+<% if notification.nil? %>
+  <%= render 'organisations/conversations/lane', kind: kind, eyebrow: @current_organisation.name %>
+<% else %>
 <%# When the pane is freshly loaded via a Turbo Frame click, the
     master-list entry should also receive the selected state.
     The turbo-stream element is applied document-wide by Turbo. Above the
     organisations the row names its organisation, as every row of that page;
     its links keep the list state of the request (the page's address). %>
-<% if notification %>
-  <%= turbo_stream.replace dom_id(notification) do %>
-    <div id="<%= dom_id(notification) %>"
-         data-notification-item="<%= notification.id %>">
-      <%# group_count: the bundle the list drew this row for, so the row keeps its title
-          (a bundle of a project's events is titled with the project). %>
-      <%= render NeoInboxMasterItemComponent.new(notification: notification, selected: true,
-                                                 group_count: @lane_row_bundle || 1,
-                                                 organisation_name: (@current_organisation.name if inbox_above_organisations?)) %>
-    </div>
-  <% end %>
+<%= turbo_stream.replace dom_id(notification) do %>
+  <div id="<%= dom_id(notification) %>"
+       data-notification-item="<%= notification.id %>">
+    <%# group_count: the bundle the list drew this row for, so the row keeps its title
+        (a bundle of a project's events is titled with the project). %>
+    <%= render NeoInboxMasterItemComponent.new(notification: notification, selected: true,
+                                               group_count: @lane_row_bundle || 1,
+                                               organisation_name: (@current_organisation.name if inbox_above_organisations?),
+                                               kind_icons: inbox_conversations_for_viewer?) %>
+  </div>
 <% end %>
 
 <%= turbo_frame_tag 'ticket_pane', class: 'block' do %>
-  <%# Delayed mark_as_read: only for a currently unread notification.
+  <%# Delayed mark_as_read: only while the open row is unread, or the bundle the
+      list draws for it has an unread row (@lane_bundle_unread, under the list's
+      own filters and status view: what draws the row bold). The row that stands
+      for a bundle can be read while a row the fanout wrote late is not; the row
+      action reads the whole subject (Actors::ChangeNotificationState), so the
+      bundle stops being bold. A row opened in the archived or the read view,
+      or in the chronological list, starts no timer for an unread row it does
+      not show.
       Stimulus fires a PATCH after 5s; the server responds with a
       turbo_stream that only swaps the pills (inbox_pane_status_pills) and the
       master item, NO full-pane reload, so that an already-open
       reply form is not destroyed. The address is the row action's
       (inbox_row_action_path): above the organisations the page's own, with the
       open row and quiet (no toast). %>
-  <% if notification && notification.unread? %>
+  <% if !kind.conversation? && (notification.unread? || @lane_bundle_unread) %>
     <div data-controller="pane-mark-read-delay"
          data-pane-mark-read-delay-url-value="<%= inbox_row_action_path(:mark_read, notification, open: true, quiet: true) %>"
          <%= tag.attributes(data: { pane_mark_read_delay_follow_address_value: 'true' }) if inbox_above_organisations? %>
@@ -53,16 +72,30 @@
 
   <%# inbox-lane-content marks LOADED content for layout-toggle and index-page.
       ticket-pane-links (the ticket only): a link to another ticket leaves the pane, the
-      head here names this one. On this div, not on the frame: a frame load does not copy
-      the frame's own attributes. %>
-  <%= tag.div class: 'inbox-lane-content',
-              data: (kind.body == :inline ? { controller: 'ticket-pane-links', action: 'click->ticket-pane-links#leave' } : {}) do %>
+      head here names this one. inbox-row-refresh (a conversation with its row): once the
+      conversation booked a read the reader did (conversation-read:read, from the frame
+      below), the list is drawn again, so the row turns read and the counts follow without a
+      reload: in the inbox of the organisation through the row's `row` address, above the
+      organisations through the page's own redraw (all-inboxes-live, no address here). On
+      this div, not on the frame: a frame load does not copy the frame's own attributes. %>
+  <% lane_data = if kind.body == :inline
+                   { controller: 'ticket-pane-links', action: 'click->ticket-pane-links#leave' }
+                 elsif kind.conversation?
+                   { controller: 'inbox-row-refresh', action: 'conversation-read:read->inbox-row-refresh#refresh',
+                     inbox_row_refresh_url_value: (unless inbox_above_organisations?
+                                                     row_organisation_notification_path(@current_organisation, notification,
+                                                                                        inbox_list_query)
+                                                   end) }.compact
+                 else
+                   {}
+                 end %>
+  <%= tag.div class: 'inbox-lane-content', data: lane_data do %>
 
     <%# Lane head: the project as eyebrow, the actions of the notification
         on the right (separate partial with a stable id, see there) and the
         way out. The object's own head with its title follows below. %>
     <div class="inbox-lane-head">
-      <span class="inbox-lane-head__project"><%= @project.name %></span>
+      <span class="inbox-lane-head__project"><%= kind.conversation? ? @current_organisation.name : @project.name %></span>
       <div class="inbox-lane-head__actions">
         <%= render 'organisations/notifications/pane_status_pills', notification: notification, kind: kind %>
         <%= render 'organisations/notifications/pane_close' %>
@@ -71,7 +104,7 @@
 
     <%# "What was new" block: the unread notifications of this row's subject (context
         for the row grouped in the list). %>
-    <%= render 'organisations/notifications/pane_new_activity', new_activities: @new_activities %>
+    <%= render 'organisations/notifications/pane_new_activity', new_activities: @new_activities unless kind.conversation? %>
 
     <% case kind.body %>
     <% when :inline %>
@@ -82,4 +115,5 @@
       <%= render 'organisations/notifications/pane_event_card', notification: notification, kind: kind %>
     <% end %>
   <% end %>
+<% end %>
 <% end %>

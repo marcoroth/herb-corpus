@@ -1,18 +1,38 @@
 <% content_for :title, "Printout" %>
-<% categories = Flyer.available_categories %>
+<% from_questionnaire = action_name == "from_questionnaire" %>
+<% if from_questionnaire %>
+  <% content_for :head do %>
+    <meta name="turbo-cache-control" content="no-cache">
+  <% end %>
+<% end %>
+<% category_tree = CategoryTree.new %>
+<% category_palette = FlyerCategoryPalette.new(category_tree.children_of.map(&:name), tree: category_tree) %>
 <% organizations = Flyer.available_organizations %>
+<% selected_organizations = @flyer.organizations || organizations.keys %>
+<% sort_options = Flyer::SORT_OPTIONS %>
+<% sort_order = sort_options.value?(@flyer.sort) ? @flyer.sort : Flyer::DEFAULT_SORT %>
 
 <div data-controller="flyer-builder"
      data-flyer-builder-preview-url-value="<%= preview_flyers_path(format: :json) %>"
      data-flyer-builder-locate-url-value="<%= locate_flyers_path(format: :json) %>"
+     data-flyer-builder-from-questionnaire-value="<%= from_questionnaire %>"
      data-action="turbo:before-cache@document->flyer-builder#beforeCache resize@window->flyer-builder#layoutChanged">
-  <header class="mb-3 pt-3 sm:mb-7 sm:pt-0">
-    <h1 class="text-xl font-semibold tracking-tight text-stone-900 sm:text-2xl">Build your resource guide</h1>
-    <p class="mt-1 text-sm text-stone-600" data-flyer-builder-target="subtitle">Print a guide with addresses, hours, and contacts.</p>
-  </header>
+  <%= render "flyers/view_chooser", guided: false %>
 
   <%= form_with model: @flyer, url: flyers_path, scope: :flyer,
         data: { turbo: false, flyer_builder_target: "form", action: "submit->flyer-builder#generate" } do |form| %>
+    <div class="relative z-20 mb-4 hidden min-h-11 items-center justify-end gap-2 sm:flex" data-flyer-builder-target="desktopActions">
+      <button type="button" hidden class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-stone-300 bg-white px-3 text-sm font-medium text-sage-800 hover:bg-sage-50 max-sm:w-full sm:max-w-44"
+              aria-haspopup="dialog" aria-controls="flyer-distances"
+              data-flyer-builder-target="distanceButton" data-action="flyer-builder#changeLocation">
+        <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
+          <circle cx="12" cy="10" r="2.5" />
+        </svg>
+        <span class="min-w-0 py-2 text-left [overflow-wrap:anywhere]" data-flyer-builder-target="distanceLabel">Add distances</span>
+      </button>
+    </div>
+
     <% if @flyer.errors.any? %>
       <div role="alert" class="bg-red-50 text-red-700 px-4 py-3 rounded-lg mb-5">
         <ul class="list-disc ml-5">
@@ -23,18 +43,24 @@
       </div>
     <% end %>
 
-    <%# Two screens in one form, so the browser sends both when printing. The Stimulus
-        controller shows one at a time and switches between them without a page load,
-        which keeps a typed address out of the URL and browser history. Without
-        JavaScript, both show as one long form, which still works. %>
-    <section class="mb-5 max-w-2xl rounded-xl border border-stone-200 bg-white p-4 sm:mb-8 sm:p-6"
+    <dialog id="flyer-distances" hidden
+             class="static m-0 mb-5 w-full max-w-2xl rounded-xl border border-stone-200 bg-white p-4 text-stone-900 backdrop:bg-stone-900/40 sm:mb-8 sm:p-6 [&:modal]:fixed [&:modal]:inset-0 [&:modal]:m-auto [&:modal]:max-h-[calc(100dvh-2rem)] [&:modal]:w-[calc(100%-2rem)] [&:modal]:max-w-lg"
              aria-labelledby="flyer-location-heading"
-             data-flyer-builder-target="locationStep">
-      <h2 id="flyer-location-heading" tabindex="-1" class="font-semibold text-xl text-stone-900"
-          data-flyer-builder-target="locationHeading">Where should we measure distances from?</h2>
+             data-flyer-builder-target="locationStep" data-action="cancel->flyer-builder#cancelLocation:prevent">
+      <div class="flex items-start justify-between gap-2">
+        <h2 id="flyer-location-heading" tabindex="-1" class="font-semibold text-xl text-stone-900"
+            data-flyer-builder-target="locationHeading">Where should we measure distances from?</h2>
+        <button type="button" class="grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg text-stone-600 hover:bg-stone-100"
+                aria-label="Close distances" data-action="flyer-builder#cancelLocation">
+          <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
       <p class="mt-2 text-stone-600">
         Your printout can show how far away each resource is, with a walking time. This is optional, and your location isn't saved.
       </p>
+      <p class="mt-2 text-sm font-medium text-stone-700" data-flyer-builder-target="locationSummary" hidden></p>
 
       <%# The buttons here are shown by the controller, since they need JavaScript. %>
       <button type="button" hidden
@@ -69,18 +95,10 @@
 
       <%= form.hidden_field :lat, autocomplete: "off", data: { flyer_builder_target: "lat" } %>
       <%= form.hidden_field :lng, autocomplete: "off", data: { flyer_builder_target: "lng" } %>
-    </section>
+    </dialog>
 
-    <div data-flyer-builder-target="builderStep">
-    <p class="mb-5 flex flex-wrap items-center gap-x-3 rounded-lg border border-stone-200 bg-white px-4 py-3 text-stone-800"
-       data-flyer-builder-target="locationSummaryRow" hidden>
-      <span data-flyer-builder-target="locationSummary"></span>
-      <button type="button"
-              class="min-h-11 cursor-pointer font-medium text-sage-800 underline"
-              data-action="flyer-builder#changeLocation">Change</button>
-    </p>
-
-    <%= render "mobile_filters", form: form, categories: categories, organizations: organizations %>
+    <%= render "mobile_filters", form: form, category_tree: category_tree, category_palette: category_palette, organizations: organizations,
+          selected_organizations: selected_organizations, sort_options: sort_options, sort_order: sort_order %>
 
     <div class="grid grid-cols-1 gap-5 items-start sm:grid-cols-[240px_minmax(0,1fr)] lg:gap-7">
       <aside class="rounded-xl border border-stone-200 bg-white px-4 py-5 sm:sticky sm:top-0 sm:flex sm:h-dvh sm:flex-col"
@@ -88,21 +106,21 @@
         <div class="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-3">
           <div class="w-full min-w-0" role="search" aria-label="Find resources for your guide" hidden data-flyer-builder-target="desktopSearch"></div>
           <p class="min-w-0 flex-1 text-lg font-semibold text-stone-900">Categories</p>
+          <%= render "resource_details" %>
           <details class="relative hidden shrink-0 sm:block" data-flyer-builder-target="desktopSort"
-                   data-action="pointerenter->flyer-builder#hoverDesktopSort pointerleave->flyer-builder#leaveDesktopSort keydown.esc->flyer-builder#closeDesktopSort">
+                   data-action="click@window->flyer-builder#closeDesktopSortOutside keydown.esc->flyer-builder#closeDesktopSort">
             <summary aria-label="Sort resources"
-                     class="grid size-11 cursor-pointer list-none place-items-center rounded-lg border border-stone-200 text-stone-700 hover:bg-sage-50 focus-visible:outline-sage-600 [&::-webkit-details-marker]:hidden">
-              <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                     class="grid size-7.5 cursor-pointer list-none place-items-center rounded-md border border-stone-200 text-stone-700 hover:bg-sage-50 focus-visible:outline-sage-600 [&::-webkit-details-marker]:hidden">
+              <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M8 4v16m-4-4 4 4 4-4m4 4V4m-4 4 4-4 4 4" />
               </svg>
             </summary>
             <div class="absolute top-full right-0 z-20 w-max min-w-32 pt-1">
               <div class="rounded-xl border border-stone-200 bg-white p-1 shadow-md" role="group" aria-labelledby="desktop-sort-heading">
                 <p id="desktop-sort-heading" class="px-2 pt-1 pb-0.5 text-[10px] font-medium tracking-wide text-stone-500 uppercase">Sort by</p>
-                <% Flyer::SORT_OPTIONS.each do |label, order| %>
-                  <button type="button" aria-pressed="<%= @flyer.sort == order %>"
+                <% sort_options.each do |label, order| %>
+                  <button type="button" aria-pressed="<%= sort_order == order %>"
                           class="group flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-md px-3 text-left text-sm text-stone-800 hover:bg-stone-50 focus-visible:outline-sage-600 aria-pressed:bg-sage-50 aria-pressed:font-semibold aria-pressed:text-sage-900 disabled:cursor-not-allowed disabled:text-stone-500"
-                          <% if order == Flyer::DISTANCE_SORT %> disabled title="Choose a starting location to sort by distance" <% end %>
                           data-flyer-builder-target="desktopSortOption" data-action="flyer-builder#applyDesktopSort"
                           data-flyer-builder-order-param="<%= order %>">
                     <span><%= label %></span>
@@ -117,16 +135,17 @@
         </div>
         <% if organizations.any? %>
           <%# Collapsed by default: most guides cover every organization. %>
-          <%= tag.details class: "mt-3 shrink-0 rounded-lg border border-stone-200", open: @flyer.organizations.any? do %>
+          <%= tag.details class: "mt-3 shrink-0 rounded-lg border border-stone-200", open: selected_organizations.size < organizations.size do %>
             <summary class="flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium text-stone-800 focus-visible:outline-sage-600">Organizations</summary>
-            <fieldset class="min-w-0 border-t border-stone-100 px-1 pb-1">
+            <fieldset class="min-w-0 border-t border-stone-100 px-1 pb-1" data-controller="category-selection"
+                      data-action="category-selection:selection-changed->flyer-builder#filter">
               <legend class="sr-only">Organizations</legend>
-              <p class="px-2 pt-2 pb-1 text-sm text-stone-600">No selection includes every organization.</p>
+              <div class="px-2"><%= render "shared/category_selection_actions", filter_name: "organization" %></div>
               <div role="region" aria-label="Organization list" tabindex="0" class="max-h-48 space-y-1 overflow-y-auto overscroll-contain pr-1 focus-visible:outline-sage-600">
-                <%= form.collection_check_boxes :organizations, organizations, :first, :last do |option| %>
+                <%= form.collection_check_boxes :organizations, organizations, :first, :last, {checked: selected_organizations} do |option| %>
                   <%= option.label class: "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[7px] p-2.5 text-sm text-stone-800 hover:bg-sage-50 has-checked:bg-sage-100" do %>
                     <%= option.check_box class: "h-4 w-4 shrink-0 rounded border-stone-400 text-sage-600 accent-sage-600 focus:ring-sage-500",
-                          data: { flyer_builder_target: "organization", action: "change->flyer-builder#filter" } %>
+                          data: { flyer_builder_target: "organization", category_selection_target: "option", action: "change->flyer-builder#filter" } %>
                     <span class="min-w-0 break-words"><%= option.text %></span>
                   <% end %>
                 <% end %>
@@ -134,18 +153,13 @@
             </fieldset>
           <% end %>
         <% end %>
-        <fieldset class="min-w-0 sm:flex sm:min-h-0 sm:flex-1 sm:flex-col">
+        <fieldset class="min-w-0 sm:flex sm:min-h-0 sm:flex-1 sm:flex-col"
+                  data-controller="category-selection" data-action="change->category-selection#update change->flyer-builder#filter category-selection:selection-changed->flyer-builder#filter">
           <legend class="sr-only">Categories</legend>
-          <p class="mt-1 mb-4 shrink-0 text-sm text-stone-600">No selection shows all available resources.</p>
+          <%= render "shared/category_selection_actions" %>
           <div role="region" aria-label="Category list" tabindex="0"
-               class="grid max-h-[min(26rem,55dvh)] grid-cols-2 gap-1 overflow-y-auto overscroll-contain pr-1 [scrollbar-gutter:stable] focus-visible:outline-sage-600 sm:block sm:min-h-0 sm:max-h-none sm:flex-1 sm:space-y-1">
-            <%= form.collection_check_boxes :categories, categories, :first, :last do |option| %>
-              <%= option.label class: "flex h-full min-h-11 cursor-pointer items-center gap-2.5 rounded-[7px] p-2.5 text-sm text-stone-800 hover:bg-sage-50 has-checked:bg-sage-100 sm:h-auto sm:text-base" do %>
-                <%= option.check_box class: "h-4 w-4 shrink-0 rounded border-stone-400 text-sage-600 accent-sage-600 focus:ring-sage-500",
-                      data: { flyer_builder_target: "category", action: "change->flyer-builder#filter" } %>
-                <span><%= option.text %></span>
-              <% end %>
-            <% end %>
+               class="max-h-[min(26rem,55dvh)] overflow-y-auto pr-1 [scrollbar-gutter:stable] focus-visible:outline-sage-600 sm:min-h-0 sm:max-h-none sm:flex-1">
+            <%= render "category_options", tree: category_tree, palette: category_palette, parent: nil, draft: false %>
           </div>
         </fieldset>
         <button type="button" class="mt-2 min-h-11 shrink-0 text-left text-sm font-medium text-sage-700 underline" hidden
@@ -154,35 +168,29 @@
         </button>
       </aside>
 
-      <section class="flex min-w-0 flex-col sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-x-4" aria-labelledby="flyer-preview-heading">
-        <div class="my-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 sm:col-start-1 sm:row-start-1 sm:my-0 sm:self-center">
-          <p class="text-lg font-semibold text-stone-900 sm:hidden">Guide preview</p>
-          <h2 id="flyer-preview-heading" class="text-xs text-stone-600 sm:text-xl sm:font-semibold sm:text-stone-900" tabindex="-1" data-flyer-builder-target="builderHeading count" aria-live="polite">Loading resources…</h2>
-          <span class="sr-only" data-flyer-builder-target="status" role="status"></span>
+      <section class="min-w-0 max-sm:pb-[calc(4.25rem+env(safe-area-inset-bottom))]" aria-labelledby="flyer-preview-heading">
+        <p class="mt-2 text-sm text-stone-600" role="status" data-flyer-builder-target="distanceWarning" hidden></p>
+        <div class="mt-2 text-sm text-red-700" data-flyer-builder-target="printError" role="alert" hidden></div>
+        <div class="mt-2 rounded-lg border border-sage-200 bg-sage-50 px-3 py-2 sm:p-4" data-flyer-builder-target="printout" hidden>
+          <p class="text-sm text-stone-800 sm:text-base" role="status">Your printout is ready.<span class="hidden sm:inline"> Use the PDF viewer to print or save it.</span></p>
+          <a class="inline-flex min-h-11 items-center font-medium text-sage-800 underline sm:mt-2" data-flyer-builder-target="pdfLink" target="_blank" rel="noopener">Open printout</a>
         </div>
 
-        <div class="order-last sticky bottom-0 z-10 -mx-4 mt-4 border-t border-stone-200 bg-white px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:contents">
-          <div class="sm:col-span-2 sm:row-start-3">
-            <div class="mb-2 text-sm text-red-700 sm:mt-5 sm:mb-0" data-flyer-builder-target="printError" role="alert" hidden></div>
-            <div class="mb-2 rounded-lg border border-sage-200 bg-sage-50 px-3 py-2 sm:mt-5 sm:mb-0 sm:p-4" data-flyer-builder-target="printout" hidden>
-              <p class="text-sm text-stone-800 sm:text-base" role="status">Your printout is ready.<span class="hidden sm:inline"> Use the PDF viewer to print or save it.</span></p>
-              <a class="inline-flex min-h-11 items-center font-medium text-sage-800 underline sm:mt-2" data-flyer-builder-target="pdfLink" target="_blank" rel="noopener">Open printout</a>
-            </div>
-          </div>
-          <%= form.button type: :submit,
-                class: "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-sage-600 px-4 py-2.5 font-medium text-white hover:bg-sage-700 disabled:cursor-not-allowed disabled:opacity-50 sm:col-start-2 sm:row-start-1 sm:w-auto",
-                data: { flyer_builder_target: "generate" } do %>
-            <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 8.25V3.75h10.5v4.5m-10.5 9H4.5A2.25 2.25 0 0 1 2.25 15V10.5A2.25 2.25 0 0 1 4.5 8.25h15a2.25 2.25 0 0 1 2.25 2.25V15a2.25 2.25 0 0 1-2.25 2.25h-2.25m-10.5-3h10.5v6H6.75v-6Zm10.5-3h.008v.008h-.008v-.008Z" />
-            </svg>
-            <span data-flyer-builder-target="generateLabel">Generate printout</span>
-          <% end %>
-        </div>
-
-        <div class="sm:col-span-2 sm:row-start-2 sm:mt-6">
+        <div class="mt-2">
           <div class="mb-5 rounded-lg bg-red-50 px-4 py-3 text-red-700" data-flyer-builder-target="previewError" role="alert" hidden>
             <p data-flyer-builder-target="previewErrorMessage"></p>
             <button type="button" class="mt-2 min-h-11 cursor-pointer font-medium underline" data-action="flyer-builder#refresh">Try again</button>
+          </div>
+
+          <div class="mb-2 flex items-center justify-between gap-x-2 sm:gap-x-3">
+            <h2 id="flyer-preview-heading" class="min-w-0 text-xs text-stone-600 sm:text-sm sm:font-semibold sm:text-stone-900 lg:text-xl" data-flyer-builder-target="count" aria-live="polite">Loading resources…</h2>
+            <span class="sr-only" data-flyer-builder-target="status" role="status"></span>
+            <div class="flex shrink-0 items-center gap-2 md:gap-4" role="group" aria-label="Select resources in the current results">
+              <button type="button" disabled class="min-h-8 pointer-coarse:min-h-11 cursor-pointer text-xs font-semibold text-sage-700 underline underline-offset-2 disabled:cursor-not-allowed disabled:text-stone-500 disabled:no-underline md:text-sm"
+                      data-flyer-builder-target="selectAll" data-action="flyer-builder#selectResources" data-flyer-builder-selected-param="true">Select all</button>
+              <button type="button" disabled class="min-h-8 pointer-coarse:min-h-11 cursor-pointer text-xs font-semibold text-sage-700 underline underline-offset-2 disabled:cursor-not-allowed disabled:text-stone-500 disabled:no-underline md:text-sm"
+                      data-flyer-builder-target="deselectAll" data-action="flyer-builder#selectResources" data-flyer-builder-selected-param="false">Clear selection</button>
+            </div>
           </div>
 
           <div data-flyer-builder-target="cards" aria-busy="false">
@@ -193,8 +201,20 @@
           </div>
           <noscript><p class="mt-5 text-stone-600">Preview needs JavaScript. You can still select categories and generate a PDF.</p></noscript>
         </div>
+
+        <div class="flex items-center gap-2 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-10 max-sm:bg-white max-sm:px-4 max-sm:pt-2 max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:justify-end"
+             data-flyer-builder-target="previewActions">
+          <%= form.button type: :submit,
+                class: "inline-flex min-h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg bg-sage-600 px-4 py-2.5 font-medium text-white hover:bg-sage-700 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none",
+                data: { flyer_builder_target: "generate" } do %>
+            <svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 8.25V3.75h10.5v4.5m-10.5 9H4.5A2.25 2.25 0 0 1 2.25 15V10.5A2.25 2.25 0 0 1 4.5 8.25h15a2.25 2.25 0 0 1 2.25 2.25V15a2.25 2.25 0 0 1-2.25 2.25h-2.25m-10.5-3h10.5v6H6.75v-6Zm10.5-3h.008v.008h-.008v-.008Z" />
+            </svg>
+            <span data-flyer-builder-target="generateLabel">Generate printout</span>
+          <% end %>
+          <%= render "print_settings" %>
+        </div>
       </section>
-    </div>
     </div>
   <% end %>
 </div>

@@ -1,0 +1,126 @@
+<%# locals: (organisation:, recipients:, projects:, values:, error: nil, organisations: nil, lane: nil, list: {}) %>
+<%# The form that starts a conversation, for its own page (new.html.erb) and for a lane
+    (organisations/notifications/_pane_compose): of both inboxes and of the list of the
+    conversations. Fields in the order one fills
+    them in: "In" (the organisation), the people it goes to, the first message, and,
+    optional, a title and a project as a label.
+
+    "In" is plain text inside an organisation. Above the organisations it is a choice of the
+    person's organisations (organisations:), chosen only where the page said so, never
+    guessed (organisation: nil until then); "Senden" waits for it and says why. The message
+    can be written before. The people and the projects belong to the organisation and stand
+    in one frame (conversation_recipients): drawn at once when the organisation is known,
+    loaded from its `recipients` route when "In" is chosen (conversation-compose), which
+    keeps the people chosen before who are recipients there too and names the others;
+    After a change of "In", "Senden" waits until that frame has loaded; a frame that loads
+    for an "In" the page preset leaves "Senden" on (the server refuses a form without
+    recipients and keeps its text).
+
+    The form posts to the chosen organisation's own route: a write from the inbox above the
+    organisations leaves the session's organisation alone. In a lane of an inbox (lane:;
+    an inbox draws the form no longer, a tab that was open before still holds it) its
+    answer stays in the frame of that lane: the new conversation, as the lane of the list
+    of the conversations draws it, or the form again with why it was refused. In the lane
+    of the list of the conversations (InboxLane::MESSAGES_LANE) the form leaves the frame
+    instead: a new conversation is a new row of that list, and an answer in the lane alone
+    would leave the list beside it without it. Its answer is the page, the list with the
+    new conversation open, or with the refused form in the lane.
+    In the lane of the list above the organisations (InboxLane::ABOVE_LANE) the form
+    leaves the frame as well, and posts to the route of the organisation chosen in "In".
+    Its answer is that page again, the list with the new conversation open. A controller
+    of an organisation cannot draw the page above them, so a refusal comes as a stream
+    that puts the form back into the frame of the lane. (Until 2026-12-05 this form stayed
+    in the frame: the list beside it kept the page it stood on while the address went
+    back to the first, and the frame, once told to advance the history, pushed its own
+    address with every row opened afterwards.)
+
+    The translate button (Neo::Translate::*, the form's second controller) stands under
+    the message. Whose AI translates belongs to the organisation, so that part stands in
+    the frame with the people (recipients_fields) and follows "In". Where "In" is a
+    choice, the button reads it (its `choice`) and asks the AI of the organisation
+    chosen only: while that organisation's part loads, the frame still holds the part of
+    the one chosen before, and a draft must not go to its provider.
+    Full keys, not the lazy t('.x'). %>
+<% choose = organisations.present? %>
+<% create_url = organisation && organisation_conversations_path(organisation) %>
+<%= form_with url: create_url || '', scope: :conversation, class: 'people-form',
+              html: { id: 'new_conversation_form' },
+              data: { controller: 'conversation-compose neo-translate', action: 'submit->neo-translate#holdSubmit',
+                      turbo_action: ('advance' if lane),
+                      turbo_frame: ('_top' if InboxLane::LIST_LANES.include?(lane)) } do |form| %>
+  <% if lane %>
+    <%= hidden_field_tag :lane, lane, id: nil %>
+    <%= render 'organisations/conversations/compose_list', list: list %>
+  <% end %>
+  <% if error.present? %>
+    <p id="conversation-form-error" class="people-callout people-callout--danger" role="alert"><%= error %></p>
+  <% end %>
+
+  <div class="people-form__field">
+    <% if choose %>
+      <%= label_tag 'conversation_in', t('views.organisations.conversations.new.in') %>
+      <%= select_tag 'in',
+                     options_for_select(organisations.map { |each_organisation|
+                       [each_organisation.name, each_organisation.id,
+                        { data: { create_url: organisation_conversations_path(each_organisation),
+                                  recipients_url: recipients_organisation_conversations_path(each_organisation) } }]
+                     }, organisation&.id),
+                     id: 'conversation_in', required: true, class: 'people-input',
+                     prompt: t('views.organisations.conversations.new.in_prompt'),
+                     aria: { describedby: 'conversation-in-hint' },
+                     data: { conversation_compose_target: 'organisation', neo_translate_target: 'choice',
+                             action: 'change->conversation-compose#choose change->neo-translate#choiceChanged' } %>
+      <p id="conversation-in-hint" class="text-xs text-muted <%= 'hidden' if organisation %>"
+         data-conversation-compose-target="hint"><%= t('views.organisations.conversations.new.in_hint') %></p>
+    <% else %>
+      <span class="mb-1 block text-sm font-medium text-cream-800"><%= t('views.organisations.conversations.new.in') %></span>
+      <p class="text-sm text-heading" data-conversation-in><%= organisation.name %></p>
+    <% end %>
+  </div>
+
+  <%= turbo_frame_tag 'conversation_recipients', src: (recipients_organisation_conversations_path(organisation) if organisation && recipients.nil?),
+                                                 data: { conversation_compose_target: 'recipients',
+                                                         action: 'turbo:frame-load->conversation-compose#loaded' } do %>
+    <% if recipients %>
+      <%= render 'organisations/conversations/recipients_fields',
+                 organisation: organisation, recipients: recipients, projects: projects, values: values, dropped: [],
+                 error: error.present? %>
+    <% end %>
+  <% end %>
+
+  <div class="people-form__field">
+    <%= form.label :body, t('views.organisations.conversations.new.body'), for: 'conversation_body' %>
+    <%= form.text_area :body, id: 'conversation_body', value: values[:body], rows: 5, required: true,
+                              placeholder: t('views.organisations.conversations.new.body_placeholder'),
+                              class: 'people-input people-input--area',
+                              data: { lane_draft: true, neo_translate_target: 'field', action: 'input->neo-translate#edited' } %>
+    <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <%= render Neo::Translate::ControlComponent.new(user: current_user) %>
+    </div>
+    <div class="flex flex-wrap">
+      <%= render Neo::Translate::PanelComponent.new %>
+    </div>
+  </div>
+
+  <div class="people-form__field">
+    <%= form.label :title, t('views.organisations.conversations.new.conversation_title'), for: 'conversation_title' %>
+    <%= form.text_field :title, id: 'conversation_title', value: values[:title], maxlength: Conversation::MAX_TITLE_LENGTH,
+                                class: 'people-input', aria: { describedby: 'conversation-title-hint' }, data: { lane_draft: true } %>
+    <p id="conversation-title-hint" class="text-xs text-muted"><%= t('views.organisations.conversations.new.conversation_title_hint') %></p>
+  </div>
+
+  <div class="flex items-center justify-end gap-3">
+    <% unless organisation %>
+      <span class="text-xs text-muted" data-conversation-compose-target="reason"><%= t('views.organisations.conversations.new.missing_in') %></span>
+    <% end %>
+    <% unless lane %>
+      <%= link_to t('views.organisations.conversations.new.cancel'), organisation_conversations_path(organisation),
+                  class: 'text-sm text-muted underline' %>
+    <% end %>
+    <%= render Neo::Buttons::ButtonComponent.new(variant: :primary, size: :large, tag: :button, type: 'submit',
+                                                 disabled: organisation.nil?,
+                                                 data: { conversation_compose_target: 'submit' }) do %>
+      <%= t('views.organisations.conversations.new.submit') %>
+    <% end %>
+  </div>
+<% end %>

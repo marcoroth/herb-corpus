@@ -1,0 +1,117 @@
+<div class="container mx-auto px-4 py-6">
+  <h1 class="mb-4 text-2xl font-bold"><%= t("settings.title") %></h1>
+  <%= render "settings/navigation", section: "mcp_access" %>
+
+  <section class="space-y-6" aria-labelledby="mcp-access-title">
+    <div>
+      <h2 id="mcp-access-title" class="text-xl font-semibold"><%= t("settings.mcp_access.title") %></h2>
+      <p class="mt-1 text-muted-foreground"><%= t("settings.mcp_access.description") %></p>
+    </div>
+
+    <div class="rounded-lg border border-border bg-card p-4">
+      <h3 class="font-semibold"><%= t("settings.mcp_access.endpoint_title") %></h3>
+      <p class="mt-1 text-sm text-muted-foreground"><%= t("settings.mcp_access.endpoint_description") %></p>
+      <code class="mt-3 block break-all rounded-md bg-muted p-3 text-sm"><%= @endpoint %></code>
+      <ol class="mt-4 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+        <li><%= t("settings.mcp_access.client_step_one") %></li>
+        <li><%= t("settings.mcp_access.client_step_two") %></li>
+        <li><%= t("settings.mcp_access.client_step_three") %></li>
+      </ol>
+    </div>
+
+    <% if @plaintext_token.present? %>
+      <div class="rounded-lg border border-primary bg-primary/5 p-4" role="status">
+        <h3 class="font-semibold"><%= t("settings.mcp_access.token_created_title") %></h3>
+        <p class="mt-1 text-sm text-muted-foreground"><%= t("settings.mcp_access.token_created_description") %></p>
+        <code data-testid="mcp-access-token" class="mt-3 block break-all rounded-md bg-background p-3 text-sm"><%= @plaintext_token %></code>
+      </div>
+    <% end %>
+
+    <div class="rounded-lg border border-border bg-card p-4">
+      <h3 class="font-semibold"><%= t("settings.mcp_access.create_title") %></h3>
+      <p class="mt-1 text-sm text-muted-foreground"><%= t("settings.mcp_access.create_description") %></p>
+
+      <% if @credential.errors.any? %>
+        <div class="mt-4 rounded-md border border-destructive bg-destructive/5 p-3 text-sm text-destructive" role="alert">
+          <ul class="list-disc space-y-1 pl-5">
+            <% @credential.errors.full_messages.each do |message| %>
+              <li><%= message %></li>
+            <% end %>
+          </ul>
+        </div>
+      <% end %>
+
+      <%= form_with scope: :career_mcp_access_token,
+          url: settings_career_mcp_access_tokens_path, method: :post, local: true,
+          class: "mt-4 space-y-4" do |form| %>
+        <div class="space-y-1">
+          <%= form.label :name, t("settings.mcp_access.name_label"), class: "text-sm font-medium" %>
+          <%= render Ui::InputComponent.new(
+              name: "career_mcp_access_token[name]", id: "career_mcp_access_token_name",
+              value: @credential.name, placeholder: t("settings.mcp_access.name_placeholder"),
+              required: true, aria_invalid: @credential.errors[:name].present?, autocomplete: "off"
+            ) %>
+        </div>
+
+        <div class="flex items-start gap-3">
+          <%= hidden_field_tag "career_mcp_access_token[scopes][]", "career:read" %>
+          <%= check_box_tag "career_mcp_access_token[scopes][]", "career:write",
+              @credential.scopes.include?("career:write"), id: "career_mcp_access_token_write",
+              class: "mt-1 size-4 rounded border-input text-primary focus:ring-ring" %>
+          <div>
+            <%= label_tag "career_mcp_access_token_write", t("settings.mcp_access.write_label"), class: "text-sm font-medium" %>
+            <p class="text-sm text-muted-foreground"><%= t("settings.mcp_access.write_description") %></p>
+          </div>
+        </div>
+
+        <% if @account_membership.owner? %>
+          <div class="flex items-start gap-2">
+            <%= check_box_tag "career_mcp_access_token[scopes][]", "career:application", @credential.scopes.include?("career:application"), id: "career_mcp_application" %>
+            <%= label_tag "career_mcp_application", "Read full Career profile, including compensation" %>
+          </div>
+          <div class="flex items-start gap-2">
+            <%= check_box_tag "career_mcp_access_token[scopes][]", "career:application:write", @credential.scopes.include?("career:application:write"), id: "career_mcp_application_write" %>
+            <%= label_tag "career_mcp_application_write", "Edit Career profile (requires profile read access)" %>
+          </div>
+        <% end %>
+        <%= render Ui::ButtonComponent.new(label: t("settings.mcp_access.create_button"), type: "submit") %>
+      <% end %>
+    </div>
+
+    <div class="space-y-3">
+      <h3 class="text-lg font-semibold"><%= t("settings.mcp_access.tokens_title") %></h3>
+      <% if @credentials.empty? %>
+        <p class="text-sm text-muted-foreground"><%= t("settings.mcp_access.empty") %></p>
+      <% else %>
+        <ul class="space-y-3">
+          <% @credentials.each do |credential| %>
+            <li class="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div class="min-w-0 space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h4 class="font-medium"><%= credential.name %></h4>
+                  <%= render Ui::BadgeComponent.new(
+                      label: credential.revoked? ? t("settings.mcp_access.revoked_status") : credential.expired? ? t("settings.mcp_access.expired_status") : t("settings.mcp_access.active_status"),
+                      variant: credential.revoked? || credential.expired? ? :outline : :secondary
+                    ) %>
+                </div>
+                <code class="text-sm text-muted-foreground"><%= credential.token_prefix %>…</code>
+                <p class="text-sm text-muted-foreground">
+                  <%= t("settings.mcp_access.scopes_label") %>: <%= (credential.scopes & Career::McpConfiguration::SCOPES).join(", ") %>
+                </p>
+                <p class="text-sm text-muted-foreground"><%= t("settings.mcp_access.expires_on", date: l(credential.expires_at, format: :long)) %></p>
+              </div>
+              <% unless credential.revoked? %>
+                <%= render Ui::ButtonComponent.new(
+                    href: settings_career_mcp_access_token_path(credential),
+                    method: :delete, label: t("settings.mcp_access.revoke_button"),
+                    variant: :outline, size: :sm,
+                    data: { turbo_confirm: t("settings.mcp_access.revoke_confirm") }
+                  ) %>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      <% end %>
+    </div>
+  </section>
+</div>

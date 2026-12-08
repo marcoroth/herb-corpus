@@ -1,0 +1,126 @@
+<%# The year's records above its pictures, as a year in review tells them:
+    the projects it went to, the hour and the day of the week it happened
+    most, its biggest month and day, its longest run, what it shipped, and
+    on the builder's own page their MRR and site visits. Counted as the
+    pictures are (YearCards::GatherService): only what visitors see, in the
+    builder's zone; MRR and site visits as their analytics counts them
+    (YearCards::NumbersService). A record with nothing to count stays out,
+    and the others in its row share its width. card: the gathered year;
+    numbers: the NumbersService, nil on another builder's page. %>
+<% year = card.facts %>
+<% shares = year.shares.first(5) %>
+<% hour, weekday, month, day, run = year.peak_hour, year.best_weekday, year.best_month, year.best_day, year.streak %>
+<% enough = year.commits >= YearCards::Persona::ENOUGH %>
+<% mrr, visits = numbers&.mrr, numbers&.visits %>
+<% streak = run if run && run.days > 1 %>
+<% both = shares.any? && enough %>
+<% second = recap_span([ month, streak, day ]) %>
+<% third = recap_span([ year.launches.positive?, mrr, visits ]) %>
+<div class="grid gap-4 md:grid-cols-2 lg:grid-cols-6" data-recap-highlights>
+  <% if shares.any? %>
+    <section class="os-card <%= both ? "lg:col-span-2" : "lg:col-span-6" %>" aria-labelledby="top-projects">
+      <h2 id="top-projects" class="os-xs os-muted font-semibold">Top projects</h2>
+      <ol class="mt-3 grid gap-3">
+        <% shares.each do |share| %>
+          <li class="flex items-center gap-3">
+            <span class="os-dot <%= project_class(share.rank) %> bg-(--project)"></span>
+            <span class="min-w-0 flex-1 truncate font-semibold"><%= share.name %></span>
+            <span class="os-num text-[17px]"><%= number_with_delimiter(share.commits) %></span>
+            <span class="w-10 text-right os-xs os-muted"><%= (100.0 * share.commits / year.commits).round %>%</span>
+          </li>
+        <% end %>
+      </ol>
+      <% if (more = year.projects - shares.size).positive? %>
+        <p class="os-xs os-muted mt-3">and <%= pluralize(more, "more project") %></p>
+      <% end %>
+    </section>
+  <% end %>
+
+  <% if enough %>
+    <section class="os-card <%= both ? "lg:col-span-4" : "lg:col-span-6" %>" aria-labelledby="when-you-build">
+      <h2 id="when-you-build" class="os-xs os-muted font-semibold">When you build</h2>
+      <p class="os-num mt-1 text-[40px] leading-none"><%= hour_label(hour.at) %></p>
+      <p class="os-sm mt-1.5"><%= pluralize(number_with_delimiter(hour.commits), "commit") %> between <%= hour_label(hour.at) %> and <%= hour_label((hour.at + 1) % 24) %>. <%= Date::DAYNAMES[weekday.at] %>s were the busiest days.</p>
+      <div class="mt-4" role="img" aria-label="Commits by hour of the day, busiest at <%= hour_label(hour.at) %>">
+        <div class="grid grid-cols-24 gap-[3px]">
+          <% 24.times do |h| %>
+            <% commits = year.hours.fetch(h, 0) %>
+            <span class="h-7 rounded <%= heat_class(commits, hour.commits) %> <%= "outline-2 outline-offset-2 outline-ink" if h == hour.at %>" title="<%= hour_label(h) %>: <%= pluralize(commits, "commit") %>"></span>
+          <% end %>
+        </div>
+        <div class="mt-1.5 grid grid-cols-4 text-[11px] leading-none text-ink-3" aria-hidden="true">
+          <% [ 0, 6, 12, 18 ].each do |h| %><span><%= hour_label(h) %></span><% end %>
+        </div>
+      </div>
+      <% days = year.weekdays %>
+      <div class="mt-4 grid grid-cols-7 gap-[3px]" role="img" aria-label="Commits by day of the week, busiest on <%= Date::DAYNAMES[weekday.at] %>">
+        <% [ 1, 2, 3, 4, 5, 6, 0 ].each do |wday| %>
+          <span class="grid gap-1.5">
+            <span class="h-7 rounded <%= heat_class(days.fetch(wday, 0), weekday.commits) %> <%= "outline-2 outline-offset-2 outline-ink" if wday == weekday.at %>"
+                  title="<%= Date::DAYNAMES[wday] %>: <%= pluralize(days.fetch(wday, 0), "commit") %>"></span>
+            <span class="text-[11px] leading-none text-ink-3" aria-hidden="true"><%= Date::ABBR_DAYNAMES[wday] %></span>
+          </span>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+
+  <% if month %>
+    <section class="os-card <%= second %>" aria-labelledby="biggest-month">
+      <h2 id="biggest-month" class="os-xs os-muted font-semibold">Biggest month</h2>
+      <p class="os-num mt-1 text-[32px] leading-none"><%= month.at.strftime("%B") %></p>
+      <p class="os-sm os-muted mt-1.5"><%= pluralize(number_with_delimiter(month.commits), "commit") %></p>
+    </section>
+  <% end %>
+
+  <% if streak %>
+    <section class="os-card <%= second %>" aria-labelledby="days-in-a-row">
+      <h2 id="days-in-a-row" class="os-xs os-muted font-semibold">Most days in a row</h2>
+      <p class="os-num mt-1 text-[32px] leading-none"><%= streak.days %> days</p>
+      <p class="os-sm os-muted mt-1.5"><%= streak.first.strftime("%B %-d") %> to <%= streak.last.strftime("%B %-d") %></p>
+    </section>
+  <% end %>
+
+  <% if day %>
+    <section class="os-card <%= second %>" aria-labelledby="biggest-day">
+      <h2 id="biggest-day" class="os-xs os-muted font-semibold">Biggest day</h2>
+      <p class="os-num mt-1 text-[32px] leading-none"><%= day.at.strftime("%B %-d") %></p>
+      <p class="os-sm os-muted mt-1.5"><%= pluralize(number_with_delimiter(day.commits), "commit") %></p>
+    </section>
+  <% end %>
+
+  <% if year.launches.positive? %>
+    <section class="os-card <%= third %>" aria-labelledby="shipped">
+      <h2 id="shipped" class="os-xs os-muted font-semibold">Shipped</h2>
+      <p class="os-num mt-1 text-[32px] leading-none"><%= pluralize(year.launches, "time") %></p>
+      <% shipped = card.shipped.values_at(0, -1).uniq.compact %>
+      <dl class="mt-2.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 os-sm">
+        <% shipped.zip(shipped.many? ? %w[First Latest] : [ "" ]).each do |item, label| %>
+          <dt class="os-muted"><%= label %></dt>
+          <dd class="flex min-w-0 gap-2"><span class="truncate font-semibold"><%= item.title %></span> <span class="shrink-0 os-muted"><%= item.date.strftime("%B %-d") %></span></dd>
+        <% end %>
+      </dl>
+    </section>
+  <% end %>
+
+  <% if mrr %>
+    <section class="os-card <%= third %>" aria-labelledby="mrr">
+      <h2 id="mrr" class="os-xs os-muted font-semibold">MRR</h2>
+      <p class="os-num mt-1 text-[32px] leading-none"><%= Revenue::Money.write(mrr.last, mrr.currency) %></p>
+      <p class="os-sm os-muted mt-1.5">
+        <%= mrr_change(mrr) %> <%= pluralize(number_with_delimiter(mrr.customers), "paying customer") %>.
+      </p>
+    </section>
+  <% end %>
+
+  <% if visits %>
+    <section class="os-card <%= third %>" aria-labelledby="site-visits">
+      <h2 id="site-visits" class="os-xs os-muted font-semibold">Site visits</h2>
+      <p class="os-num mt-1 text-[32px] leading-none"><%= number_with_delimiter(visits.total) %></p>
+      <p class="os-sm os-muted mt-1.5">
+        <% if visits.since %>Counted since <%= visits.since.strftime("%B %-d") %>.<% end %>
+        Most in a day: <%= number_with_delimiter(visits.best) %>, on <%= visits.best_day.strftime("%B %-d") %>.
+      </p>
+    </section>
+  <% end %>
+</div>

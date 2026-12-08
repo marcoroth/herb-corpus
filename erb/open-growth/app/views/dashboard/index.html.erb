@@ -1,140 +1,160 @@
-<section class="space-y-7 p-4 sm:p-8">
-  <header class="space-y-2">
+<% content_for :title, t("nav.dashboard") %>
+
+<section class="space-y-8 px-4 pt-4 pb-20 sm:px-6 sm:pt-6 md:pb-6">
+  <header class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border pb-4">
     <h1 class="text-2xl font-bold tracking-tight text-foreground sm:text-3xl"><%= t("dashboard.next_steps_title") %></h1>
-    <p class="max-w-2xl text-sm text-muted-foreground sm:text-base"><%= t("dashboard.next_steps_description") %></p>
+    <time datetime="<%= @habit_today.iso8601 %>" class="text-sm text-muted-foreground"><%= l(@habit_today, format: :long) %></time>
   </header>
 
-  <section class="space-y-2">
-    <div class="flex items-center justify-between"><h2 class="text-base font-semibold"><%= t("habits.today") %></h2><%= link_to t("habits.title"), habits_path, class: "text-sm text-primary hover:underline" %></div>
-    <% if @due_habits.any? %><div class="grid gap-3 md:grid-cols-2"><% @due_habits.each do |habit| %><%= render "habits/habit_card", habit: habit, today: @habit_today, dashboard: true %><% end %></div><% else %><p class="text-sm text-muted-foreground"><%= t("habits.nothing_due") %></p><% end %>
-  </section>
-
-  <% if @pending_tasks.any? %>
-    <section class="space-y-2">
-      <div class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2">
-          <h2 class="text-base font-semibold text-foreground"><%= t("dashboard.tasks_to_do") %></h2>
-          <span class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"><%= @pending_tasks.size %></span>
-        </div>
-        <%= link_to t("dashboard.view_all_tasks"), task_root_path, class: "shrink-0 text-sm font-medium text-accent hover:text-accent-dark hover:underline" %>
-      </div>
-      <ul class="divide-y divide-border border-y border-border text-sm">
-        <% @pending_tasks.each do |task| %>
-          <%= render Dashboard::PendingTaskRowComponent.new(task: task) %>
-        <% end %>
-      </ul>
-    </section>
-  <% end %>
-
   <% if Current.account %>
-    <section class="min-w-0 space-y-3">
-      <div class="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-        <div class="min-w-0">
-          <h2 class="text-lg font-semibold text-foreground">Money to follow up</h2>
-          <p class="text-sm text-muted-foreground">Overdue and upcoming items due in the next 14 days.</p>
+    <section aria-labelledby="dashboard-money" class="space-y-3">
+      <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <div>
+          <h2 id="dashboard-money" class="text-lg font-semibold"><%= t("dashboard.money.title") %></h2>
+          <p class="mt-0.5 text-sm text-muted-foreground"><%= t("dashboard.money.window", days: DashboardController::FINANCIAL_LOOKAHEAD_DAYS) %></p>
         </div>
-        <%= link_to "All planned transactions", finance_planned_transactions_path, class: "self-start text-sm font-medium text-accent hover:underline sm:shrink-0 sm:self-auto" %>
+        <% if @expected_funding.any? { |source| source.expected_date < Date.current } %>
+          <%= link_to t("dashboard.money.overdue_expected"), "#dashboard-expected", class: "rounded-sm py-1 text-sm font-semibold text-danger underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring lg:hidden" %>
+        <% end %>
       </div>
 
-      <div class="grid min-w-0 gap-4 lg:grid-cols-2">
-        <section class="min-w-0 rounded-xl border border-border bg-card p-4">
-          <h3 class="mb-3 text-sm font-semibold text-foreground">Planned transactions</h3>
+      <% if skipped_id = flash[:dashboard_skipped_transaction_id] %>
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-success-soft px-4 py-2">
+          <p role="status" class="text-sm font-medium text-foreground"><%= t("dashboard.money.skipped") %></p>
+          <%= form_with url: undo_skip_finance_planned_transaction_path(skipped_id), method: :patch do %>
+            <%= render Ui::ButtonComponent.new(label: t("dashboard.money.undo_skip"), type: "submit", variant: :outline, size: :sm) %>
+          <% end %>
+        </div>
+      <% end %>
+
+      <div class="grid items-start gap-4 lg:grid-cols-2">
+        <section aria-labelledby="dashboard-planned" class="min-w-0 rounded-xl border border-border bg-card">
+          <h3 id="dashboard-planned" class="border-b border-border px-4 py-3 text-sm font-semibold"><%= t("dashboard.money.planned") %></h3>
           <% if @pending_planned_transactions.any? %>
-            <ul class="space-y-2">
+            <ul class="divide-y divide-border px-4">
               <% @pending_planned_transactions.each do |transaction| %>
                 <% due_date = transaction.due_date || transaction.planned_for %>
-                <li class="flex min-w-0 flex-col gap-1 border-b border-border pb-2 last:border-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-                  <div class="min-w-0">
-                    <div class="break-words text-sm font-medium text-foreground"><%= transaction.description %></div>
-                    <div class="text-xs text-muted-foreground"><%= due_date < Date.current ? "Overdue" : "Due" %> <%= l(due_date, format: :short) %></div>
+                <li class="py-3">
+                  <div class="flex items-baseline justify-between gap-3">
+                    <p class="min-w-0 break-words text-sm font-medium"><%= transaction.description %></p>
+                    <p class="shrink-0 text-sm font-semibold tabular-nums"><%= number_to_currency(transaction.amount) %></p>
                   </div>
-                  <div class="flex min-w-0 items-center justify-between gap-3 sm:shrink-0 sm:flex-col sm:items-end sm:gap-0">
-                    <div class="text-sm font-semibold text-foreground"><%= number_to_currency(transaction.amount) %></div>
-                    <%= link_to "Review", transaction.plan ? finance_plan_path(transaction.plan) : finance_planned_transactions_path, class: "text-xs text-accent hover:underline" %>
+                  <p class="mt-0.5 text-xs <%= due_date < Date.current ? "font-semibold text-danger" : "text-muted-foreground" %>">
+                    <%= t(due_date < Date.current ? "dashboard.money.overdue" : "dashboard.money.due", date: l(due_date, format: :short)) %>
+                  </p>
+                  <div class="mt-2 flex flex-wrap gap-2">
+                    <%= render Ui::ButtonComponent.new(
+                      href: transaction.plan ? finance_plan_path(transaction.plan) : finance_planned_transactions_path,
+                      label: t("dashboard.money.review"),
+                      aria_label: t("dashboard.money.review_item", item: transaction.description),
+                      variant: :outline, size: :sm
+                    ) %>
+                    <%= form_with url: skip_finance_planned_transaction_path(transaction, return_to: "dashboard"), method: :patch,
+                      data: { turbo_confirm: t(transaction.plan ? "dashboard.money.skip_with_projection" : "dashboard.money.skip_confirmation", item: transaction.description) } do %>
+                      <%= render Ui::ButtonComponent.new(
+                        label: t("dashboard.money.skip"),
+                        aria_label: t("dashboard.money.skip_item", item: transaction.description),
+                        type: "submit", variant: :ghost, size: :sm
+                      ) %>
+                    <% end %>
                   </div>
                 </li>
               <% end %>
             </ul>
           <% else %>
-            <p class="text-sm text-muted-foreground">No planned transactions due soon.</p>
+            <p class="px-4 py-3 text-sm text-muted-foreground"><%= t("dashboard.money.no_planned") %></p>
           <% end %>
         </section>
 
-        <section class="min-w-0 rounded-xl border border-border bg-card p-4">
-          <h3 class="mb-3 text-sm font-semibold text-foreground">Expected money</h3>
+        <section aria-labelledby="dashboard-expected" class="min-w-0 rounded-xl border border-border bg-card">
+          <h3 id="dashboard-expected" class="scroll-mt-20 border-b border-border px-4 py-3 text-sm font-semibold"><%= t("dashboard.money.expected_heading") %></h3>
           <% if @expected_funding.any? %>
-            <ul class="space-y-2">
+            <ul class="divide-y divide-border px-4">
               <% @expected_funding.each do |source| %>
-                <li class="flex min-w-0 flex-col gap-1 border-b border-border pb-2 last:border-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-                  <div class="min-w-0">
-                    <div class="break-words text-sm font-medium text-foreground"><%= source.description %></div>
-                    <div class="text-xs text-muted-foreground"><%= source.expected_date < Date.current ? "Overdue" : "Expected" %> <%= l(source.expected_date, format: :short) %></div>
+                <li class="py-3">
+                  <div class="flex items-baseline justify-between gap-3">
+                    <p class="min-w-0 break-words text-sm font-medium"><%= source.description %></p>
+                    <p class="shrink-0 text-sm font-semibold tabular-nums"><%= number_to_currency(source.expected_amount) %></p>
                   </div>
-                  <div class="flex min-w-0 items-center justify-between gap-3 sm:shrink-0 sm:flex-col sm:items-end sm:gap-0">
-                    <div class="text-sm font-semibold text-foreground"><%= number_to_currency(source.expected_amount) %></div>
-                    <%= link_to "Review", finance_plan_path(source.financial_plan), class: "text-xs text-accent hover:underline" %>
+                  <p class="mt-0.5 text-xs <%= source.expected_date < Date.current ? "font-semibold text-danger" : "text-muted-foreground" %>">
+                    <%= t(source.expected_date < Date.current ? "dashboard.money.overdue" : "dashboard.money.expected", date: l(source.expected_date, format: :short)) %>
+                  </p>
+                  <div class="mt-2">
+                    <%= render Ui::ButtonComponent.new(
+                      href: finance_plan_path(source.financial_plan),
+                      label: t("dashboard.money.review"),
+                      aria_label: t("dashboard.money.review_item", item: source.description),
+                      variant: :outline, size: :sm
+                    ) %>
                   </div>
                 </li>
               <% end %>
             </ul>
           <% else %>
-            <p class="text-sm text-muted-foreground">No expected income due soon.</p>
+            <p class="px-4 py-3 text-sm text-muted-foreground"><%= t("dashboard.money.no_expected") %></p>
           <% end %>
         </section>
+      </div>
+
+      <div class="flex flex-wrap gap-x-4 gap-y-1">
+        <%= link_to t("dashboard.financial_plans"), finance_plans_path, class: "rounded-sm py-1 text-sm font-medium underline decoration-border underline-offset-4 hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring" %>
+        <%= link_to t("dashboard.money.unassigned"), finance_planned_transactions_path, class: "rounded-sm py-1 text-sm font-medium underline decoration-border underline-offset-4 hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring" %>
       </div>
     </section>
   <% end %>
 
-  <section class="space-y-3">
-    <h2 class="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Core Workspace</h2>
-    <nav class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      <%= link_to finance_entries_path(entry_type: "expenses"), class: "group rounded-xl border border-border bg-card p-5 shadow-sm transition-colors hover:bg-muted/35" do %>
-        <h3 class="text-base font-semibold text-foreground">Expenses</h3>
-        <p class="mt-1 text-sm text-muted-foreground"><%= t("dashboard.expenses_description") %></p>
+  <div class="grid gap-8 xl:grid-cols-[3fr_2fr]">
+    <section aria-labelledby="dashboard-tasks" class="@container min-w-0 space-y-2">
+      <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 id="dashboard-tasks" class="text-lg font-semibold"><%= t("dashboard.tasks_to_do") %></h2>
+        <%= link_to t("dashboard.view_all_tasks"), task_root_path, class: "rounded-sm py-1 text-sm font-medium underline decoration-border underline-offset-4 hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring" %>
+      </div>
+      <% if @pending_tasks.any? %>
+        <ul class="divide-y divide-border border-y border-border text-sm">
+          <% @pending_tasks.each do |task| %>
+            <%= render Dashboard::PendingTaskRowComponent.new(task: task) %>
+          <% end %>
+        </ul>
+      <% else %>
+        <p class="text-sm text-muted-foreground"><%= t("dashboard.no_pending_tasks") %></p>
       <% end %>
+    </section>
 
-      <%= link_to finance_plans_path, class: "group rounded-xl border border-border bg-card p-5 shadow-sm transition-colors hover:bg-muted/35" do %>
-        <h3 class="text-base font-semibold text-foreground">Financial plans</h3>
-        <p class="mt-1 text-sm text-muted-foreground"><%= t("dashboard.income_events_description") %></p>
+    <section aria-labelledby="dashboard-habits" class="min-w-0 space-y-2">
+      <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 id="dashboard-habits" class="text-lg font-semibold"><%= t("habits.today") %></h2>
+        <%= link_to t("habits.title"), habits_path, class: "rounded-sm py-1 text-sm font-medium underline decoration-border underline-offset-4 hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring" %>
+      </div>
+      <% if @due_habits.any? %>
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+          <% @due_habits.each do |habit| %>
+            <%= render "habits/habit_card", habit: habit, today: @habit_today, dashboard: true %>
+          <% end %>
+        </div>
+      <% else %>
+        <p class="text-sm text-muted-foreground"><%= t("habits.nothing_due") %></p>
       <% end %>
+    </section>
+  </div>
 
-      <%= link_to budget_periods_path, class: "group rounded-xl border border-border bg-card p-5 shadow-sm transition-colors hover:bg-muted/35" do %>
-        <h3 class="text-base font-semibold text-foreground">Budget Periods</h3>
-        <p class="mt-1 text-sm text-muted-foreground"><%= t("dashboard.budget_periods_description") %></p>
+  <nav aria-labelledby="dashboard-shortcuts" class="space-y-3 border-t border-border pt-4">
+    <h2 id="dashboard-shortcuts" class="text-sm font-semibold"><%= t("dashboard.shortcuts") %></h2>
+    <% shortcuts = [
+      ["dashboard.expenses_title", finance_entries_path(entry_type: "expenses")],
+      ["dashboard.financial_plans", finance_plans_path],
+      ["dashboard.budget_periods_title", budget_periods_path],
+      ["nav.finance", finance_path],
+      ["nav.tasks", task_root_path],
+      ["dashboard.reports_title", reports_path],
+      ["dashboard.expense_templates_title", expense_templates_path],
+      ["dashboard.categories_title", finance_categories_path],
+      ["dashboard.shopping_list_title", shopping_items_path],
+      ["dashboard.home_inventory_title", inventory_items_path]
+    ] %>
+    <ul class="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3 xl:grid-cols-5">
+      <% shortcuts.each do |label, path| %>
+        <li><%= link_to t(label), path, class: "flex min-h-9 items-center rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring" %></li>
       <% end %>
-
-      <%= link_to finance_path, class: "group rounded-xl border border-border bg-card p-5 shadow-sm transition-colors hover:bg-muted/35" do %>
-        <h3 class="text-base font-semibold text-foreground">Finance</h3>
-        <p class="mt-1 text-sm text-muted-foreground">Accounts, liabilities, entries, and repayment flow.</p>
-      <% end %>
-
-      <%= link_to task_root_path, class: "group rounded-xl border border-border bg-card p-5 shadow-sm transition-colors hover:bg-muted/35" do %>
-        <h3 class="text-base font-semibold text-foreground"><%= t("nav.tasks") %></h3>
-        <p class="mt-1 text-sm text-muted-foreground"><%= t("task.recurring_tasks.index.title") %></p>
-      <% end %>
-
-      <%= link_to reports_path, class: "group rounded-xl border border-border bg-card p-5 shadow-sm transition-colors hover:bg-muted/35" do %>
-        <h3 class="text-base font-semibold text-foreground">Reports</h3>
-        <p class="mt-1 text-sm text-muted-foreground"><%= t("dashboard.reports_description") %></p>
-      <% end %>
-    </nav>
-  </section>
-
-  <section class="space-y-3">
-    <h2 class="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Supporting Modules</h2>
-    <nav class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <%= link_to expense_templates_path, class: "rounded-xl border border-border bg-card p-4 text-sm font-medium text-foreground hover:bg-muted/35" do %>
-        <%= t("dashboard.expense_templates_title") %>
-      <% end %>
-      <%= link_to finance_categories_path, class: "rounded-xl border border-border bg-card p-4 text-sm font-medium text-foreground hover:bg-muted/35" do %>
-        <%= t("dashboard.categories_title") %>
-      <% end %>
-      <%= link_to shopping_items_path, class: "rounded-xl border border-border bg-card p-4 text-sm font-medium text-foreground hover:bg-muted/35" do %>
-        <%= t("dashboard.shopping_list_title") %>
-      <% end %>
-      <%= link_to inventory_items_path, class: "rounded-xl border border-border bg-card p-4 text-sm font-medium text-foreground hover:bg-muted/35" do %>
-        <%= t("dashboard.home_inventory_title") %>
-      <% end %>
-    </nav>
-  </section>
+    </ul>
+  </nav>
 </section>

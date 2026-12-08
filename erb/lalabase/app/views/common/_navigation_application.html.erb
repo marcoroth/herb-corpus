@@ -2,13 +2,13 @@
   <%# The header with the switcher above this block is common/_sidebar_header (F49),
       rendered by the layout in every mode that has one. %>
 
-  <%# This gate governs the WHOLE org navigation (search + assistant + dashboard +
-      inbox + times). It USED to share the same policy combo as
+  <%# This gate governs the WHOLE org navigation (the search field and every row
+      below it). It USED to share the same policy combo as
       global_search_available? by coincidence rather than by meaning, and the
       comment here asked for them to be pulled apart before that coincidence
       mattered. S3a T4 is the moment: the assistant has its OWN gate (§13-2, the
       operator flag plus use_assistant) which has nothing to do with reading
-      projects, so the block now opens for it too — and the search row carries the
+      projects, so the block now opens for it too — and the search field carries the
       gate that actually belongs to it. That predicate is exactly the old block
       condition, so nothing changes for anybody who had the block before.
       The people directory is a right of its own (PersonPolicy) and opens the
@@ -26,8 +26,9 @@
             access in at least one project. A single .any? check (covers
             admin/global-role/per-project) does not warrant its own service. %>
         <% can_view_meetings = AccessCheck::ProjectAccessService.accessible_project_ids(current_user, current_organisation, action: :read, area: :meetings).any? %>
-        <%# With two or more organisations the inbox and the people rows carry a globe
-            to the same page above the organisations (/inbox, /people). The rule of
+        <%# With two or more organisations the inbox, the messages and the people rows
+            carry a globe to the same page above the organisations (/inbox,
+            /conversations, /people). The rule of
             level_home_path and of the phone's "Mehr" page; the count reads the
             switcher's list, memoised per request. %>
         <% across_organisations = switcher_organisations(current_user).many? %>
@@ -35,17 +36,53 @@
         <%# "Zeiten" is a fixed entry (user, 01.09.2026: the times entry is
             always visible). It stands for the whole times area, the list and the
             billings behind it; times_section_active? lights it on every page of
-            that area. "Alle Meetings" follows inline. The "mehr …" reveal that
+            that area. "Meetings" follows inline. The "mehr …" reveal that
             used to fold the two away is gone: with one candidate left it had no
             case (a single extra entry always stayed inline). %>
 
+        <%# Two groups with a hairline between (user, 2026-12-04). On top what comes to
+            the reader and what the reader calls up: the search field, the overview, the
+            notifications, the messages, the assistant. Below the areas across the
+            projects: times, meetings, people. The hairline has the form of the
+            management sidebar's (common/_navigation_management) and stands only when a
+            row stands below it. %>
+        <% rows_below = can_view_times || can_view_meetings || policy(Person).index? %>
         <ul class="flex flex-col gap-1">
           <%= render 'common/global_search_nav_item' if global_search_available? %>
 
-          <%# Assistant (S3a T4, plan §7.1 entry 1). Directly under the search
-              because it is the SECOND row of that interaction class: it opens a
-              layer, it does not navigate. There is deliberately no href -- the
-              assistant is a companion lane, not a page (L11).
+          <%# Org dashboard (briefing) only for users with time access — otherwise no meaningful dashboard, they land in the inbox. %>
+          <% if can_view_times %>
+            <%= render 'common/navigation_item', name: t('navigation.org_dashboard'), path: organisation_root_path(organisation_id: current_organisation.id), icon: 'bi bi-speedometer2', active: controller_name == 'briefings' %>
+          <% end %>
+
+          <%# The two unread numbers of this organisation (sidebar_unread, which is
+              Notifications::UnreadSplit): the notifications at "Mitteilungen", and
+              at "Nachrichten" the conversations with something unread. %>
+          <%= render 'notifications/nav_link', organisation: current_organisation, unread_count: sidebar_unread.notifications_count, across_organisations: across_organisations %>
+
+          <%# The conversations of this organisation, under the notifications and with
+              a count of their own in the same form: one per conversation with
+              something unread, in its own permanent frame (notifications/_nav_count
+              with place: :messages; the link stays outside the frame, as for the
+              notifications). Only while they are switched on in this organisation
+              (the instance switch or its own): switched off there is no row, and
+              what the inbox counts stands at "Mitteilungen" as one number.
+              With two or more organisations it carries the globe to "Alle Nachrichten"
+              (/conversations), like the inbox row: that page exists for the person,
+              as conversations are on here (AllConversationsController#require_conversations). %>
+          <% if Conversations.enabled_in?(current_organisation) %>
+            <%= render 'common/navigation_item',
+                       name: render('notifications/nav_count', unread_count: sidebar_unread.messages_count, place: :messages),
+                       path: organisation_conversations_path(organisation_id: current_organisation.id),
+                       icon: 'bi bi-chat', active: %w[conversations conversation_posts].include?(controller_name),
+                       across_path: (all_conversations_path if across_organisations),
+                       across_label: t('navigation.across_organisations.conversations') %>
+          <% end %>
+
+          <%# The assistant, last of the first group: after what the reader reads every
+              day, not between the search and it. Like the search field it opens a layer
+              instead of leading to a page, so there is deliberately no href: the
+              assistant is a companion lane, not a page.
 
               The row sits outside the panel controller's scope (that controller
               lives on the permanent body-level node), so it asks over a custom
@@ -63,31 +100,27 @@
               </button>
             </li>
           <% end %>
-
-          <%# Org dashboard (briefing) only for users with time access — otherwise no meaningful dashboard, they land in the inbox. %>
-          <% if can_view_times %>
-            <%= render 'common/navigation_item', name: t('navigation.org_dashboard'), path: organisation_root_path(organisation_id: current_organisation.id), icon: 'bi bi-speedometer2', active: controller_name == 'briefings' %>
-          <% end %>
-
-          <!-- Notifications Link -->
-          <% unread_count = current_user.unread_notifications_count(current_organisation) %>
-          <%= render 'notifications/nav_link', organisation: current_organisation, unread_count: unread_count, across_organisations: across_organisations %>
-
-          <% if can_view_times %>
-            <%= render 'common/navigation_item', name: t('navigation.times'), path: organisation_time_sessions_path(organisation_id: current_organisation.id), icon: 'bi bi-clock-history', active: times_section_active? %>
-          <% end %>
-          <% if can_view_meetings %>
-            <%= render 'common/navigation_item', name: t('navigation.all_meetings'), path: organisation_meetings_path(organisation_id: current_organisation.id), icon: 'bi bi-chat-quote', active: meetings_section_active? %>
-          <% end %>
-          <%# No glossary entry (user, 04.11.2026): the glossary serves the
-              transcription of meetings and is reached from the head of the
-              meetings pages (meetings/_head_menu). %>
-          <%# The people directory: a right of its own (PersonPolicy). %>
-          <% if policy(Person).index? %>
-            <%= render 'common/navigation_item', name: t('navigation.people'), path: organisation_people_path(organisation_id: current_organisation.id), icon: 'bi bi-people', active: controller_name == 'people',
-                       across_path: (all_people_path if across_organisations), across_label: t('navigation.across_organisations.people') %>
-          <% end %>
         </ul>
+
+        <% if rows_below %>
+          <hr class="mx-3 my-2 border-cream-300">
+          <ul class="flex flex-col gap-1">
+            <% if can_view_times %>
+              <%= render 'common/navigation_item', name: t('navigation.times'), path: organisation_time_sessions_path(organisation_id: current_organisation.id), icon: 'bi bi-clock-history', active: times_section_active? %>
+            <% end %>
+            <% if can_view_meetings %>
+              <%= render 'common/navigation_item', name: t('navigation.all_meetings'), path: organisation_meetings_path(organisation_id: current_organisation.id), icon: 'bi bi-chat-quote', active: meetings_section_active? %>
+            <% end %>
+            <%# No glossary entry (user, 04.11.2026): the glossary serves the
+                transcription of meetings and is reached from the head of the
+                meetings pages (meetings/_head_menu). %>
+            <%# The people directory: a right of its own (PersonPolicy). %>
+            <% if policy(Person).index? %>
+              <%= render 'common/navigation_item', name: t('navigation.people'), path: organisation_people_path(organisation_id: current_organisation.id), icon: 'bi bi-people', active: controller_name == 'people',
+                         across_path: (all_people_path if across_organisations), across_label: t('navigation.across_organisations.people') %>
+            <% end %>
+          </ul>
+        <% end %>
       </div>
     </div>
   <% end %>

@@ -1,6 +1,6 @@
 <%= form_with model: [@current_organisation, @project, attribute],
               local: true,
-              data: { controller: "attribute-form" } do |form| %>
+              data: { controller: "attribute-form", attribute_form_unsaved_value: attribute.required_pending? } do |form| %>
 
   <% if attribute.errors.any? %>
     <div class="bg-red-50 border border-red-200 rounded p-4 mb-6">
@@ -60,20 +60,49 @@
       <div class="border-t border-cream-200 pt-6">
         <h3 class="text-lg font-bold text-cream-900 mb-4"><%= t('views.organisations.ticket_attribute_definitions.form.validations_heading') %></h3>
 
-        <!-- Required -->
-        <div class="flex items-center mb-4">
-          <%= check_box_tag "ticket_attribute_definition[validation_rules][required]",
-              "true",
-              attribute.validation_rules&.dig("required") == "true",
-              class: "w-4 h-4 text-lime-600 border border-cream-300 rounded focus:ring-ink" %>
-          <%= label_tag "ticket_attribute_definition[validation_rules][required]", t('views.organisations.ticket_attribute_definitions.form.required_label'), class: "ml-2 text-sm font-medium text-cream-800" %>
+        <!-- Required (not for checkbox fields: an unticked box sends nothing, so a required one could never be "no") -->
+        <div data-attribute-form-target="requiredSection" class="<%= 'hidden' if attribute.field_type == 'checkbox' %>">
+          <div class="flex items-center mb-4">
+            <%# hidden "false" so unticking stores false (check_box_tag sends nothing when off); id: nil leaves the label on the box %>
+            <%= hidden_field_tag "ticket_attribute_definition[validation_rules][required]", "false", id: nil %>
+            <%= check_box_tag "ticket_attribute_definition[validation_rules][required]",
+                "true",
+                attribute.required_flag?,
+                class: "w-4 h-4 text-lime-600 border border-cream-300 rounded focus:ring-ink" %>
+            <%= label_tag "ticket_attribute_definition[validation_rules][required]", t('views.organisations.ticket_attribute_definitions.form.required_label'), class: "ml-2 text-sm font-medium text-cream-800" %>
+          </div>
+          <%# Ticked in an earlier form, which stored the box as text, and never in effect: this save makes it apply (TicketAttributeDefinition#requirement) %>
+          <% if attribute.required_pending? %>
+            <p class="-mt-2 mb-4 ml-6 text-sm text-cream-600" data-required-pending>
+              <%= t('views.organisations.ticket_attribute_definitions.form.required_pending_hint') %>
+            </p>
+          <% end %>
+          <%# A stored condition (no form writes one): shown, ticked or not, so the box never asks more than the form shows; kept by the save unless removed %>
+          <% removed_condition = attribute.removed_required_condition %>
+          <% if (condition = attribute.required_condition || removed_condition) %>
+            <% condition_field = Array(@all_attributes).find { |other| other.name == condition['attribute'] } %>
+            <% condition_value = Array(condition['value']).map { |value| condition_field ? condition_field.display_value(value) : value }
+                                                       .join(', ').presence ||
+                                 t('views.organisations.ticket_attribute_definitions.form.condition_empty_value') %>
+            <div class="-mt-2 mb-4 ml-6 text-sm text-cream-700" data-required-condition>
+              <%# with the box unticked the condition asks nothing yet: it says what ticking the box asks %>
+              <p><%= t(attribute.required_flag? ? 'views.organisations.ticket_attribute_definitions.form.required_condition' : 'views.organisations.ticket_attribute_definitions.form.required_condition_inactive',
+                       field: condition_field&.label_for || condition['attribute'], value: condition_value) %></p>
+              <div class="flex items-center mt-1">
+                <%# ticked when a refused save removed it: the removal stays visible and can be undone %>
+                <%= check_box_tag "ticket_attribute_definition[remove_required_if]", "1", removed_condition.present?,
+                      class: "w-4 h-4 text-lime-600 border border-cream-300 rounded focus:ring-ink" %>
+                <%= label_tag "ticket_attribute_definition[remove_required_if]", t('views.organisations.ticket_attribute_definitions.form.remove_condition_label'), class: "ml-2 text-sm text-cream-800" %>
+              </div>
+            </div>
+          <% end %>
         </div>
 
         <!-- Deadline marker (date fields only): marks this date as the project's "due date" -->
         <div data-attribute-form-target="deadlineSection"
              class="flex items-center mb-4 <%= 'hidden' unless attribute.field_type == 'date' %>">
-          <%# hidden 0 so unchecking actually clears the marker (check_box_tag sends nothing when off) %>
-          <%= hidden_field_tag "ticket_attribute_definition[deadline]", "0" %>
+          <%# hidden 0 so unchecking actually clears the marker (check_box_tag sends nothing when off); id: nil leaves the label on the box %>
+          <%= hidden_field_tag "ticket_attribute_definition[deadline]", "0", id: nil %>
           <%= check_box_tag "ticket_attribute_definition[deadline]", "1",
               attribute.respond_to?(:deadline?) && attribute.deadline?,
               class: "w-4 h-4 text-lime-600 border border-cream-300 rounded focus:ring-ink" %>
@@ -86,7 +115,7 @@
           <div>
             <%= label_tag "ticket_attribute_definition[validation_rules][min_length]", t('views.organisations.ticket_attribute_definitions.form.min_length_label'), class: "block text-sm font-medium text-cream-800 mb-2" %>
             <%= number_field_tag "ticket_attribute_definition[validation_rules][min_length]",
-                attribute.validation_rules&.dig("min_length"),
+                attribute.validation_rule_input("min_length"),
                 autocomplete: 'off',
                 class: "w-full px-4 py-2 bg-surface-raised border border-cream-300 rounded-lg focus:outline-none focus:border-ink focus:ring-1 focus:ring-ink",
                 min: 0 %>
@@ -94,7 +123,7 @@
           <div>
             <%= label_tag "ticket_attribute_definition[validation_rules][max_length]", t('views.organisations.ticket_attribute_definitions.form.max_length_label'), class: "block text-sm font-medium text-cream-800 mb-2" %>
             <%= number_field_tag "ticket_attribute_definition[validation_rules][max_length]",
-                attribute.validation_rules&.dig("max_length"),
+                attribute.validation_rule_input("max_length"),
                 autocomplete: 'off',
                 class: "w-full px-4 py-2 bg-surface-raised border border-cream-300 rounded-lg focus:outline-none focus:border-ink focus:ring-1 focus:ring-ink",
                 min: 1 %>
@@ -152,7 +181,7 @@
                 data-action="click->attribute-form#toggleSystemFunctions"
                 data-attribute-form-target="systemFunctionsToggle"
                 class="inline-flex items-center gap-1 px-2 py-0.5 text-xs text-cream-500 hover:text-cream-900 rounded hover:bg-cream-100 transition-colors"
-                title="System-Funktionen ein-/ausblenden">
+                title="<%= t('views.organisations.ticket_attribute_definitions.form.toggle_system_functions') %>">
           <i class="bi bi-gear"></i>
         </button>
       </div>
@@ -190,7 +219,7 @@
                      value="<%= option_data[:color] %>"
                      autocomplete="off"
                      class="w-12 h-10 border border-cream-300 rounded cursor-pointer"
-                     title="Farbe wählen">
+                     title="<%= t('views.organisations.ticket_attribute_definitions.form.choose_color') %>">
 
               <%= render Neo::Buttons::IconButtonComponent.new(variant: :danger, size: :small, icon: "trash",
                     tag: :button, type: "button", title: t('views.common.remove'),
@@ -275,7 +304,7 @@
                      value="#000000"
                      autocomplete="off"
                      class="w-12 h-10 border border-cream-300 rounded cursor-pointer"
-                     title="Farbe wählen">
+                     title="<%= t('views.organisations.ticket_attribute_definitions.form.choose_color') %>">
 
               <%= render Neo::Buttons::IconButtonComponent.new(variant: :danger, size: :small, icon: "trash",
                     tag: :button, type: "button", title: t('views.common.remove'),
@@ -361,9 +390,10 @@
         <%= t('views.organisations.ticket_attribute_definitions.form.create') %>
       <% end %>
     <% else %>
-      <%# Submit stays dirty-gated (attribute_form#setSubmitEnabled controls disabled); P4-conformant look. %>
+      <%# Submit stays dirty-gated (attribute_form#setSubmitEnabled controls disabled); P4-conformant look.
+          A pending required flag is something to save already, so the button starts enabled. %>
       <%= render Neo::Buttons::ButtonComponent.new(variant: :primary, size: :large, tag: :button, type: 'submit',
-            disabled: true, data: { attribute_form_target: "submitButton" }) do %>
+            disabled: !attribute.required_pending?, data: { attribute_form_target: "submitButton" }) do %>
         <%= t('views.organisations.ticket_attribute_definitions.form.update') %>
       <% end %>
     <% end %>

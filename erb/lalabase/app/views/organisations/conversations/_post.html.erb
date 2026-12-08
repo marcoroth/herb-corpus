@@ -1,0 +1,102 @@
+<%# locals: (post:, day_openers:) %>
+<%# One post of a conversation: who wrote it, when, and the text; a system
+    entry is one muted line. The id and the position are what the page names
+    when it says what it showed (conversation-read) and what a reply carries.
+    The live stamp of its position: the newest post on the page is the stamp of
+    what the page shows (conversation-live). `own` marks the reader's own
+    posts, which are no news to them.
+
+    The date stands once per day, on a line above the first post of that day
+    (shared/_day_line, the line of the ticket timeline); the post itself shows
+    the clock. Every post carries the line of its day, hidden where the post
+    before it is of the same day: `day_openers` (the ids of the posts that
+    open a day, ConversationsHelper#conversation_day_openers over the posts of
+    one answer) decides inside that answer, conversation-days on the list
+    across answers.
+    The rule between two posts is the top edge of the later one, and a post
+    below the line of its day has none (components/conversation_posts.css).
+
+    A message somebody else wrote in another language than the reader's carries
+    the translate button (ConversationsHelper#conversation_post_translation
+    decides; conversation-translate on the conversation does the work): an icon
+    at the end of the head row, where a comment of a ticket has its tools. A
+    click puts the message in the reader's language in the place of the
+    original, the same button gives the original back. A translation kept at
+    the message comes with the page as text (data-kept); the page writes it as
+    text, never as markup.
+
+    With a mouse the button shows only while the pointer or the keyboard is on
+    its message (hover-reveal on the conversation: this row, and the button as
+    what appears; components/hover_reveal.css). The sentence that names where
+    the text goes is the button's: it shows while the pointer or the keyboard
+    is on the button itself (it follows the button in the markup, so the CSS
+    reaches it as a sibling). While a translation stands in the place of the
+    original the button stays, drawn as pressed (data-showing-translation): it
+    is the way back, and its name says so ("Original zeigen"). On a touch
+    screen nothing is hidden.
+
+    The button holds both of its signs, and aria-busy picks one: the sign of
+    the action, and the turning one while the answer is on its way. Nothing on
+    the button itself is animated, no transition utility and no fading:
+    hover_reveal.css says why, which is also why it is no Neo button (their
+    base carries a transition). %>
+<% translation = conversation_post_translation(post) %>
+<%= tag.li id: "conversation_post_#{post.id}", class: 'py-3',
+           data: { conversation_read_target: 'post', conversation_days_target: 'post', hover_reveal_target: 'row',
+                   post_id: post.id, position: post.position, conversation_post: post.kind,
+                   conversation_day: conversation_post_day(post).iso8601,
+                   conversation_post_own: (true if post.user_id == current_user.id),
+                   conversation_live_stamp: conversation_live_stamp(post.conversation_id, post.position) } do %>
+  <%= tag.div class: ('hidden' unless day_openers.include?(post.id)), data: { conversation_day_line: true } do %>
+    <%= render 'shared/day_line', date: conversation_post_day(post), spacing: 'pt-2 pb-3' %>
+  <% end %>
+  <% if post.system? %>
+    <%# A system entry holds a key and ids, never a sentence: the name is read
+        now, so an erased account reads as unknown (ConversationPost). %>
+    <% if post.system_event == Conversations::JoinByInvitation::SYSTEM_EVENT %>
+      <p class="text-xs text-muted"><%= t('views.organisations.conversations.show.system_entries.invitation_accepted',
+                                          name: viewer_display_name(post.subject_user)) %></p>
+    <% else %>
+      <p class="text-xs text-muted"><%= t('views.organisations.conversations.show.system_entry') %></p>
+    <% end %>
+  <% else %>
+    <div class="mb-1 flex min-h-6 flex-wrap items-center gap-x-2">
+      <%= viewer_user_chip(post.user, text_class: 'text-sm font-medium text-heading') %>
+      <%= conversation_post_clock(post) %>
+      <% if translation %>
+        <% language = Translations::Languages.label(translation[:language]) %>
+        <% label = t('components.translate.action', language: language) %>
+        <% recipient = translation[:recipient] %>
+        <% notice = t('components.translate.recipient', provider: recipient.label) if recipient %>
+        <% notice_id = dom_id(post, :translation_recipient) if recipient %>
+        <span class="hidden text-xs text-muted" data-conversation-translation="mark"><%= t('components.translate.translated', language: language) %></span>
+        <%# The button ends the head row: the empty span takes the room in
+            front of it, whether or not the sentence is there (it goes once a
+            translation was fetched). The sentence stands in front of the
+            button where the row has room, and below the row, at the same edge,
+            where it has none: a phone keeps the button beside the name. %>
+        <span class="order-1 flex-1" aria-hidden="true"></span>
+        <%= tag.button type: 'button', title: [label, notice].compact.join(' '),
+                       aria: { label: t('components.translate.button'), describedby: notice_id },
+                       class: 'group order-2 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-base text-cream-600 ' \
+                              'hover:bg-selected hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ' \
+                              'data-[showing-translation=true]:bg-selected data-[showing-translation=true]:text-ink ' \
+                              'sm:order-3 [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9',
+                       data: { conversation_translate_target: 'link', hover_reveal_target: 'actions',
+                               action: 'click->conversation-translate#toggle',
+                               url: translation[:url], kept: translation[:kept], recipient: recipient&.key, label: label } do %>
+          <i class="bi bi-translate group-aria-busy:hidden" aria-hidden="true"></i>
+          <span class="hidden group-aria-busy:inline-flex" aria-hidden="true"><i class="bi bi-arrow-repeat inline-block animate-spin"></i></span>
+        <% end %>
+        <% if recipient %>
+          <span id="<%= notice_id %>" class="order-3 basis-full text-right text-xs text-muted sm:order-2 sm:ml-auto sm:basis-auto" data-conversation-translation="recipient"><%= notice %></span>
+        <% end %>
+      <% end %>
+    </div>
+    <div class="text-sm text-body" data-conversation-post-body><%= post.content %></div>
+    <% if translation %>
+      <div class="lexxy-content rich-text hidden text-sm text-body" lang="<%= translation[:language] %>" data-conversation-translation="translation"></div>
+      <p class="mt-1 hidden text-xs text-red-700" role="alert" data-conversation-translation="error"></p>
+    <% end %>
+  <% end %>
+<% end %>
