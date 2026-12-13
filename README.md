@@ -9,8 +9,8 @@ Every application is pinned to an exact commit, so results are reproducible acro
 
 | Corpus | |
 | --- | --- |
-| Applications and engines | **382** |
-| `.erb`, `.rhtml` and `.herb` files in `erb/` | **44,970** from 314 apps |
+| Applications and engines | **383** |
+| `.erb`, `.rhtml` and `.herb` files in `erb/` | **45,201** from 315 apps |
 | Size of `erb/` | ~70 MB |
 | Excluded pending license review | 68 apps |
 
@@ -222,7 +222,7 @@ cannot make a comparison silently measure the same Herb twice.
 
 ### Herb
 
-**162 of 382** applications use Herb: `herb` 107, `@herb-tools/linter` 66, `@herb-tools/formatter` 39, `@herb-tools/language-server` 1, `.herb.yml` 120, `.herb/` 4.
+**163 of 383** applications use Herb: `herb` 107, `@herb-tools/linter` 67, `@herb-tools/formatter` 40, `@herb-tools/language-server` 1, `.herb.yml` 121, `.herb/` 4.
 
 | App | Component | Version | Dependency | Adopted |
 | --- | --- | --- | --- | --- |
@@ -733,11 +733,15 @@ cannot make a comparison silently measure the same Herb twice.
 |  |  |  |  |  |
 | [workshop.codes](https://github.com/Mitcheljager/workshop.codes/tree/b0c25c5bdba2e76a18e052f9c1e8d720f7520c45) | .herb.yml | present | – | [2026-07-26](https://github.com/Mitcheljager/workshop.codes/commit/fc6f55bf06089f710edd333a1ef7d9becaa949d4 "first seen in .herb.yml") |
 |  |  |  |  |  |
-| [writebook](https://github.com/basecamp/writebook/tree/ee5b0edcdf2ebb7bbf14844b20fc568d60644a51) | herb | 0.11.1 | transitive | [2026-11-04](https://github.com/basecamp/writebook/commit/19cca4fbedb36e66219048e1a30a30afc6cc2e2a "first seen in Gemfile.lock") |
+| [writebook](https://github.com/basecamp/writebook/tree/f105ecb4c243bdf0518cc7f9f3a1dab40e00252c) | herb | 0.11.1 | transitive | [2026-11-04](https://github.com/basecamp/writebook/commit/19cca4fbedb36e66219048e1a30a30afc6cc2e2a "first seen in Gemfile.lock") |
+|  |  |  |  |  |
+| [xikolo-core](https://github.com/openHPI/xikolo-core/tree/3dd944064f8d40709e58fa051ede6bb26d19304a) | linter | ^0.11.0 | explicit | [2025-10-10](https://github.com/openHPI/xikolo-core/commit/5192ffb55ad1175693924c9b8f1e34209748dbe5 "first seen in package.json") |
+|  | formatter | ^0.11.0 | explicit | [2025-10-10](https://github.com/openHPI/xikolo-core/commit/5192ffb55ad1175693924c9b8f1e34209748dbe5 "first seen in package.json") |
+|  | .herb.yml | 0.9.1 | – | [2026-11-19](https://github.com/openHPI/xikolo-core/commit/e755265a188bb40309288e0a8f970acb7f3b81a0 "first seen in .herb.yml") |
 
 ### ReActionView
 
-**31 of 382** applications use ReActionView: `reactionview` 31.
+**31 of 383** applications use ReActionView: `reactionview` 31.
 
 | App | Component | Version | Dependency | Adopted |
 | --- | --- | --- | --- | --- |
@@ -809,12 +813,12 @@ cannot make a comparison silently measure the same Herb twice.
 xychart
   title "Cumulative adoption, by project"
   x-axis ["2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]
-  y-axis "Apps" 0 --> 163
-  line [3, 8, 16, 23, 35, 48, 56, 67, 83, 94, 106, 114, 128, 136, 142, 155, 161, 162]
+  y-axis "Apps" 0 --> 164
+  line [3, 8, 16, 24, 36, 49, 57, 68, 84, 95, 107, 115, 129, 137, 143, 156, 162, 163]
   line [0, 0, 6, 10, 17, 17, 18, 19, 21, 22, 22, 24, 25, 27, 28, 29, 31, 31]
 ```
 
-Herb 162 · ReActionView 31
+Herb 163 · ReActionView 31
 
 ### Herb releases in use
 
@@ -837,10 +841,10 @@ pie showData
 
 ### How the config is used
 
-Of the 114 Herb configs, the sections people set are `linter` (108), `formatter` (101), `version` (91), `files` (42), `framework` (30), `template_engine` (7), `engine` (6).
+Of the 115 Herb configs, the sections people set are `linter` (109), `formatter` (102), `version` (92), `files` (42), `framework` (30), `template_engine` (7), `engine` (6).
 
-`formatter.maxLineLength`: **80** (66), **120** (21), **100** (2), **110** (1), **400** (1)
-`formatter.indentWidth`: **2** (91)
+`formatter.maxLineLength`: **80** (67), **120** (21), **100** (2), **110** (1), **400** (1)
+`formatter.indentWidth`: **2** (92)
 
 Rewriters: `pre: tailwind-class-sorter` (17)
 
@@ -873,7 +877,7 @@ the commit that removed it.
 
 ### erb_lint
 
-**41 of 382** applications use `erb_lint` directly. 8 dropped it and now use Herb, and 24 run both.
+**41 of 383** applications use `erb_lint` directly. 8 dropped it and now use Herb, and 24 run both.
 
 > History could not be searched in 97 repositories, so the dropped and migrated counts are lower bounds.
 
@@ -986,7 +990,7 @@ the commit that removed it.
 
 ### better_html
 
-**9 of 382** applications use `better_html` directly. 4 dropped it and now use Herb, and 6 run both.
+**9 of 383** applications use `better_html` directly. 4 dropped it and now use Herb, and 6 run both.
 
 > History could not be searched in 100 repositories, so the dropped and migrated counts are lower bounds.
 
@@ -1025,7 +1029,7 @@ the commit that removed it.
 
 ### erb-formatter
 
-**5 of 382** applications use `erb-formatter` directly. 6 dropped it and now use Herb, and 4 run both.
+**5 of 383** applications use `erb-formatter` directly. 6 dropped it and now use Herb, and 4 run both.
 
 > History could not be searched in 97 repositories, so the dropped and migrated counts are lower bounds.
 

@@ -1,0 +1,132 @@
+<% content_for :main_background_class, 'bg-base-100' %>
+
+<% content_for :custom_meta_tags do %>
+  <%# Keep the scroll position when the layout toggle reloads the page. %>
+  <%= turbo_refresh_scroll_tag(:preserve) %>
+<% end %>
+
+<% content_for :page_header do %>
+  <%= render 'home/channels/header', channel: @channel %>
+<% end %>
+
+<div id="channel-courses" class="scroll-mt-navbar">
+  <div data-hide-on-submit="#course-list__content" data-show-on-submit="#course-list__loading">
+    <%= render Home::Channel::FilterBar.new(user: current_user, results_count: @course_list.courses_count, layout: course_card_layout) %>
+
+    <div id="course-list__loading" hidden>
+      <%= render State::Loading.new(t(:'course.courses.index.loading')) %>
+    </div>
+
+    <div id="course-list__content" class="course-list__content">
+      <% if @categories.any? %>
+        <% @categories.each_with_index do |category, index| %>
+          <div class="course-group">
+            <% if category.title %>
+              <h2 class="h2 category-title"><%= category.title %></h2>
+            <% end %>
+            <div class="<%= class_names(course_list_classes, 'mb-6', category.title ? 'mt-1' : 'mt-5') %>" data-id="category-<%= index %>">
+              <%= render partial: 'home/courses/courses', locals: {courses: category.courses, enrollments: @enrollments} %>
+            </div>
+
+            <% if category.courses.respond_to?(:next_page) && category.courses.next_page.present? %>
+              <%= render 'home/courses/load_more', courses: category.courses, target: "category-#{index}" %>
+            <% end %>
+          </div>
+        <% end %>
+      <% elsif request.GET.except('sort').compact_blank.empty? %>
+        <%# Check if the course list has been filtered and only then show a call to action button to reset all filters. %>
+        <%= render State::Empty.new(t(:'channels.show.empty_state')) %>
+      <% else %>
+        <%= render State::Empty.new(t(:'channels.show.empty')) do %>
+          <%= link_to t(:'course.courses.index.action'), channel_path(@channel.code),
+            data: {'hide-on-click': '#course-list__content', 'show-on-click': '#course-list__loading'},
+            class: 'btn btn-primary mt10' %>
+        <% end %>
+      <% end %>
+    </div>
+  </div>
+
+  <% unless @channel.description.blank? %>
+    <div
+      class="channel-info"
+      data-controller="read-more"
+      data-read-more-clamped-class="line-clamp-12"
+    >
+      <h2 class="mb-4 text-xl font-medium">
+        <%= t('channels.show.more_information') %>
+      </h2>
+
+      <div
+        id="channel-description"
+        class="
+          channel-explanation prose prose-sm mb-2.5 line-clamp-12
+          max-w-none
+        "
+        data-read-more-target="content"
+      >
+        <%== render_markdown(@channel.description, allow_tables: true) %>
+      </div>
+
+      <button
+        type="button"
+        class="cursor-pointer pt-2.5"
+        data-read-more-target="button"
+        data-action="read-more#toggle"
+        aria-controls="channel-description"
+        aria-expanded="false"
+        hidden
+      >
+        <span data-read-more-target="moreLabel">
+          <%= t(:'global.read_more') %>
+          <%= render Global::FaIcon.new('angles-down', css_classes: 'ml5') %>
+        </span>
+
+        <span data-read-more-target="lessLabel" hidden>
+          <%= t(:'global.read_less') %>
+          <%= render Global::FaIcon.new('angles-up', css_classes: 'ml5') %>
+        </span>
+      </button>
+    </div>
+  <% end %>
+
+  <% if (logo_url = @channel.logo_url) %>
+    <div class="channel-info mt-4">
+      <h2 class="mb-4 text-xl font-medium">
+        <%= t('channels.show.partner_logo') %>
+      </h2>
+      <div class="x-card w-fit max-w-full border border-base-300 bg-base-100 p-4">
+        <%= image_tag logo_url, alt: '', class: 'max-h-30 object-contain' %>
+      </div>
+    </div>
+  <% end %>
+
+  <div class="w-full bg-secondary-10">
+    <% if @channel.other_channels.any? %>
+      <div class="mt-4 mx-auto max-w-main-content p-6">
+        <header class="w-full justify-center text-2xl font-medium text-base-content">
+          <h2 id="other-channels" class="font-medium mr-2">
+            <%= t(:'channels.other_channels') %>
+          </h2>
+        </header>
+        <%= render Home::Channel::List.new(items: @channel.other_channels) %>
+      </div>
+    <% end %>
+
+    <% if @channel.faqs.any? %>
+      <div class="mt-4 mx-auto max-w-main-content p-6">
+        <header class="mb-4 w-full justify-center text-2xl font-medium text-base-content">
+          <h2 id="channel-faqs" class="font-medium mr-2">
+            <%= t(:'channels.show.faq') %>
+          </h2>
+        </header>
+        <%= render Global::Accordion.new do |accordion| %>
+          <% @channel.faqs.each do |faq| %>
+            <% accordion.with_section(faq.question, "channel-faq-#{faq.id}") do %>
+              <%= simple_format faq.answer, class: 'm-0' %>
+            <% end %>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+</div>
