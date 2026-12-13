@@ -9,9 +9,9 @@ Every application is pinned to an exact commit, so results are reproducible acro
 
 | Corpus | |
 | --- | --- |
-| Applications and engines | **384** |
-| `.erb`, `.rhtml` and `.herb` files in `erb/` | **45,201** from 315 apps |
-| Size of `erb/` | ~70 MB |
+| Applications and engines | **385** |
+| `.erb`, `.rhtml` and `.herb` files in `erb/` | **45,922** from 316 apps |
+| Size of `erb/` | ~71 MB |
 | Excluded pending license review | 69 apps |
 
 <!-- corpus:stats:end -->
@@ -222,7 +222,7 @@ cannot make a comparison silently measure the same Herb twice.
 
 ### Herb
 
-**164 of 384** applications use Herb: `herb` 108, `@herb-tools/linter` 67, `@herb-tools/formatter` 40, `@herb-tools/language-server` 1, `.herb.yml` 121, `.herb/` 4.
+**167 of 385** applications use Herb: `herb` 111, `@herb-tools/linter` 70, `@herb-tools/formatter` 41, `@herb-tools/language-server` 2, `.herb.yml` 124, `.herb/` 4.
 
 | App | Component | Version | Dependency | Adopted |
 | --- | --- | --- | --- | --- |
@@ -258,6 +258,8 @@ cannot make a comparison silently measure the same Herb twice.
 |  |  |  |  |  |
 | [bank_exit](https://github.com/Bank-Exit/bank_exit/tree/831d288043d1cd0d8505d5fcd3d30a60de717865) | herb | 0.11.3 | explicit | [2026-05-23](https://github.com/Bank-Exit/bank_exit/commit/f8b718d6cf6888bfdd24d3a4684249fa89303591 "first seen in Gemfile") |
 |  | .herb.yml | present | – | [2026-05-23](https://github.com/Bank-Exit/bank_exit/commit/f8b718d6cf6888bfdd24d3a4684249fa89303591 "first seen in .herb.yml") |
+|  |  |  |  |  |
+| [baukis2](https://github.com/kaki-org/baukis2/tree/706fc7b2a151b2587e251a6ff10e38cc9024cd48) | herb | 0.11.3 | transitive | [2026-12-12](https://github.com/kaki-org/baukis2/commit/7093b6a1fd7ebef41442d247a37e4612ebef4bf6 "first seen in Gemfile.lock") |
 |  |  |  |  |  |
 | [bento-manager](https://github.com/kazu-2020/bento-manager/tree/f1c29bccdcd268b5f15b52d53c7b797f9ddb7967) | linter | ^0.10.3 | explicit | [2026-01-03](https://github.com/kazu-2020/bento-manager/commit/80d9008988acab9cd754cdc70cac2c53d9005643 "first seen in package.json") |
 |  | .herb.yml | 0.10.3 | – | [2026-01-03](https://github.com/kazu-2020/bento-manager/commit/80d9008988acab9cd754cdc70cac2c53d9005643 "first seen in .herb.yml") |
@@ -612,7 +614,9 @@ cannot make a comparison silently measure the same Herb twice.
 |  | .herb.yml | 0.11.2 | – | [2026-11-17](https://github.com/evilmartians/redprints-advent/commit/3907274ddcd0ede43f93bc43b8c2222efa75b809 "first seen in .herb.yml") |
 |  | .herb/ | present | – | [2026-12-02](https://github.com/evilmartians/redprints-advent/commit/613e58f92e2a098e1c967579ed53b6a8c2a058b0 "first seen in .herb") |
 |  |  |  |  |  |
-| [register-early-career-teachers-public](https://github.com/DFE-Digital/register-early-career-teachers-public/tree/e4c3899b020eaa317400f897d2aa092e1e8325c2) | herb | 0.11.2 | explicit | [2025-10-03](https://github.com/DFE-Digital/register-early-career-teachers-public/commit/7ecc6f802800400c7b099ebe8a09520150bad47f "first seen in Gemfile") |
+| [register-early-career-teachers-public](https://github.com/DFE-Digital/register-early-career-teachers-public/tree/63fa7d6068c6c3a00815de1865c719b170f66f61) | herb | 0.11.2 | explicit | [2025-10-03](https://github.com/DFE-Digital/register-early-career-teachers-public/commit/7ecc6f802800400c7b099ebe8a09520150bad47f "first seen in Gemfile") |
+|  | linter | ^0.11.3 | explicit | [2026-11-25](https://github.com/DFE-Digital/register-early-career-teachers-public/commit/4919a4c9e5c0bcc016600c10e38a15c0a4ba158e "first seen in package.json") |
+|  | .herb.yml | present | – | [2026-11-25](https://github.com/DFE-Digital/register-early-career-teachers-public/commit/d1199626f46ac3172821b435647a95620bd5cd6b "first seen in .herb.yml") |
 |  |  |  |  |  |
 | [rocket](https://github.com/jonaskay/rocket/tree/d41e4e893e2d868fcec9cb9969ee8ebfc7fa28c0) | linter | ^0.9.0 | explicit | [2026-03-14](https://github.com/jonaskay/rocket/commit/05a02967a0bd326118c5a0b9b480e08a5e5cc4f3 "first seen in package.json") |
 |  | formatter | ^0.9.0 | explicit | [2026-03-14](https://github.com/jonaskay/rocket/commit/05a02967a0bd326118c5a0b9b480e08a5e5cc4f3 "first seen in package.json") |
@@ -695,9 +699,9 @@ cannot make a comparison silently measure the same Herb twice.
 |  |  |  |  |  |
 | [trip](https://github.com/joel/trip/tree/3641f2c3161727f28fa0bcbad316e869b69c2dff) | herb | 0.11.3 | transitive | [2026-12-10](https://github.com/joel/trip/commit/3641f2c3161727f28fa0bcbad316e869b69c2dff "first seen in Gemfile.lock") |
 |  |  |  |  |  |
-| [ubicloud](https://github.com/ubicloud/ubicloud/tree/8417580759fd085fa20031dde0ba1f6ae1f3152f) | herb | 0.11.0 | transitive | [2025-10-15](https://github.com/ubicloud/ubicloud/commit/8bc40afb406017ee9568efb383f941fe6595fdc5 "first seen in Gemfile.lock") |
-|  | linter | ^0.11.1 | explicit | [2026-08-14](https://github.com/ubicloud/ubicloud/commit/a90a0de953e6343a475e583ea83fc0c436bdb89e "first seen in package.json") |
-|  | formatter | ^0.11.1 | explicit | [2026-08-14](https://github.com/ubicloud/ubicloud/commit/a90a0de953e6343a475e583ea83fc0c436bdb89e "first seen in package.json") |
+| [ubicloud](https://github.com/ubicloud/ubicloud/tree/a1575ee2a9788f466421f67b2e04f2565d9bc38b) | herb | 0.11.0 | transitive | [2025-10-15](https://github.com/ubicloud/ubicloud/commit/8bc40afb406017ee9568efb383f941fe6595fdc5 "first seen in Gemfile.lock") |
+|  | linter | ^0.11.2 | explicit | [2026-08-14](https://github.com/ubicloud/ubicloud/commit/a90a0de953e6343a475e583ea83fc0c436bdb89e "first seen in package.json") |
+|  | formatter | ^0.11.2 | explicit | [2026-08-14](https://github.com/ubicloud/ubicloud/commit/a90a0de953e6343a475e583ea83fc0c436bdb89e "first seen in package.json") |
 |  | .herb.yml | 0.10.3 | – | [2026-08-14](https://github.com/ubicloud/ubicloud/commit/95a7da47c6348a885b4add6ef040a9840957c973 "first seen in .herb.yml") |
 |  |  |  |  |  |
 | uchi (frozen) | linter | ^0.10.3 | explicit | 2025-10-03 |
@@ -735,7 +739,7 @@ cannot make a comparison silently measure the same Herb twice.
 |  |  |  |  |  |
 | [workshop.codes](https://github.com/Mitcheljager/workshop.codes/tree/b0c25c5bdba2e76a18e052f9c1e8d720f7520c45) | .herb.yml | present | – | [2026-07-26](https://github.com/Mitcheljager/workshop.codes/commit/fc6f55bf06089f710edd333a1ef7d9becaa949d4 "first seen in .herb.yml") |
 |  |  |  |  |  |
-| [writebook](https://github.com/basecamp/writebook/tree/f105ecb4c243bdf0518cc7f9f3a1dab40e00252c) | herb | 0.11.1 | transitive | [2026-11-04](https://github.com/basecamp/writebook/commit/19cca4fbedb36e66219048e1a30a30afc6cc2e2a "first seen in Gemfile.lock") |
+| [writebook](https://github.com/basecamp/writebook/tree/ee5b0edcdf2ebb7bbf14844b20fc568d60644a51) | herb | 0.11.1 | transitive | [2026-11-04](https://github.com/basecamp/writebook/commit/19cca4fbedb36e66219048e1a30a30afc6cc2e2a "first seen in Gemfile.lock") |
 |  |  |  |  |  |
 | [xikolo-core](https://github.com/openHPI/xikolo-core/tree/3dd944064f8d40709e58fa051ede6bb26d19304a) | linter | ^0.11.0 | explicit | [2025-10-10](https://github.com/openHPI/xikolo-core/commit/5192ffb55ad1175693924c9b8f1e34209748dbe5 "first seen in package.json") |
 |  | formatter | ^0.11.0 | explicit | [2025-10-10](https://github.com/openHPI/xikolo-core/commit/5192ffb55ad1175693924c9b8f1e34209748dbe5 "first seen in package.json") |
@@ -743,7 +747,7 @@ cannot make a comparison silently measure the same Herb twice.
 
 ### ReActionView
 
-**31 of 384** applications use ReActionView: `reactionview` 31.
+**31 of 385** applications use ReActionView: `reactionview` 31.
 
 | App | Component | Version | Dependency | Adopted |
 | --- | --- | --- | --- | --- |
@@ -795,7 +799,7 @@ cannot make a comparison silently measure the same Herb twice.
 |  |  |  |  |  |
 | [redprints-advent](https://github.com/evilmartians/redprints-advent/tree/eb850fd0427799b8d21a30b06451fb0e9d9e1463) | reactionview | 0.6.1 | explicit | [2026-11-17](https://github.com/evilmartians/redprints-advent/commit/3907274ddcd0ede43f93bc43b8c2222efa75b809 "first seen in Gemfile") |
 |  |  |  |  |  |
-| [ruby-news](https://github.com/stadia/ruby-news/tree/ff01e28fc4d0587c062b050237337324f1e51b7b) | reactionview | 0.6.1 | explicit | [2026-04-26](https://github.com/stadia/ruby-news/commit/6212c33a97644275382c3249e3c3d5c14d48d295 "first seen in Gemfile") |
+| [ruby-news](https://github.com/stadia/ruby-news/tree/b61bf1c69c3dc6ab7835cb81e96d809de8b10993) | reactionview | 0.6.2 | explicit | [2026-04-26](https://github.com/stadia/ruby-news/commit/6212c33a97644275382c3249e3c3d5c14d48d295 "first seen in Gemfile") |
 |  |  |  |  |  |
 | [rubyapi](https://github.com/rubyapi/rubyapi/tree/a470a4e9c1e80916b4353583063e1219ec02653a) | reactionview | 0.6.0 | explicit | [2025-11-21](https://github.com/rubyapi/rubyapi/commit/e91333c4fad2001511f425d1ac4e3156d3bf3f0e "first seen in Gemfile") |
 |  |  |  |  |  |
@@ -815,22 +819,22 @@ cannot make a comparison silently measure the same Herb twice.
 xychart
   title "Cumulative adoption, by project"
   x-axis ["2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]
-  y-axis "Apps" 0 --> 165
-  line [3, 8, 16, 24, 36, 49, 57, 68, 84, 95, 107, 115, 129, 137, 143, 156, 162, 164]
+  y-axis "Apps" 0 --> 168
+  line [3, 8, 16, 24, 36, 49, 57, 68, 84, 95, 107, 115, 129, 137, 143, 156, 163, 167]
   line [0, 0, 6, 10, 17, 17, 18, 19, 21, 22, 22, 24, 25, 27, 28, 29, 31, 31]
 ```
 
-Herb 164 · ReActionView 31
+Herb 167 · ReActionView 31
 
 ### Herb releases in use
 
 ```mermaid
 pie showData
-  title Herb releases across 105 apps
-  "0.11.3" : 2
-  "0.11.2" : 48
-  "0.11.1" : 20
-  "0.11.0" : 10
+  title Herb releases across 108 apps
+  "0.11.3" : 30
+  "0.11.2" : 33
+  "0.11.1" : 15
+  "0.11.0" : 8
   "0.10.4" : 1
   "0.10.3" : 7
   "0.10.2" : 4
@@ -843,12 +847,12 @@ pie showData
 
 ### How the config is used
 
-Of the 115 Herb configs, the sections people set are `linter` (109), `formatter` (102), `version` (92), `files` (42), `framework` (30), `template_engine` (7), `engine` (6).
+Of the 118 Herb configs, the sections people set are `linter` (112), `formatter` (104), `version` (94), `files` (43), `framework` (34), `template_engine` (7), `engine` (6).
 
-`formatter.maxLineLength`: **80** (67), **120** (21), **100** (2), **110** (1), **400** (1)
-`formatter.indentWidth`: **2** (92)
+`formatter.maxLineLength`: **80** (68), **120** (21), **100** (2), **110** (1), **400** (1)
+`formatter.indentWidth`: **2** (93)
 
-Rewriters: `pre: tailwind-class-sorter` (17)
+Rewriters: `pre: tailwind-class-sorter` (18)
 
 The linter rules most often adjusted:
 
@@ -861,8 +865,8 @@ The linter rules most often adjusted:
 | `actionview-no-silent-helper` | 11 | 3 |
 | `erb-no-interpolated-class-names` | 12 | 2 |
 | `html-anchor-require-href` | 7 | 6 |
-| `erb-no-duplicate-branch-elements` | 10 | 2 |
 | `erb-prefer-image-tag-helper` | 8 | 4 |
+| `erb-no-duplicate-branch-elements` | 10 | 2 |
 | `html-no-space-in-tag` | 4 | 5 |
 
 <!-- corpus:adoption:end -->
@@ -879,7 +883,7 @@ the commit that removed it.
 
 ### erb_lint
 
-**42 of 384** applications use `erb_lint` directly. 8 dropped it and now use Herb, and 25 run both.
+**43 of 385** applications use `erb_lint` directly. 8 dropped it and now use Herb, and 26 run both.
 
 > History could not be searched in 97 repositories, so the dropped and migrated counts are lower bounds.
 
@@ -897,12 +901,12 @@ the commit that removed it.
   [2025-02-22](https://github.com/csa-admin-org/csa-admin/commit/8155f281a3be9b450f6e0232c8075bcaac9ac35a "added Gemfile") · [2025-03-23](https://github.com/csa-admin-org/csa-admin/commit/e78a894a5ec3b2243c60ad94523adf52c3080eb9 "removed Gemfile") · [herb 2025-08-05](https://github.com/csa-admin-org/csa-admin/commit/2377199f5dfcdd0de9177be17d61029a9bed212c "first seen in Gemfile")
 - [templatus-hotwire](https://github.com/templatus/templatus-hotwire/tree/4fdde6a2aebb58eb624442d5c89c319e47b76564): Adopted `erb_lint` in 2025, used it for 10 months, dropped it in 2026, started Herb in 2026.
   [2025-09-16](https://github.com/templatus/templatus-hotwire/commit/770d01e4e76144323718a04a0a0be7c00fc01dea "added Gemfile") · [2026-07-19](https://github.com/templatus/templatus-hotwire/commit/b504744d57b50e4aeb83c3b746320c147bcf568b "removed Gemfile") · [herb 2026-07-19](https://github.com/templatus/templatus-hotwire/commit/b504744d57b50e4aeb83c3b746320c147bcf568b "first seen in Gemfile")
-- [licketysplit](https://github.com/raghubetina/licketysplit/tree/653a98432b4e5fff2416c9dcc7931d8238522ece): Adopted `erb_lint` in 2025, still using it 13 months later, started Herb in 2025.
+- [licketysplit](https://github.com/raghubetina/licketysplit/tree/653a98432b4e5fff2416c9dcc7931d8238522ece): Adopted `erb_lint` in 2025, still using it 12 months later, started Herb in 2025.
   [2025-11-16](https://github.com/raghubetina/licketysplit/commit/0397f780489185fcdc4101b4f23a88c98e685fdd "added Gemfile") · [herb 2025-11-16](https://github.com/raghubetina/licketysplit/commit/0397f780489185fcdc4101b4f23a88c98e685fdd "first seen in Gemfile")
 - [redprints-advent](https://github.com/evilmartians/redprints-advent/tree/eb850fd0427799b8d21a30b06451fb0e9d9e1463): Adopted `erb_lint` in 2026, still using it 1 month later, started Herb in 2026.
   [2026-11-17](https://github.com/evilmartians/redprints-advent/commit/3907274ddcd0ede43f93bc43b8c2222efa75b809 "added Gemfile") · [herb 2026-11-17](https://github.com/evilmartians/redprints-advent/commit/3907274ddcd0ede43f93bc43b8c2222efa75b809 "first seen in Gemfile")
 
-**Running both** (25)
+**Running both** (26)
 
 - [consuldemocracy](https://github.com/consuldemocracy/consuldemocracy/tree/8359a1754c63c58702f01704bb266f377e328e8a): Adopted `erb_lint` in 2019, still using it 7 years later, started Herb in 2026.
   [2019-03-02](https://github.com/consuldemocracy/consuldemocracy/commit/f30afab9e3963586c1323aa55d80c30ddc16f058 "added .erb-lint.yml") · gem `0.9.0` · `.erb_lint.yml` · [herb 2026-10-06](https://github.com/consuldemocracy/consuldemocracy/commit/9754129968b3abcbf4c0ec958e9985f1e2a6fd75 "first seen in package.json")
@@ -926,42 +930,44 @@ the commit that removed it.
   [2023-09-14](https://github.com/opf/openproject/commit/6249480d551e4f3abb9e1d2fb411a98075f20338 "added .erb-lint.yml") · gem `0.9.0` · `.erb_lint.yml` · [herb 2026-10-08](https://github.com/opf/openproject/commit/eb3e58657ff5cd0f0816d020570748cbbbe0b126 "first seen in package.json")
 - [energy-sparks](https://github.com/Energy-Sparks/energy-sparks/tree/0add0666b69cf95e1957d4d9fbd593126952d120): Adopted `erb_lint` in 2024, still using it 2 years later, started Herb in 2026.
   [2024-01-30](https://github.com/Energy-Sparks/energy-sparks/commit/7d2ac4530fa9bad8851d2224979da40b1d5b70d9 "added Gemfile") · gem `0.9.0` · `.erb_lint.yml` · [herb 2026-04-24](https://github.com/Energy-Sparks/energy-sparks/commit/2152231cb10f2689a604e1db8dd7cbb5fca12702 "first seen in Gemfile.lock")
+- [baukis2](https://github.com/kaki-org/baukis2/tree/706fc7b2a151b2587e251a6ff10e38cc9024cd48): Adopted `erb_lint` in 2024, still using it 2 years later, started Herb in 2026.
+  [2024-03-24](https://github.com/kaki-org/baukis2/commit/7c327e3db60656e2243831fe0f09cf5b555c923c "added Gemfile") · gem `0.9.0` · `.erb-lint.yml` · [herb 2026-12-12](https://github.com/kaki-org/baukis2/commit/7093b6a1fd7ebef41442d247a37e4612ebef4bf6 "first seen in Gemfile.lock")
 - [bops](https://github.com/unboxed/bops/tree/78c11997dce9e848ad9728f29386cf0901c8a8a6): Adopted `erb_lint` in 2024, still using it 2 years later, started Herb in 2025.
   [2024-04-23](https://github.com/unboxed/bops/commit/1cd225e980d9e7f0c8b040a5cad91385982107d9 "added Gemfile") · `.erb_lint.yml` · [herb 2025-08-04](https://github.com/unboxed/bops/commit/52eac8fbf50a99778a6a30e959cccb563c142b64 "first seen in package.json")
 - [avo](https://github.com/avo-hq/avo/tree/322a6920931b52b72138de5b3867a59ab62f25f9): Adopted `erb_lint` in 2024, still using it 2 years later, started Herb in 2025.
   [2024-05-22](https://github.com/avo-hq/avo/commit/9e74b75e7776bd4b039a37cee2cf533868add653 "added Gemfile") · gem `0.9.0` · `.erb-lint.yml` · [herb 2025-11-27](https://github.com/avo-hq/avo/commit/7fb6bef2c937fb5ded3a3b3fdf3dc108aba092f6 "first seen in .herb.yml")
 - [hungry-hungry-hippo](https://github.com/sul-dlss/hungry-hungry-hippo/tree/4782e0bd9c495cf8c1b14b35133305aa72f5b5ce): Adopted `erb_lint` in 2024, still using it 2 years later, started Herb in 2026.
   [2024-11-05](https://github.com/sul-dlss/hungry-hungry-hippo/commit/3ad7f5c63db61ef3ff5266c4428e8d9a2e7f4fbb "added Gemfile") · gem `0.9.0` · `.erb_lint.yml` · [herb 2026-03-05](https://github.com/sul-dlss/hungry-hungry-hippo/commit/6b8a5cc209eb08d53b8a1bdece57d88b8b22d148 "first seen in Gemfile")
-- [Libreverse-Legacy](https://github.com/Libreverse/Libreverse-Legacy/tree/e4208975c15f9a9f78220e0283aa4e24a805ce7f): Adopted `erb_lint` in 2024, still using it 2 years later, started Herb in 2025.
+- [Libreverse-Legacy](https://github.com/Libreverse/Libreverse-Legacy/tree/e4208975c15f9a9f78220e0283aa4e24a805ce7f): Adopted `erb_lint` in 2024, still using it 23 months later, started Herb in 2025.
   [2024-12-01](https://github.com/Libreverse/Libreverse-Legacy/commit/af71f4a7b89d5a863d9e9c75d8385e9f7aff766a "added Gemfile") · gem `0.9.0` · `.erb-lint.yml` · [herb 2025-09-21](https://github.com/Libreverse/Libreverse-Legacy/commit/e9b546610c5f75201d879183714f7163f62e33c5 "first seen in Gemfile.lock")
-- [gatherpack](https://github.com/GatherPack/gatherpack/tree/3cedf6ef92ffec927ec4f80ecb6918fe2558962b): Adopted `erb_lint` in 2024, still using it 2 years later, started Herb in 2026.
+- [gatherpack](https://github.com/GatherPack/gatherpack/tree/3cedf6ef92ffec927ec4f80ecb6918fe2558962b): Adopted `erb_lint` in 2024, still using it 23 months later, started Herb in 2026.
   [2024-12-18](https://github.com/GatherPack/gatherpack/commit/e14a187e617803e7850f5883647f317ec6bbff85 "added Gemfile") · gem `0.9.0` · `.erb_lint.yml` · [herb 2026-07-05](https://github.com/GatherPack/gatherpack/commit/a40f87ff1a9ff5c10536c3ec670038818d78fd4c "first seen in Gemfile")
-- [umaxica-apps-jit-global](https://github.com/seahal/umaxica-apps-jit-global/tree/f24fb7b49f0059ee66e932eb8a07bceac5b89cee): Adopted `erb_lint` in 2025, still using it 21 months later, started Herb in 2026.
+- [umaxica-apps-jit-global](https://github.com/seahal/umaxica-apps-jit-global/tree/f24fb7b49f0059ee66e932eb8a07bceac5b89cee): Adopted `erb_lint` in 2025, still using it 20 months later, started Herb in 2026.
   [2025-03-01](https://github.com/seahal/umaxica-apps-jit-global/commit/182b79dffd0c2ee758d0b452ac2201eb658f64b9 "added Gemfile") · gem `0.9.0` · `.erb_lint.yml` · [herb 2026-08-27](https://github.com/seahal/umaxica-apps-jit-global/commit/78c230958653fcea0d60628f4a13b09941abe011 "first seen in Gemfile.lock")
-- [ilv-store](https://github.com/lesm/ilv-store/tree/8a4c582fc7a04057c03a30ed7b15a5d4b3138d57): Adopted `erb_lint` in 2025, still using it 21 months later, started Herb in 2025.
+- [ilv-store](https://github.com/lesm/ilv-store/tree/8a4c582fc7a04057c03a30ed7b15a5d4b3138d57): Adopted `erb_lint` in 2025, still using it 20 months later, started Herb in 2025.
   [2025-03-18](https://github.com/lesm/ilv-store/commit/b130bd4378d6e93cd55db14cfeb8b73760e4823d "added Gemfile") · gem `0.9.0` · `.erb_lint.yml` · [herb 2025-12-11](https://github.com/lesm/ilv-store/commit/071caeb4e38171f76b1b1fc0ccea4ea1652c1fad "first seen in .herb.yml")
-- [content-block-manager](https://github.com/alphagov/content-block-manager/tree/b6ecb8ffc3d883d3ccadba502cc866f5de42a22e): Adopted `erb_lint` in 2025, still using it 16 months later, started Herb in 2026.
+- [content-block-manager](https://github.com/alphagov/content-block-manager/tree/b6ecb8ffc3d883d3ccadba502cc866f5de42a22e): Adopted `erb_lint` in 2025, still using it 15 months later, started Herb in 2026.
   [2025-08-18](https://github.com/alphagov/content-block-manager/commit/65bc664f8009e37e1bf9bdb6b8e1381ce3e19f72 "added Gemfile") · gem `0.9.0` · `.erb_lint.yml` · [herb 2026-12-04](https://github.com/alphagov/content-block-manager/commit/64d9ab42df111eb7a360a18670bf2fb79e90b463 "first seen in Gemfile.lock")
-- [ProPro](https://github.com/hackerspacemmu/ProPro/tree/5feca73dc53dc26f1c5889bdd9360e9bdcb2f75b): Adopted `erb_lint` in 2025, still using it 12 months later, started Herb in 2026.
+- [ProPro](https://github.com/hackerspacemmu/ProPro/tree/5feca73dc53dc26f1c5889bdd9360e9bdcb2f75b): Adopted `erb_lint` in 2025, still using it 11 months later, started Herb in 2026.
   [2025-12-14](https://github.com/hackerspacemmu/ProPro/commit/a7396a24f8033e3c6fd55eb64700c4ddbb4d521a "added Gemfile") · gem `0.9.0` · [herb 2026-01-09](https://github.com/hackerspacemmu/ProPro/commit/561bf4be823811d50366653cb1f2556d16de53d0 "first seen in package.json")
 - [trip](https://github.com/joel/trip/tree/3641f2c3161727f28fa0bcbad316e869b69c2dff): Adopted `erb_lint` in 2026, still using it 9 months later, started Herb in 2026.
   [2026-02-04](https://github.com/joel/trip/commit/d7cceaf8dd0871cb23c796b502511f3954f6d7a2 "added Gemfile") · gem `0.9.0` · `.erb_lint.yml` · [herb 2026-12-10](https://github.com/joel/trip/commit/3641f2c3161727f28fa0bcbad316e869b69c2dff "first seen in Gemfile.lock")
 - [jira-project-estimator](https://github.com/sebaherrera07/jira-project-estimator/tree/1697c4c059e0af967b796d2e94cab7afc395dc9f): Adopted `erb_lint` in 2026, still using it 8 months later, started Herb in 2026.
   [2026-03-30](https://github.com/sebaherrera07/jira-project-estimator/commit/ae6911257dddc0c1b6b892d4461438fc49110b67 "added .erb_lint.yml") · `.erb_lint.yml` · [herb 2026-03-30](https://github.com/sebaherrera07/jira-project-estimator/commit/28dd823458428b399f813539bce872eba3cfe489 "first seen in Gemfile")
-- [f2](https://github.com/dreikanter/f2/tree/662fea19535ebdd445d0bec520aace6d94560d81): Adopted `erb_lint` in 2026, still using it 7 months later, started Herb in 2026.
+- [f2](https://github.com/dreikanter/f2/tree/662fea19535ebdd445d0bec520aace6d94560d81): Adopted `erb_lint` in 2026, still using it 6 months later, started Herb in 2026.
   [2026-05-13](https://github.com/dreikanter/f2/commit/fceaf3fd3367eed73c960d2d19956a4a29276719 "added .erb_lint.yml") · `.erb_lint.yml` · [herb 2026-06-20](https://github.com/dreikanter/f2/commit/51cce61ee4f8ef388aa2c3c2cdfbd038d14b3769 "first seen in .herb.yml")
-- [butterflown](https://github.com/dschmura/butterflown/tree/e6a218769727e448f62f5eb71d3119e8cfca34e3): Adopted `erb_lint` in 2026, still using it 5 months later, started Herb in 2026.
+- [butterflown](https://github.com/dschmura/butterflown/tree/e6a218769727e448f62f5eb71d3119e8cfca34e3): Adopted `erb_lint` in 2026, still using it 4 months later, started Herb in 2026.
   [2026-07-14](https://github.com/dschmura/butterflown/commit/801065af20ba8f55c4e0da5411245484696fbbef "added Gemfile") · gem `0.9.0` · `.erb_lint.yml` · [herb 2026-07-14](https://github.com/dschmura/butterflown/commit/801065af20ba8f55c4e0da5411245484696fbbef "first seen in Gemfile")
-- [neighbourly](https://github.com/sofiabesenski4/neighbourly/tree/668075c3c449ffabe39dea20a500636b28fc3ba6): Adopted `erb_lint` in 2026, still using it 3 months later, started Herb in 2026.
+- [neighbourly](https://github.com/sofiabesenski4/neighbourly/tree/668075c3c449ffabe39dea20a500636b28fc3ba6): Adopted `erb_lint` in 2026, still using it 2 months later, started Herb in 2026.
   [2026-09-30](https://github.com/sofiabesenski4/neighbourly/commit/81ee758b5b96d8dee2c45df1e8f537b24bfb5ccd "added Gemfile") · gem `0.9.0` · [herb 2026-09-30](https://github.com/sofiabesenski4/neighbourly/commit/81ee758b5b96d8dee2c45df1e8f537b24bfb5ccd "first seen in Gemfile")
 
 **Still on erb_lint** (17)
 
-- [publify](https://github.com/publify/publify/tree/aea9fdbbcb40cf67574d6cac71d1d04b39095998): Adopted `erb_lint` in 2018, still using it 8 years later.
+- [publify](https://github.com/publify/publify/tree/aea9fdbbcb40cf67574d6cac71d1d04b39095998): Adopted `erb_lint` in 2018, still using it 7 years later.
   [2018-12-30](https://github.com/publify/publify/commit/12cb58660970a90f74b7f8e8a9ba8ce74b10583f "added .erb-lint.yml") · `.erb-lint.yml`
 - [dev.to](https://github.com/thepracticaldev/dev.to/tree/93d6d964d1c7554f93bd4bc165687b8225a8b9fb): Adopted `erb_lint` in 2019, still using it 7 years later.
   [2019-01-29](https://github.com/thepracticaldev/dev.to/commit/4073b869d69d50728ff6ca0616a6c0ac888b65f7 "added .erb-lint.yml") · gem `0.9.0` · `.erb-lint.yml`
-- [code_fund_ads](https://github.com/gitcoinco/code_fund_ads/tree/42333a28a9724a7f91487a345020602aed2c52fa): Adopted `erb_lint` in 2019, still using it 7 years later.
+- [code_fund_ads](https://github.com/gitcoinco/code_fund_ads/tree/42333a28a9724a7f91487a345020602aed2c52fa): Adopted `erb_lint` in 2019, still using it 6 years later.
   [2019-12-02](https://github.com/gitcoinco/code_fund_ads/commit/a9d5b5e675328b3d34ee92d7f98b69a29f7b4da7 "added Gemfile") · gem `0.0.32` · `.erb-lint.yml`
 - [otwarchive](https://github.com/otwcode/otwarchive/tree/dd860b935371a9328f0ccdc82d577f13103a50ac): Adopted `erb_lint` in 2020, still using it 6 years later.
   [2020-07-22](https://github.com/otwcode/otwarchive/commit/29e2ee5097d207523ab8ba86a463855cd7eabce8 "added .erb-lint.yml") · gem `0.4.0` · `.erb-lint.yml`
@@ -981,20 +987,20 @@ the commit that removed it.
   [2024-03-06](https://github.com/alphagov/imminence/commit/2e1c88e18bc0ecc13551453b8af54e88353dad3d "added .erb-lint.yml") · gem `0.9.0` · `.erb_lint.yml`
 - [publisher](https://github.com/alphagov/publisher/tree/0d1da35938f56d92cf0af3852023894db2d5a7b8): Adopted `erb_lint` in 2024, still using it 2 years later.
   [2024-08-06](https://github.com/alphagov/publisher/commit/30d391adda31b441a5c67d4ca51438f5a5976476 "added .erb-lint.yml") · gem `0.9.0` · `.erb-lint.yml`
-- [frontend](https://github.com/alphagov/frontend/tree/1f8bd368f9614ad166ac87e5a70d4152ea89790d): Adopted `erb_lint` in 2025, still using it 23 months later.
+- [frontend](https://github.com/alphagov/frontend/tree/1f8bd368f9614ad166ac87e5a70d4152ea89790d): Adopted `erb_lint` in 2025, still using it 22 months later.
   [2025-01-15](https://github.com/alphagov/frontend/commit/88976e78977ea4e6ef0e85eb4cf2e36b8a7935f4 "added .erb_lint.yml") · gem `0.9.0` · `.erb_lint.yml`
-- [Markus](https://github.com/MarkUsProject/Markus/tree/eadbbbd8f471d3e31fdaaee36eba49ad7f7211da): Adopted `erb_lint` in 2025, still using it 18 months later.
+- [Markus](https://github.com/MarkUsProject/Markus/tree/eadbbbd8f471d3e31fdaaee36eba49ad7f7211da): Adopted `erb_lint` in 2025, still using it 17 months later.
   [2025-06-09](https://github.com/MarkUsProject/Markus/commit/ab3637bac2b511d736276cb19dda4d3e6950b95f "added .erb_lint.yml") · gem `0.9.0` · `.erb_lint.yml`
-- [annict](https://github.com/annict/annict/tree/208235fb0c71f0f20f26d6a9b24aa41ef9f6fa99): Adopted `erb_lint` in 2025, still using it 13 months later.
+- [annict](https://github.com/annict/annict/tree/208235fb0c71f0f20f26d6a9b24aa41ef9f6fa99): Adopted `erb_lint` in 2025, still using it 12 months later.
   [2025-11-29](https://github.com/annict/annict/commit/1afb57063803b033eb77d0a5c47efa333cc95f8a "added Gemfile") · gem `0.8.0` · `.erb_lint.yml`
-- [lalabase](https://github.com/lalabase/lalabase/tree/299f1674f27c667bcab32534fd7aad79aa49d6bc): Adopted `erb_lint` in 2026, still using it 2 months later.
+- [lalabase](https://github.com/lalabase/lalabase/tree/299f1674f27c667bcab32534fd7aad79aa49d6bc): Adopted `erb_lint` in 2026, still using it 1 month later.
   [2026-10-12](https://github.com/lalabase/lalabase/commit/c8f6e4acf5deca9444ea3b87c75251c9246e8ec4 "added Gemfile") · gem `0.9.0` · `.erb-lint.yml`
 - [website](https://github.com/crimethinc/website/tree/4d6fdc5c1e18edd2836f336fbe0cc3b212629b49): Uses `erb_lint`.
   gem `0.9.0`
 
 ### better_html
 
-**9 of 384** applications use `better_html` directly. 4 dropped it and now use Herb, and 6 run both.
+**8 of 385** applications use `better_html` directly. 4 dropped it and now use Herb, and 5 run both.
 
 > History could not be searched in 100 repositories, so the dropped and migrated counts are lower bounds.
 
@@ -1006,20 +1012,20 @@ the commit that removed it.
   [2022-08-25](https://github.com/evemonk/evemonk/commit/02074f2bf8b52b86f3b53eb256c0ed2443e95a08 "added Gemfile") · [2025-09-19](https://github.com/evemonk/evemonk/commit/b410ba90826048cec6087c2849fc56ed95da2d0a "removed Gemfile") · [herb 2025-09-19](https://github.com/evemonk/evemonk/commit/b410ba90826048cec6087c2849fc56ed95da2d0a "first seen in Gemfile")
 - [rubygems.org](https://github.com/rubygems/rubygems.org/tree/957ce0e13c9fbea292cf812d1991808e54376b48): Adopted `better_html` in 2024, used it for 20 months, dropped it in 2026, started Herb in 2026.
   [2024-07-08](https://github.com/rubygems/rubygems.org/commit/07fbafdc49f31c0ae5e2e59938e299b5d533b868 "added Gemfile") · [2026-03-22](https://github.com/rubygems/rubygems.org/commit/e8ffa16b39138559f17e60893fdbbffbce836d14 "removed Gemfile") · [herb 2026-03-22](https://github.com/rubygems/rubygems.org/commit/e8ffa16b39138559f17e60893fdbbffbce836d14 "first seen in Gemfile")
-- [licketysplit](https://github.com/raghubetina/licketysplit/tree/653a98432b4e5fff2416c9dcc7931d8238522ece): Adopted `better_html` in 2025, still using it 13 months later, started Herb in 2025.
+- [licketysplit](https://github.com/raghubetina/licketysplit/tree/653a98432b4e5fff2416c9dcc7931d8238522ece): Adopted `better_html` in 2025, still using it 12 months later, started Herb in 2025.
   [2025-11-16](https://github.com/raghubetina/licketysplit/commit/0397f780489185fcdc4101b4f23a88c98e685fdd "added Gemfile") · [herb 2025-11-16](https://github.com/raghubetina/licketysplit/commit/0397f780489185fcdc4101b4f23a88c98e685fdd "first seen in Gemfile")
 
 **Running both** (5)
 
 - [feedyour.email](https://github.com/indirect/feedyour.email/tree/a1464b26b95f7eb07381d2b795a0c503e194e423): Adopted `better_html` in 2022, still using it 4 years later, started Herb in 2026.
   [2022-01-13](https://github.com/indirect/feedyour.email/commit/98de9e7fdc931e1a4f18738452c0115065efd866 "added Gemfile") · `.better-html.yml` · [herb 2026-07-18](https://github.com/indirect/feedyour.email/commit/fb5cd53648d5cc645a413009e0414b9600383edd "first seen in Gemfile")
-- [Libreverse-Legacy](https://github.com/Libreverse/Libreverse-Legacy/tree/e4208975c15f9a9f78220e0283aa4e24a805ce7f): Adopted `better_html` in 2024, still using it 2 years later, started Herb in 2025.
+- [Libreverse-Legacy](https://github.com/Libreverse/Libreverse-Legacy/tree/e4208975c15f9a9f78220e0283aa4e24a805ce7f): Adopted `better_html` in 2024, still using it 23 months later, started Herb in 2025.
   [2024-12-01](https://github.com/Libreverse/Libreverse-Legacy/commit/af71f4a7b89d5a863d9e9c75d8385e9f7aff766a "added Gemfile") · gem `2.2.0` · `.better-html.yml` · [herb 2025-09-21](https://github.com/Libreverse/Libreverse-Legacy/commit/e9b546610c5f75201d879183714f7163f62e33c5 "first seen in Gemfile.lock")
-- [gatherpack](https://github.com/GatherPack/gatherpack/tree/3cedf6ef92ffec927ec4f80ecb6918fe2558962b): Adopted `better_html` in 2024, still using it 2 years later, started Herb in 2026.
+- [gatherpack](https://github.com/GatherPack/gatherpack/tree/3cedf6ef92ffec927ec4f80ecb6918fe2558962b): Adopted `better_html` in 2024, still using it 23 months later, started Herb in 2026.
   [2024-12-18](https://github.com/GatherPack/gatherpack/commit/e14a187e617803e7850f5883647f317ec6bbff85 "added .better-html.yml") · gem `2.2.0` · `.better-html.yml` · [herb 2026-07-05](https://github.com/GatherPack/gatherpack/commit/a40f87ff1a9ff5c10536c3ec670038818d78fd4c "first seen in Gemfile")
-- [energy-sparks](https://github.com/Energy-Sparks/energy-sparks/tree/0add0666b69cf95e1957d4d9fbd593126952d120): Adopted `better_html` in 2025, still using it 22 months later, started Herb in 2026.
+- [energy-sparks](https://github.com/Energy-Sparks/energy-sparks/tree/0add0666b69cf95e1957d4d9fbd593126952d120): Adopted `better_html` in 2025, still using it 21 months later, started Herb in 2026.
   [2025-02-03](https://github.com/Energy-Sparks/energy-sparks/commit/027b8fc28ccb596a3ad61feecfae96541e5a7c37 "added Gemfile") · gem `2.2.0` · [herb 2026-04-24](https://github.com/Energy-Sparks/energy-sparks/commit/2152231cb10f2689a604e1db8dd7cbb5fca12702 "first seen in Gemfile.lock")
-- [view_component](https://github.com/ViewComponent/view_component/tree/fd4c240ed676c8e0469161757ad59cb05fbe3237): Adopted `better_html` in 2025, still using it 19 months later, started Herb in 2025.
+- [view_component](https://github.com/ViewComponent/view_component/tree/fd4c240ed676c8e0469161757ad59cb05fbe3237): Adopted `better_html` in 2025, still using it 18 months later, started Herb in 2025.
   [2025-05-21](https://github.com/ViewComponent/view_component/commit/c42806ed1b237e7433a6b916775f22482e161b57 "added Gemfile") · gem `2.2.0` · [herb 2025-11-19](https://github.com/ViewComponent/view_component/commit/0fcd943f88a19616e0a6bd04951a5667c5bfed93 "first seen in Gemfile.lock")
 
 **Still on better_html** (3)
@@ -1033,7 +1039,7 @@ the commit that removed it.
 
 ### erb-formatter
 
-**5 of 384** applications use `erb-formatter` directly. 6 dropped it and now use Herb, and 4 run both.
+**4 of 385** applications use `erb-formatter` directly. 7 dropped it and now use Herb, and 3 run both.
 
 > History could not be searched in 97 repositories, so the dropped and migrated counts are lower bounds.
 
@@ -1058,9 +1064,9 @@ the commit that removed it.
 
 - [avo](https://github.com/avo-hq/avo/tree/322a6920931b52b72138de5b3867a59ab62f25f9): Adopted `erb-formatter` in 2022, still using it 4 years later, started Herb in 2025.
   [2022-06-08](https://github.com/avo-hq/avo/commit/5f28048b5129f74c26c5a828a7ab3c8553e29111 "added Gemfile") · gem `0.7.3` · [herb 2025-11-27](https://github.com/avo-hq/avo/commit/7fb6bef2c937fb5ded3a3b3fdf3dc108aba092f6 "first seen in .herb.yml")
-- [Libreverse-Legacy](https://github.com/Libreverse/Libreverse-Legacy/tree/e4208975c15f9a9f78220e0283aa4e24a805ce7f): Adopted `erb-formatter` in 2024, still using it 2 years later, started Herb in 2025.
+- [Libreverse-Legacy](https://github.com/Libreverse/Libreverse-Legacy/tree/e4208975c15f9a9f78220e0283aa4e24a805ce7f): Adopted `erb-formatter` in 2024, still using it 23 months later, started Herb in 2025.
   [2024-12-16](https://github.com/Libreverse/Libreverse-Legacy/commit/00b7c25d2c8adda2961bcd4d5aac486766c069dd "added Gemfile") · gem `0.7.3` · [herb 2025-09-21](https://github.com/Libreverse/Libreverse-Legacy/commit/e9b546610c5f75201d879183714f7163f62e33c5 "first seen in Gemfile.lock")
-- [ProPro](https://github.com/hackerspacemmu/ProPro/tree/5feca73dc53dc26f1c5889bdd9360e9bdcb2f75b): Adopted `erb-formatter` in 2025, still using it 12 months later, started Herb in 2026.
+- [ProPro](https://github.com/hackerspacemmu/ProPro/tree/5feca73dc53dc26f1c5889bdd9360e9bdcb2f75b): Adopted `erb-formatter` in 2025, still using it 11 months later, started Herb in 2026.
   [2025-12-14](https://github.com/hackerspacemmu/ProPro/commit/80beaf2d8a8e8598be64f1f08f3d266331ca964d "added Gemfile") · gem `0.7.3` · [herb 2026-01-09](https://github.com/hackerspacemmu/ProPro/commit/561bf4be823811d50366653cb1f2556d16de53d0 "first seen in package.json")
 
 **Still on erb-formatter** (1)
