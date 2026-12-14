@@ -1,0 +1,140 @@
+<%# locals: (notifications:) -%>
+
+<%# PR: https://github.com/marcoroth/herb/pull/2922 %>
+<%# herb:disable herb-scoped-style-no-unused-selector 2 %>
+
+<style scoped>
+  @layer components {
+    .notification {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--gap-row);
+      padding: var(--padding-row-block) var(--padding-row-inline);
+    }
+
+    .open {
+      display: flex;
+      flex: 1;
+      gap: var(--gap-row);
+      min-width: 0;
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .notification:hover {
+      background-color: var(--color-surface-muted);
+    }
+
+    .actor {
+      position: relative;
+      display: flex;
+      flex-shrink: 0;
+      align-self: flex-start;
+      width: var(--avatar-sm);
+      height: var(--avatar-sm);
+    }
+
+    .more {
+      position: absolute;
+      right: calc(var(--offset-count) * -1);
+      bottom: calc(var(--offset-badge) * -1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: var(--badge-sm);
+      height: var(--badge-sm);
+      padding-inline: var(--padding-badge-inline);
+      border: var(--border-thin) solid var(--color-surface);
+      border-radius: var(--radius-full);
+      background-color: var(--color-control-muted);
+      color: var(--color-text-secondary);
+    }
+
+    .text {
+      display: grid;
+      gap: var(--gap-card-compact);
+    }
+
+    .actors {
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .kinds {
+      display: inline-flex;
+      gap: var(--gap-icon);
+      vertical-align: middle;
+      font-size: var(--icon-sm);
+      color: var(--color-brand);
+    }
+
+    .excerpt {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+      color: var(--color-text-secondary);
+    }
+
+    .where,
+    .time {
+      color: var(--color-text-secondary);
+    }
+
+    .read {
+      display: flex;
+      flex-shrink: 0;
+      font-size: var(--icon-sm);
+      color: var(--color-text-muted);
+
+      &:hover {
+        color: var(--color-brand);
+      }
+    }
+  }
+</style>
+
+<% newest = notifications.max_by(&:created_at) %>
+<% records = notifications.map(&:record) %>
+<% actors = records.map(&:user).uniq %>
+<% names = actors.first(2).map(&:name) %>
+<% names << t(".others", count: actors.size - 2) if actors.size > 2 %>
+<% target = newest.target %>
+
+<div class="notification">
+  <%= link_to notification_path(newest), class: "open", data: {turbo_frame: "_top"} do %>
+    <span class="actor">
+      <%= render "users/avatar", user: actors.first, size: :sm %>
+      <% if actors.size > 1 %>
+        <span class="more text-badge"><%= t(".more", count: actors.size - 1) %></span>
+      <% end %>
+    </span>
+    <span class="text text-body-sm">
+      <span>
+        <span class="actors"><%= names.to_sentence %></span>
+        <% if records.first.is_a?(Reaction) %>
+          <%= t(".reacted") %>
+          <span class="kinds">
+            <%= render partial: "reactions/icon", collection: records.map(&:kind).uniq, as: :kind %>
+          </span>
+          <%= t(".to_your_#{target.model_name.element}") %>
+        <% elsif newest.is_a?(MentionNotifier::Notification) %>
+          <%= t(".mentioned_you_in_#{target.model_name.element}") %>
+        <% elsif records.first.is_a?(Reply) %>
+          <%= t(".answered") %>
+        <% elsif target.reply.user_id == newest.recipient_id %>
+          <%= t(".commented_on_your_reply") %>
+        <% else %>
+          <%= t(".commented_on_reply", author: target.reply.user.name) %>
+        <% end %>
+      </span>
+      <% if records.first.is_a?(Comment) || newest.is_a?(MentionNotifier::Notification) %>
+        <span class="excerpt"><%= target.localized_rich_body(current_ui.content_locale).body.to_text_excerpt(length: 140) %></span>
+      <% end %>
+      <span class="where"><%= t(".in", title: newest.question.localized_title(current_ui.content_locale)) %></span>
+      <time class="time text-meta" datetime="<%= newest.created_at.iso8601 %>"><%= t(".ago", time: time_ago_in_words(newest.created_at)) %></time>
+    </span>
+  <% end %>
+  <%= link_to notification_path(newest), class: "read", data: {turbo_method: :delete} do %>
+    <%= svg "tabler/outline/check" %><span class="sr-only"><%= t(".mark_read") %></span>
+  <% end %>
+</div>

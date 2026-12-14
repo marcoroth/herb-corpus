@@ -1,0 +1,154 @@
+<%# locals: (reactable:, kind:, reactions:, readonly:, mine:, pressed:, count:) -%>
+
+<%# herb:slots client %>
+<%# herb:state (pressed_reaction: pressed, reaction_count: count) %>
+<%# --reaction-size comes from reactions/_reactions: a reaction is always rendered in it %>
+<%# herb:disable style-no-unknown-tokens 1 %>
+
+<style scoped>
+  @layer components {
+    .item {
+      position: relative;
+    }
+
+    /* A kind that nobody picked has no chip; picking it shows the chip right away (the counter is client state) */
+    .item:is([data-reaction-count="0"]) {
+      display: none;
+    }
+
+    /* The hovered or focused chip (its counter and the tooltip of who reacted) is above the next one */
+    .item:is(:hover, :focus-within) {
+      z-index: 1;
+    }
+
+    .toggle {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: var(--reaction-size);
+      height: var(--reaction-size);
+      border: none;
+      border-radius: var(--radius-full);
+      background-color: var(--color-control-muted);
+      color: var(--color-text-secondary);
+      font-size: calc(var(--reaction-size) * 0.5);
+      cursor: pointer;
+      transition: var(--transition-colors);
+
+      &:hover:not(:disabled) {
+        background-color: var(--color-control-muted-hover);
+      }
+
+      &:disabled {
+        cursor: default;
+      }
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--gap-icon);
+      height: var(--reaction-size);
+      padding-inline: var(--padding-chip-inline);
+      border-radius: var(--radius-full);
+      background-color: var(--color-control-muted);
+      box-shadow: 0 0 0 var(--border-thick) var(--reaction-color);
+      color: var(--color-text-secondary);
+      font-size: calc(var(--reaction-size) * 0.5);
+    }
+
+    .toggle:is([data-reacted="true"]) {
+      box-shadow: 0 0 0 var(--border-thick) var(--reaction-color);
+    }
+
+    .toggle:is([aria-pressed="true"]) {
+      box-shadow: none;
+      background-color: var(--reaction-color);
+      color: var(--color-on-brand);
+
+      &:hover:not(:disabled) {
+        background-color: color-mix(in oklch, var(--reaction-color), var(--color-on-brand) 15%);
+      }
+    }
+
+    .count {
+      position: absolute;
+      top: calc(var(--offset-count) * -1);
+      right: calc(var(--offset-count) * -1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: var(--badge-sm);
+      height: var(--badge-sm);
+      border-radius: var(--radius-full);
+      background-color: var(--reaction-color);
+      color: var(--color-on-brand);
+      pointer-events: none;
+    }
+
+    .item:has([aria-pressed="true"]) .count {
+      background-color: var(--color-on-brand);
+      color: var(--reaction-color);
+    }
+
+    /* Who reacted: on hover or keyboard focus */
+    .who {
+      position: absolute;
+      bottom: calc(100% + var(--offset-popover));
+      left: 0;
+      display: none;
+      gap: var(--gap-inline);
+      min-width: var(--width-tooltip);
+      padding: var(--padding-popover);
+      border: var(--border-thin) solid var(--color-border);
+      border-radius: var(--radius);
+      background-color: var(--color-surface);
+      box-shadow: var(--shadow-lg);
+
+      &::after {
+        content: "";
+        position: absolute;
+        top: 100%;
+        left: calc(var(--reaction-size) / 2);
+        width: var(--arrow-size);
+        height: var(--arrow-size);
+        border-right: var(--border-thin) solid var(--color-border);
+        border-bottom: var(--border-thin) solid var(--color-border);
+        background-color: var(--color-surface);
+        translate: -50% -50%;
+        rotate: 45deg;
+      }
+    }
+
+    /* The tooltip shows only with people in it (the list is empty until the server confirms your own reaction) */
+    .item:is(:hover, :has(:focus-visible)) .who:has(> *) {
+      display: grid;
+    }
+
+    /* A click hides the tooltip until the pointer leaves the chip (the reactions behavior sets the attribute) */
+    .item:is([data-who-hidden]) .who {
+      display: none;
+    }
+  }
+</style>
+
+<div class="item" style="--reaction-color: var(--color-reaction-<%= kind %>)" id="<%= dom_id(reactable, "reaction_#{kind}") %>" data-reaction-count="<%= reaction_count %>" data-turbo-morph-permanent-attrs="data-who-hidden">
+  <% if readonly %>
+    <span class="chip" tabindex="0">
+      <%= render "reactions/icon", kind: %><span class="sr-only"><%= t("reactions.reactions.kinds.#{kind}") %></span>
+      <span class="chip-count text-badge"><%= reaction_count %></span>
+    </span>
+  <% else %>
+    <%= form_with url: (mine ? reaction_path(mine) : polymorphic_path([reactable, :reactions])), method: (mine ? :delete : :post) do %>
+      <button type="submit" class="toggle" name="reaction[kind]" value="<%= kind %>" aria-pressed="<%= pressed_reaction %>" data-reacted="<%= reaction_count > 0 %>" data-reaction-pick="<%= dom_id(reactable, "reaction_#{kind}") %>">
+        <%= render "reactions/icon", kind: %><span class="sr-only"><%= t("reactions.reactions.kinds.#{kind}") %></span>
+      </button>
+    <% end %>
+    <% if reaction_count > 0 %>
+      <span class="count text-meta"><%= reaction_count %></span>
+    <% end %>
+  <% end %>
+  <div class="who" id="<%= dom_id(reactable, "who_#{kind}") %>" role="tooltip">
+    <%= render "reactions/who", reactions: %>
+  </div>
+</div>

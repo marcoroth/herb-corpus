@@ -10,9 +10,9 @@ Every application is pinned to an exact commit, so results are reproducible acro
 | Corpus | |
 | --- | --- |
 | Applications and engines | **388** |
-| `.erb`, `.rhtml` and `.herb` files in `erb/` | **46,047** from 318 apps |
+| `.erb`, `.rhtml` and `.herb` files in `erb/` | **46,201** from 319 apps |
 | Size of `erb/` | ~72 MB |
-| Excluded pending license review | 70 apps |
+| Excluded pending license review | 69 apps |
 
 <!-- corpus:stats:end -->
 
@@ -616,7 +616,7 @@ cannot make a comparison silently measure the same Herb twice.
 |  | formatter | 0.11.2 | explicit | [2026-07-01](https://github.com/jgraichen/redmine_dashboard/commit/af8aeae77db2981d69d7abf9bce0d3369868e6fe "first seen in package.json") |
 |  | .herb.yml | 0.10.1 | – | [2026-07-01](https://github.com/jgraichen/redmine_dashboard/commit/af8aeae77db2981d69d7abf9bce0d3369868e6fe "first seen in .herb.yml") |
 |  |  |  |  |  |
-| [redprints-advent](https://github.com/evilmartians/redprints-advent/tree/eb850fd0427799b8d21a30b06451fb0e9d9e1463) | herb | 0.11.2 | transitive | [2026-11-17](https://github.com/evilmartians/redprints-advent/commit/3907274ddcd0ede43f93bc43b8c2222efa75b809 "first seen in Gemfile") |
+| [redprints-advent](https://github.com/evilmartians/redprints-advent/tree/1292f5843f2aea93043091a87899663cf5f7d389) | herb | 0.11.2 | transitive | [2026-11-17](https://github.com/evilmartians/redprints-advent/commit/3907274ddcd0ede43f93bc43b8c2222efa75b809 "first seen in Gemfile") |
 |  | linter | 0.11.2 | explicit | [2026-11-17](https://github.com/evilmartians/redprints-advent/commit/3907274ddcd0ede43f93bc43b8c2222efa75b809 "first seen in package.json") |
 |  | language-server | 0.11.2 | explicit | [2026-11-25](https://github.com/evilmartians/redprints-advent/commit/12ed5c8013919b5ef8ea3b755b87f7d7cc55a3af "first seen in package.json") |
 |  | .herb.yml | 0.11.2 | – | [2026-11-17](https://github.com/evilmartians/redprints-advent/commit/3907274ddcd0ede43f93bc43b8c2222efa75b809 "first seen in .herb.yml") |
@@ -805,7 +805,7 @@ cannot make a comparison silently measure the same Herb twice.
 |  |  |  |  |  |
 | [rails-herb](https://github.com/h-kono-it/rails-herb/tree/2c38620cd7ce907733a9f4ceea56331db411dcf0) | reactionview | 0.6.0 | explicit | [2026-10-18](https://github.com/h-kono-it/rails-herb/commit/554dbb2ba9c5d0107868a83d2405724d8b1f6d63 "first seen in Gemfile") |
 |  |  |  |  |  |
-| [redprints-advent](https://github.com/evilmartians/redprints-advent/tree/eb850fd0427799b8d21a30b06451fb0e9d9e1463) | reactionview | 0.6.1 | explicit | [2026-11-17](https://github.com/evilmartians/redprints-advent/commit/3907274ddcd0ede43f93bc43b8c2222efa75b809 "first seen in Gemfile") |
+| [redprints-advent](https://github.com/evilmartians/redprints-advent/tree/1292f5843f2aea93043091a87899663cf5f7d389) | reactionview | 0.6.1 | explicit | [2026-11-17](https://github.com/evilmartians/redprints-advent/commit/3907274ddcd0ede43f93bc43b8c2222efa75b809 "first seen in Gemfile") |
 |  |  |  |  |  |
 | [ruby-news](https://github.com/stadia/ruby-news/tree/b61bf1c69c3dc6ab7835cb81e96d809de8b10993) | reactionview | 0.6.2 | explicit | [2026-04-26](https://github.com/stadia/ruby-news/commit/6212c33a97644275382c3249e3c3d5c14d48d295 "first seen in Gemfile") |
 |  |  |  |  |  |
@@ -911,7 +911,7 @@ the commit that removed it.
   [2025-09-16](https://github.com/templatus/templatus-hotwire/commit/770d01e4e76144323718a04a0a0be7c00fc01dea "added Gemfile") · [2026-07-19](https://github.com/templatus/templatus-hotwire/commit/b504744d57b50e4aeb83c3b746320c147bcf568b "removed Gemfile") · [herb 2026-07-19](https://github.com/templatus/templatus-hotwire/commit/b504744d57b50e4aeb83c3b746320c147bcf568b "first seen in Gemfile")
 - [licketysplit](https://github.com/raghubetina/licketysplit/tree/653a98432b4e5fff2416c9dcc7931d8238522ece): Adopted `erb_lint` in 2025, still using it 12 months later, started Herb in 2025.
   [2025-11-16](https://github.com/raghubetina/licketysplit/commit/0397f780489185fcdc4101b4f23a88c98e685fdd "added Gemfile") · [herb 2025-11-16](https://github.com/raghubetina/licketysplit/commit/0397f780489185fcdc4101b4f23a88c98e685fdd "first seen in Gemfile")
-- [redprints-advent](https://github.com/evilmartians/redprints-advent/tree/eb850fd0427799b8d21a30b06451fb0e9d9e1463): Adopted `erb_lint` in 2026, still using it 1 month later, started Herb in 2026.
+- [redprints-advent](https://github.com/evilmartians/redprints-advent/tree/1292f5843f2aea93043091a87899663cf5f7d389): Adopted `erb_lint` in 2026, still using it 1 month later, started Herb in 2026.
   [2026-11-17](https://github.com/evilmartians/redprints-advent/commit/3907274ddcd0ede43f93bc43b8c2222efa75b809 "added Gemfile") · [herb 2026-11-17](https://github.com/evilmartians/redprints-advent/commit/3907274ddcd0ede43f93bc43b8c2222efa75b809 "first seen in Gemfile")
 
 **Running both** (28)

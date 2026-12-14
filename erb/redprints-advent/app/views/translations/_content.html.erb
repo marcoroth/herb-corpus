@@ -1,0 +1,119 @@
+<%# locals: (record:, locale: current_ui.content_locale, translated: current_ui.auto_translate_content, translating: false, failed: false, own: false) -%>
+
+<%# herb:region record %>
+
+<style scoped>
+  @layer components {
+    .translate {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--gap-icon);
+      margin-top: var(--gap-card);
+      padding: 0;
+      border: none;
+      background: none;
+      color: var(--color-text-secondary);
+      cursor: pointer;
+      transition: var(--transition-colors);
+
+      &:hover:not(:disabled) {
+        color: var(--color-brand);
+      }
+
+      &:disabled {
+        cursor: progress;
+      }
+    }
+
+    /* Turbo marks the form busy while the translation runs (and the whole page during a visit: ignore that) */
+    .busy,
+    .idle:is(form[aria-busy="true"] *) {
+      display: none;
+    }
+
+    .busy:is(form[aria-busy="true"] *) {
+      display: inline;
+    }
+
+    .icon {
+      display: inline-flex;
+    }
+
+    .icon:is(form[aria-busy="true"] *, .pending *) {
+      @media (prefers-reduced-motion: no-preference) {
+        animation: twinkle 1s ease-in-out infinite;
+      }
+    }
+
+    @keyframes twinkle {
+      50% {
+        opacity: 0.3;
+      }
+    }
+
+    .failed {
+      margin-top: var(--gap-card);
+      color: var(--color-error);
+    }
+
+    .original {
+      margin-top: var(--gap-card);
+    }
+
+    .summary {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--gap-icon);
+      color: var(--color-text-muted);
+      cursor: pointer;
+    }
+
+    .show {
+      color: var(--color-text-secondary);
+      text-decoration: underline;
+    }
+
+    .source {
+      margin-top: var(--gap-card);
+      padding-inline-start: var(--indent-quote);
+      border-inline-start: var(--border-thick) solid var(--color-border);
+      color: var(--color-text-secondary);
+    }
+  }
+</style>
+
+<% known = record.original_locale.present? %>
+
+<% if !own && translated && known && record.original_locale != locale && record.translated_into?(locale) %>
+  <%= render "shared/rich_text", rich_text: record.localized_rich_body(locale) %>
+
+  <details class="original">
+    <summary class="summary text-meta">
+      <%= svg "tabler/outline/sparkles" %>
+      <span><%= t(".translated", language: CLDRLite.language_name(record.original_locale).upcase_first) %></span>
+      <span class="show"><%= t(".show_original") %></span>
+    </summary>
+    <div class="source" lang="<%= record.original_locale %>"><%= render "shared/rich_text", rich_text: record.body %></div>
+  </details>
+<% else %>
+  <%= render "shared/rich_text", rich_text: record.body %>
+
+  <% if translating %>
+    <p class="translate text-meta pending">
+      <span class="icon"><%= svg "tabler/outline/sparkles" %></span>
+      <span><%= t(".translating") %></span>
+    </p>
+  <% elsif !own && (!known || record.original_locale != locale) %>
+    <%= form_with url: polymorphic_path([record, :translation]) do %>
+      <button type="submit" class="translate text-meta">
+        <span class="icon"><%= svg "tabler/outline/sparkles" %></span>
+        <span class="idle"><%= t(".translate") %></span>
+        <span class="busy"><%= t(".translating") %></span>
+      </button>
+    <% end %>
+  <% end %>
+
+  <% if failed %>
+    <p class="failed text-meta"><%= t("errors.llm_unavailable") %></p>
+  <% end %>
+<% end %>

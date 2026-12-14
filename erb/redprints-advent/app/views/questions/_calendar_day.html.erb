@@ -1,0 +1,183 @@
+<%# locals: (date:, question: nil, answered: question&.answered, seen: question&.seen) -%>
+
+<%# PR: https://github.com/marcoroth/herb/pull/2922 %>
+<%# herb:disable herb-scoped-style-no-unused-selector 4 %>
+<%# herb:disable style-no-unknown-tokens 2 %>
+<style scoped>
+  @layer components {
+    .cell {
+      position: relative;
+    }
+
+    /* New replies (or a new question) since the last visit */
+    .dot {
+      position: absolute;
+      top: calc(var(--offset-badge) * -1);
+      right: calc(var(--offset-badge) * -1);
+      z-index: 1;
+      width: var(--indicator-dot);
+      height: var(--indicator-dot);
+      border-radius: var(--radius-full);
+      background-color: var(--color-indicator);
+      box-shadow: 0 0 0 var(--ring-indicator-width) var(--color-ring-indicator);
+
+      @media (prefers-reduced-motion: no-preference) {
+        animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+      }
+    }
+
+    @keyframes pulse {
+      50% {
+        opacity: 0.5;
+      }
+    }
+
+    .day {
+      position: relative;
+      view-transition-name: var(--cover-transition);
+      view-transition-class: question-cover;
+      display: block;
+      aspect-ratio: 1;
+      border-radius: var(--radius);
+      overflow: hidden;
+      transition: transform 150ms ease;
+
+      &:hover {
+        transform: scale(1.05);
+      }
+    }
+
+    .cover {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: filter 200ms ease;
+    }
+
+    .day[data-answered="true"]:not(:hover) .cover {
+      filter: saturate(0);
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: var(--padding-card-compact);
+      background: var(--gradient-media-overlay);
+      color: var(--color-text-on-media);
+    }
+
+    .number {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: var(--badge-md);
+      height: var(--badge-md);
+      border-radius: var(--radius-full);
+      font-weight: var(--font-weight-bold);
+    }
+
+    .overlay .number {
+      background-color: var(--color-accent);
+      transition: var(--transition-colors);
+    }
+
+    .day[data-answered="true"]:not(:hover) .number {
+      background-color: var(--color-badge-on-media);
+    }
+
+    .title {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+      view-transition-name: var(--title-transition);
+    }
+
+    .meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: var(--gap-card);
+    }
+
+    .star {
+      display: flex;
+      font-size: var(--icon-sm);
+      color: var(--color-indicator);
+    }
+
+    .repliers {
+      display: flex;
+      align-items: center;
+      gap: var(--gap-inline);
+      color: var(--color-text-on-media-secondary);
+    }
+
+    .avatars {
+      display: flex;
+    }
+
+    /* Avatars overlap (an avatar is a partial with its own scope, so we style a wrapper) */
+    .stacked {
+      display: flex;
+
+      & + & {
+        margin-left: calc(var(--overlap-avatar) * -1);
+      }
+    }
+
+    .empty {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      aspect-ratio: 1;
+      border-radius: var(--radius);
+      background-color: var(--color-placeholder);
+      color: var(--color-text-secondary);
+      font-weight: var(--font-weight-medium);
+    }
+  }
+</style>
+
+<% if question %>
+  <div class="cell">
+    <% unless seen %>
+      <span class="dot"></span>
+    <% end %>
+    <%= link_to question_path(question), class: "day", data: {answered: answered}, style: "--cover-transition: question-#{question.id}-cover; --title-transition: question-#{question.id}-title" do %>
+      <% if question.cover.attached? %>
+        <%= image_tag polymorphic_url(question.cover.variant(:thumb)), alt: question.localized_title(current_ui.content_locale), class: "cover", loading: "lazy" %>
+      <% end %>
+      <div class="overlay">
+        <span class="number text-label"><%= date.day %></span>
+        <div>
+          <h3 class="title text-label"><%= question.localized_title(current_ui.content_locale) %></h3>
+          <% if question.replies_count.positive? || answered %>
+            <div class="meta">
+              <% if question.replies_count.positive? %>
+                <div class="repliers text-badge">
+                  <div class="avatars">
+                    <% question.latest_replies.each do |reply| %>
+                      <span class="stacked"><%= render "users/avatar", user: reply.user, size: :sm %></span>
+                    <% end %>
+                  </div>
+                  <span><%= question.replies_count %></span>
+                </div>
+              <% end %>
+              <% if answered %>
+                <span class="star"><%= svg "tabler/filled/star" %></span>
+              <% end %>
+            </div>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+  </div>
+<% else %>
+  <div class="empty">
+    <span class="number text-label"><%= date.day %></span>
+  </div>
+<% end %>

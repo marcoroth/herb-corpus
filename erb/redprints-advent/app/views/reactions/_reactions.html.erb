@@ -1,0 +1,106 @@
+<%# locals: (reactable:, size: :sm, readonly: reactable.user_id == current_user.id) -%>
+
+<%# herb:region reactable %>
+
+<style scoped>
+  @layer components {
+    .reactions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--reaction-gap);
+      isolation: isolate;
+    }
+
+    .add {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: var(--reaction-size);
+      height: var(--reaction-size);
+      border: var(--border-thin) dashed var(--color-border);
+      border-radius: var(--radius-full);
+      background: none;
+      color: var(--color-text-muted);
+      font-size: calc(var(--reaction-size) * 0.5);
+      cursor: pointer;
+      anchor-name: var(--picker-anchor);
+      transition: var(--transition-colors);
+
+      &:hover {
+        border-style: solid;
+        color: var(--color-text-secondary);
+      }
+    }
+
+    /* Above the "+" button, to the right; below it when there is no room */
+    .picker {
+      position-anchor: var(--picker-anchor);
+      position-area: block-start span-inline-end;
+      position-try-fallbacks: flip-block;
+      inset: auto;
+      gap: var(--gap-icon);
+      margin: var(--offset-popover) 0;
+      padding: var(--padding-menu);
+      border: var(--border-thin) solid var(--color-border);
+      border-radius: var(--radius-full);
+      background-color: var(--color-surface);
+      box-shadow: var(--shadow-lg);
+
+      &:popover-open {
+        display: flex;
+      }
+    }
+
+    .pick {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: var(--control-sm);
+      height: var(--control-sm);
+      border: none;
+      border-radius: var(--radius-full);
+      background: none;
+      color: var(--reaction-color);
+      font-size: var(--icon-md);
+      cursor: pointer;
+      transition: var(--transition-colors);
+
+      &:hover {
+        background-color: var(--color-control-muted-hover);
+      }
+    }
+
+    .pick:is([aria-pressed="true"]) {
+      background-color: var(--reaction-color);
+      color: var(--color-on-brand);
+    }
+  }
+</style>
+
+<% picked = reactable.reactions.group_by(&:kind) %>
+<% kinds = Reaction.kinds.keys %>
+
+<div class="reactions" style="--reaction-size: var(--control-<%= size %>); --reaction-gap: var(--gap-<%= (size == :xs) ? "icon" : "inline" %>); --picker-anchor: --<%= dom_id(reactable, :reaction_picker) %>">
+  <% kinds.each do |kind| %>
+    <%# herb:key kind %>
+    <% reactions = picked[kind] || [] %>
+    <%= render "reactions/reaction", reactable:, kind:, reactions:, readonly:, mine: reactions.find { it.user_id == current_user.id }, pressed: reactions.any? { it.user_id == current_user.id }, count: reactions.size %>
+  <% end %>
+
+  <% unless readonly %>
+    <button type="button" class="add" popovertarget="<%= dom_id(reactable, :reaction_picker) %>">
+      <%= svg "tabler/outline/mood-plus" %><span class="sr-only"><%= t(".add") %></span>
+    </button>
+    <div class="picker" id="<%= dom_id(reactable, :reaction_picker) %>" popover>
+      <% Reaction.kinds.each_key do |kind| %>
+        <% mine = picked[kind]&.find { it.user_id == current_user.id } %>
+        <%= form_with url: (mine ? reaction_path(mine) : polymorphic_path([reactable, :reactions])), method: (mine ? :delete : :post) do %>
+          <button type="submit" class="pick" style="--reaction-color: var(--color-reaction-<%= kind %>)" name="reaction[kind]" value="<%= kind %>" aria-pressed="<%= mine.present? %>" data-reaction-pick="<%= dom_id(reactable, "reaction_#{kind}") %>">
+            <%= render "reactions/icon", kind: %><span class="sr-only"><%= t(".kinds.#{kind}") %></span>
+          </button>
+        <% end %>
+      <% end %>
+    </div>
+  <% end %>
+</div>

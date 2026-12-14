@@ -1,0 +1,111 @@
+<%# locals: (comment:, editable: current_user.id == comment.user_id) -%>
+
+<%# PR: https://github.com/marcoroth/herb/pull/2922 %>
+<%# herb:disable herb-scoped-style-no-unused-selector 1 %>
+
+<%# herb:slots client %>
+<%# herb:state (editing_comment: comment.errors.any?) %>
+<%# herb:region comment %>
+
+<style scoped>
+  @layer components {
+    .comment {
+      display: grid;
+      gap: var(--gap-card-compact);
+    }
+
+    .author {
+      display: flex;
+      align-items: center;
+      gap: var(--gap-inline);
+    }
+
+    .person {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--gap-inline);
+      color: inherit;
+      text-decoration: none;
+
+      &:hover .name {
+        text-decoration: underline;
+      }
+    }
+
+    .date {
+      color: var(--color-text-secondary);
+    }
+
+    .actions {
+      display: flex;
+      gap: var(--gap-actions);
+      margin-left: auto;
+    }
+
+    .action {
+      display: inline-flex;
+      color: var(--color-text-secondary);
+      font-size: var(--icon-sm);
+      cursor: pointer;
+    }
+
+    .content:is([data-editing-comment="true"] *),
+    .editor:is([data-editing-comment="false"] *) {
+      display: none;
+    }
+
+    .editor {
+      display: grid;
+      gap: var(--gap-card);
+    }
+
+    .content,
+    .editor,
+    .footer {
+      padding-left: calc(var(--avatar-sm) + var(--gap-inline));
+    }
+
+    .footer {
+      padding-top: var(--gap-card-compact);
+    }
+  }
+</style>
+
+<div class="comment" id="<%= dom_id(comment) %>" data-editing-comment="<%= editing_comment %>" data-turbo-morph-permanent-attrs="data-editing-comment">
+  <div class="author">
+    <%= link_to person_path(comment.user.nickname), class: "person" do %>
+      <%= render "users/avatar", user: comment.user, size: :sm %>
+      <span class="name text-label"><%= comment.user.name %></span>
+    <% end %>
+    <time class="date text-meta" datetime="<%= comment.created_at.iso8601 %>"><%= l(comment.created_at, format: :reply) %></time>
+    <% if comment.edited_at %>
+      <span class="date text-meta"><%= t(".edited") %><span class="sr-only"> <%= l(comment.edited_at, format: :reply) %></span></span>
+    <% end %>
+    <% if editable %>
+      <div class="actions">
+        <button type="button" class="action" data-herb-toggle="editing_comment"><%= svg "tabler/outline/pencil" %><span class="sr-only"><%= t(".edit") %></span></button>
+        <%= link_to comment_path(comment), class: "action", data: {turbo_method: :delete, turbo_confirm: t(".confirm_delete")} do %>
+          <%= svg "tabler/outline/trash" %><span class="sr-only"><%= t(".delete") %></span>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+
+  <div class="content text-body-sm" id="<%= dom_id(comment, :content) %>">
+    <%= render "translations/content", record: comment, own: editable %>
+  </div>
+
+  <% if editable %>
+    <div class="editor">
+      <div id="<%= dom_id(comment, :edit_form) %>"><%= render "comments/form", comment: %></div>
+      <div class="form-actions">
+        <button type="button" class="button button-secondary" data-herb-set="editing_comment=false"><%= t("comments.form.cancel") %></button>
+        <button type="submit" class="button" form="<%= dom_id(comment, :form) %>"><%= t("comments.form.save") %></button>
+      </div>
+    </div>
+  <% end %>
+
+  <div class="footer">
+    <div id="<%= dom_id(comment, :reactions) %>"><%= render "reactions/reactions", reactable: comment, size: :xs %></div>
+  </div>
+</div>

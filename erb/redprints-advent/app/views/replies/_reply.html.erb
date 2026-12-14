@@ -1,0 +1,133 @@
+<%# locals: (reply:, editable: current_user.id == reply.user_id, subscribed: reply.subscriptions.any? { it.user_id == current_user.id && it.active? }) -%>
+
+<%# PR: https://github.com/marcoroth/herb/pull/2922 %>
+<%# herb:disable herb-scoped-style-no-unused-selector 1 %>
+
+<%# herb:slots client %>
+<%# herb:state (editing_reply: reply.errors.any?) %>
+
+<style scoped>
+  @layer components {
+    .reply {
+      display: grid;
+      gap: var(--gap-card);
+    }
+
+    .author {
+      display: flex;
+      align-items: center;
+      gap: var(--gap-inline);
+    }
+
+    .person {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--gap-inline);
+      color: inherit;
+      text-decoration: none;
+
+      &:hover .name {
+        text-decoration: underline;
+      }
+    }
+
+    .name {
+
+      @media (width >= 40rem) {
+        font-size: var(--font-body-size);
+      }
+    }
+
+    .date {
+      color: var(--color-text-secondary);
+
+      @media (width >= 40rem) {
+        font-size: var(--font-body-sm-size);
+      }
+    }
+
+    .actions {
+      display: flex;
+      gap: var(--gap-actions);
+      margin-left: auto;
+    }
+
+    .action {
+      display: inline-flex;
+      color: var(--color-text-secondary);
+      font-size: var(--icon-sm);
+      cursor: pointer;
+    }
+
+    .content:is([data-editing-reply="true"] *),
+    .editor:is([data-editing-reply="false"] *) {
+      display: none;
+    }
+
+    .editor {
+      display: grid;
+      gap: var(--gap-card);
+    }
+
+    .content,
+    .editor,
+    .footer {
+      padding-left: calc(var(--avatar-sm) + var(--gap-inline));
+
+      @media (width >= 40rem) {
+        padding-left: calc(var(--avatar-md) + var(--gap-inline));
+      }
+    }
+
+    .footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--gap-row);
+    }
+
+    .reacts:not(:has(> div > :not([data-reaction-count="0"]))) {
+      display: none;
+    }
+  }
+</style>
+
+<div class="reply" id="<%= dom_id(reply) %>" data-editing-reply="<%= editing_reply %>">
+  <div class="author">
+    <%= link_to person_path(reply.user.nickname), class: "person" do %>
+      <%= render "users/avatar", user: reply.user %>
+      <span class="name text-label"><%= reply.user.name %></span>
+    <% end %>
+    <time class="date text-meta" datetime="<%= reply.created_at.iso8601 %>"><%= l(reply.created_at, format: :reply) %></time>
+    <% if reply.edited_at %>
+      <span class="date text-meta"><%= t(".edited") %><span class="sr-only"> <%= l(reply.edited_at, format: :reply) %></span></span>
+    <% end %>
+    <% if editable %>
+      <div class="actions">
+        <button type="button" class="action" data-herb-toggle="editing_reply"><%= svg "tabler/outline/pencil" %><span class="sr-only"><%= t(".edit") %></span></button>
+        <%= link_to reply_path(reply), class: "action", data: {turbo_method: :delete, turbo_confirm: t(".confirm_delete")} do %>
+          <%= svg "tabler/outline/trash" %><span class="sr-only"><%= t(".delete") %></span>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+
+  <div class="content" id="<%= dom_id(reply, :content) %>">
+    <%= render "translations/content", record: reply, own: editable %>
+  </div>
+
+  <% if editable %>
+    <div class="editor">
+      <div id="<%= dom_id(reply, :form_container) %>"><%= render "replies/form", reply: %></div>
+      <div class="form-actions">
+        <button type="button" class="button button-secondary" data-herb-set="editing_reply=false"><%= t("replies.form.cancel") %></button>
+        <button type="submit" class="button" form="<%= dom_id(reply, :form) %>"><%= t("replies.form.submit") %></button>
+      </div>
+    </div>
+  <% end %>
+
+  <div class="footer">
+    <div class="reacts" id="<%= dom_id(reply, :reactions) %>"><%= render "reactions/reactions", reactable: reply %></div>
+    <%= render "comments/comments", reply:, subscribed: %>
+  </div>
+</div>
