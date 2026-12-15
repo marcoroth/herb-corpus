@@ -1,0 +1,294 @@
+<!doctype html>
+
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+
+  <title>embed tester</title>
+  <style>
+    html {
+     box-sizing: border-box;
+    }
+
+    *, *:before, *:after {
+      box-sizing: inherit;
+    }
+
+    * {
+      padding: 0;
+      margin: 0;
+    }
+
+    body {
+      color: #333;
+      font-family: 'Open Sans', 'Helvetica Neue', Sans Serif;
+    }
+
+    input[type=text] {
+      padding: 2px 4px;
+    }
+    input#min-files {
+      width: 26px;
+    }
+    .form-params {
+      background-color: #bdc3c7;
+      line-height: 3em;
+      padding: 10px 20px;
+    }
+
+    .form-params .btn-render {
+      background-color: #22313f;
+      border-width: 0;
+      border-radius: 4px;
+      color: #fff;
+      cursor: pointer;
+      font-family: 'Open Sans';
+      padding: 6px 12px;
+    }
+
+    .content {
+      padding: 20px;
+    }
+
+    .viewer {
+      clear: left;
+      display: block;
+      margin: 5px 0;
+    }
+
+    td {
+      border: 1px solid black;
+      padding: 0 20px;
+    }
+
+    table {
+      border-collapse: collapse;
+    }
+
+    .status {
+      font-size:26px;
+      font-weight: bold;
+      text-align: center;
+    }
+    .failed {
+      color: red;
+    }
+
+    h3, h4 {
+      margin-top: 1rem;
+    }
+
+    li {
+      list-style-type: none;
+      white-space: nowrap;
+    }
+
+    .examples {
+      display: flex;
+      flex-wrap: wrap;
+
+      &> div {
+        margin-inline-end: 1rem;
+      }
+    }
+  </style>
+  <script>
+     function openPurl(purl) {
+       const url = document.getElementById('url-scheme')
+       url.value = `https://purl.stanford.edu/${purl}`
+       embed.render()
+     }
+  </script>
+</head>
+
+<body>
+  <form action="" class="form-params">
+    <%= text_field_tag 'api-endpoint', "//#{request.host}:#{request.port}#{embed_path}", class: 'api-endpoint', size: 50 %>/?url=
+    <%= text_field_tag 'url-scheme', params[:url] || 'https://purl.stanford.edu/tn629pk3948', class:'url-scheme', size: 50 %>
+    <label for="">&amp;format=</label>
+    <select name="select-format" id="select-format">
+      <option value="json">JSON</option>
+      <option value="xml">XML</option>
+    </select>
+    <label for="">&amp;maxwidth=</label><input type="text" class="max-width" size="4" value="">
+    <label for="">&amp;maxheight=</label><input type="text" class="max-height" size="4" value="">
+    <br>
+    <label for="hide-title">Hide title?</label> <input type="checkbox" id="hide-title" class="hide-title">
+    <label for="hide-search">Hide search?</label> <input type="checkbox" id="hide-search" class="hide-search">
+    <label for="hide-search">Minimum files for search:</label> <input type="text" id="min-files" class="min-files" value="10" length="2">
+    <label for="hide-embed">Hide embed?</label> <input type="checkbox" id="hide-embed" class="hide-embed">
+    <label for="hide-download">Hide download?</label> <input type="checkbox" id="hide-download" class="hide-download">
+    <label for="canvas-index">Canvas index</label> <input type="number" id="canvas-index" class="canvas-index">
+    <label for="filename">Filename</label> <input type="text" id="filename" class="filename">
+    <label for="t">Start time (seconds)</label> <input type="number" id="t" class="t" min="0" step="any">
+    <label for="caption-filename">Caption filename</label> <input type="text" id="caption-filename" class="caption-filename">
+    <br>
+    <input type="button" class="btn-render" value="Embed">
+  </form>
+
+  <div class="content">
+    <p>
+      Nam sit amet mi ut lectus lobortis volutpat. Fusce bibendum sem quis odio feugiat, nec consectetur orci fermentum.
+      Aliquam vel dignissim purus. Aliquam id urna ut nisl fermentum tempus et in odio. Donec varius interdum ex,
+      sed finibus odio. Vivamus in sodales velit, non fermentum odio. Nunc in posuere lacus.
+    </p>
+    <div class="viewer">
+    </div>
+    <p>
+      Proin vestibulum quam sed turpis blandit molestie. Ut a massa a est consequat semper vitae eu augue. Sed consequat
+      euismod molestie. Vivamus tempus venenatis lorem nec facilisis. Mauris ultricies mauris felis. Maecenas efficitur
+      sollicitudin sem non ullamcorper. Praesent auctor vehicula lorem id lobortis. Maecenas eu sapien eu massa facilisis
+      lacinia eget eget eros. Duis in augue augue.
+    </p>
+    <h3>Useful Druids</h3>
+    <div class="examples">
+      <% Settings.sandbox&.each do |viewer, items| %>
+        <div>
+          <h4><%= viewer.to_s.humanize %> viewer</h4>
+          <ul>
+            <% items.each do |item| %>
+              <li>
+                <a href="#" onclick="openPurl(<%= item.purl.to_json %>)"> <%# herb:disable html-anchor-require-href %>
+                  <%= item.label %>
+                </a>- <%= item.purl %>
+              </li>
+            <% end %>
+          </ul>
+        </div>
+      <% end %>
+    </div>
+  </div>
+
+  <script>
+  const embed = (function() {
+    let url, format;
+
+    function init() {
+      if (isValidUrl()) {
+        submitRequest(url);
+      }
+    }
+
+    function updateSandboxUrl(purl_url) {
+      const currentUrl = new URL(window.location.href);
+      currentUrl.searchParams.set('url', purl_url);
+      history.pushState(null, '', currentUrl);
+    }
+
+    function isValidUrl() {
+      const apiEndpoint = document.querySelector('.api-endpoint').value.trim();
+      const urlScheme = document.querySelector('.url-scheme').value.trim();
+      const hideTitle = document.querySelector('.hide-title').checked;
+      const hideSearch = document.querySelector('.hide-search').checked;
+      const minFiles = document.querySelector('.min-files').value;
+      const hideEmbed = document.querySelector('.hide-embed').checked;
+      const hideDownload = document.querySelector('.hide-download').checked;
+      const maxWidth = parseInt(document.querySelector('.max-width').value, 10);
+      const maxHeight = parseInt(document.querySelector('.max-height').value, 10);
+      const canvasIndex = parseInt(document.querySelector('.canvas-index').value, 10);
+      const filename = document.querySelector('.filename').value.trim();
+      const t = document.querySelector('.t').value;
+      const captionFilename = document.querySelector('.caption-filename').value.trim();
+
+      format = document.getElementById('select-format').value;
+
+      if (apiEndpoint !== "" && urlScheme !== "") {
+        updateSandboxUrl(urlScheme)
+
+        url = apiEndpoint + "/?url=" + urlScheme + "&format=" + format;
+
+        if (hideTitle) url += "&hide_title=true";
+        if (hideSearch) url += "&hide_search=true";
+        if (minFiles) url += "&min_files_to_search=" + minFiles;
+        if (hideEmbed) url += "&hide_embed=true";
+        if (hideDownload) url += "&hide_download=true";
+        if (!isNaN(maxWidth)) url += "&maxwidth=" + maxWidth;
+        if (!isNaN(maxHeight)) url += "&maxheight=" + maxHeight;
+        if (!isNaN(canvasIndex)) url += "&canvas_index=" + canvasIndex;
+        if (filename) url += "&filename=" + encodeURIComponent(filename);
+        if (t) url += "&t=" + encodeURIComponent(t);
+        if (captionFilename) url += "&caption_filename=" + encodeURIComponent(captionFilename);
+
+      } else {
+        alert('Error:\nEmpty API endpoint and/or URL scheme');
+        return false;
+      }
+
+      return true;
+    }
+
+    function appendContent(response) {
+      const viewer = document.querySelector('.viewer');
+
+      let html;
+      if (format === "json") {
+        html = response.html;
+      }
+
+      viewer.innerHTML = ''; // Clear existing content
+      viewer.innerHTML = html;
+
+
+    }
+
+    function submitRequest(url) {
+      let statusElement = document.querySelector('.status');
+      if (!statusElement) {
+        statusElement = document.createElement('p');
+        statusElement.classList.add('status');
+        document.querySelector('.viewer').appendChild(statusElement);
+      }
+
+      statusElement.classList.remove('failed');
+      statusElement.textContent = 'Loading...';
+
+      fetch(url, {
+        method: 'GET'
+      })
+      .then(response => {
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        return response[format === 'json' ? 'json' : 'text'](); // Parse based on format
+      })
+      .then(data => {
+        statusElement.remove();
+        appendContent(data);
+        document.activeElement.blur();
+      })
+      .catch(error => {
+        const viewer = document.querySelector('.viewer');
+        viewer.innerHTML = '';
+        const statusFeedback = document.createElement('p');
+        statusFeedback.classList.add('status', 'failed');
+        statusFeedback.textContent = 'Request Failed';
+        viewer.appendChild(statusFeedback);
+        console.error('Request failed:', error);
+      });
+    }
+
+    return {
+      render: init
+    };
+
+  })();
+
+  document.addEventListener('DOMContentLoaded', () => {
+    if (new URLSearchParams(window.location.search).has('url')) {
+      embed.render();
+    }
+    document.querySelector('.btn-render').addEventListener('click', embed.render);
+    const inputs = document.querySelectorAll('input');
+    inputs.forEach(input => {
+      input.addEventListener('keyup', (e) => {
+        if (e.key === 'Enter') {
+          embed.render();
+        }
+      });
+    });
+
+  });
+  </script>
+</body>
+
+</html>
