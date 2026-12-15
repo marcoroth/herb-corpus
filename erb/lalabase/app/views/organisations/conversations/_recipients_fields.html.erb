@@ -6,7 +6,20 @@
     neo_translate_controller). The organisation is handed in: above the organisations
     the page has none of its own. Inside the frame conversation_recipients of
     organisations/conversations/_compose, drawn there or by the organisation's
-    `recipients` route. Full keys. %>
+    `recipients` route.
+
+    "An" is a people field (Neo::PeopleFieldComponent): the chosen stand in the field as
+    chips, and what is typed opens the list of the people below it, narrowed by name and
+    by the address a person shows. Where the person may invite here
+    (ConversationPolicy#invite_guest?) a full address that matches nobody listed is
+    offered as the last row of that list and becomes a dashed chip "Einladung"
+    (conversation[invite_emails][]). The answer on screen is the same for every address:
+    nothing is looked up. Addresses a change of "In" brought along stay chips where the
+    person may invite, and are named as dropped where not. The person's own addresses
+    (login and shown) are never offered: the list leaves the person out, and
+    Conversations::GuestInvitation leaves them out too. Full keys. %>
+<% invite = conversation_invite_allowed?(organisation) %>
+<% invited = conversation_invited_addresses(values) %>
 <fieldset class="people-form__field" <%= 'aria-describedby=conversation-form-error' if error %>>
   <legend class="mb-1 block text-sm font-medium text-cream-800"><%= t('views.organisations.conversations.new.recipients') %></legend>
   <p id="conversation-recipients-hint" class="mb-2 text-xs text-muted"><%= t('views.organisations.conversations.new.recipients_hint') %></p>
@@ -17,19 +30,22 @@
                                                                        organisation: current_organisation.name) %>
     </p>
   <% end %>
+  <% if invited.any? && !invite %>
+    <p class="mb-2 text-xs text-heading" role="status" data-conversation-invites-dropped>
+      <%= t('views.organisations.conversations.invitations.dropped', count: invited.size, addresses: invited.to_sentence,
+                                                                      organisation: organisation.name) %>
+    </p>
+  <% end %>
+  <% if recipients.any? || invite %>
+    <%= render Neo::PeopleFieldComponent.new(
+          name: 'conversation[recipient_ids][]', people: recipients, selected_ids: values[:recipient_ids],
+          input_id: 'conversation_recipient_search', described_by: 'conversation-recipients-hint',
+          label: t("views.organisations.conversations.invitations.#{invite ? 'search_label' : 'search_label_names'}"),
+          addresses: (conversation_invite_field(invited) if invite)
+        ) %>
+  <% end %>
   <% if recipients.empty? %>
     <p class="text-sm text-muted"><%= t('views.organisations.conversations.new.no_recipients') %></p>
-  <% else %>
-    <ul class="space-y-1 text-sm" aria-describedby="conversation-recipients-hint">
-      <% chosen = Array(values[:recipient_ids]).map(&:to_s) %>
-      <% recipients.each do |person| %>
-        <li class="flex items-baseline gap-2">
-          <%= check_box_tag 'conversation[recipient_ids][]', person.id, chosen.include?(person.id),
-                            id: "conversation_recipient_#{person.id}", class: 'rounded border-cream-300' %>
-          <%= label_tag "conversation_recipient_#{person.id}", viewer_display_name(person) %>
-        </li>
-      <% end %>
-    </ul>
   <% end %>
 </fieldset>
 

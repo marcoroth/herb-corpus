@@ -10,6 +10,7 @@
   <% if show_depot_map %>
     data-depot-map-markers-value="<%= json_escape(depot_map_markers.to_json) %>"
     data-depot-map-style-url-value="<%= open_free_map_style_url %>"
+    data-depot-map-dark-style-url-value="<%= open_free_map_dark_style_url %>"
     data-depot-map-locale-value="<%= json_escape(maplibre_locale.to_json) %>"
     data-depot-map-script-url-value="<%= maplibre_script_url %>"
     data-depot-map-stylesheet-url-value="<%= maplibre_stylesheet_url %>"
@@ -17,11 +18,11 @@
   <% end %>
 >
   <div data-form-section-nav-target="section">
-    <legend class="form-legend">
+    <h2 class="form-legend">
       <%= t(".title") %>
-    </legend>
+    </h2>
 
-    <div class="form-fields-tight">
+    <div class="form-fields-loose">
       <% has_visible_basket_sizes = visible_basket_sizes.any? %>
 
       <% if has_visible_basket_sizes %>
@@ -51,7 +52,9 @@
           <% end %>
 
           <% if Current.org.member_form_extra_text? %>
-            <div><%= Current.org.member_form_extra_text %></div>
+            <div class="rich-text">
+              <%= Current.org.member_form_extra_text %>
+            </div>
           <% end %>
 
           <%= f.input :waiting_basket_size_id, as: :radio_buttons, collection: basket_sizes_collection(data: { action: "form-disabler#enableInputs form-min-value#setMinValue form-choices-limiter#limitChoices form-activity#updateInput form-pricing#refresh form-annual-fee#disableInput" }, no_basket_data: { action: "form-disabler#disableInputs form-min-value#setMinValue form-choices-limiter#limitChoices form-pricing#refresh form-annual-fee#enableInput" }), required: true, label: BasketSize.model_name.human, label_html: { class: "form-label" }, wrapper_html: { class: "form-offset" } %>
@@ -59,7 +62,9 @@
       <% else %>
         <% if Current.org.member_form_extra_text? %>
           <div class="form-copy print-break-auto">
-            <div><%= Current.org.member_form_extra_text %></div>
+            <div class="rich-text">
+              <%= Current.org.member_form_extra_text %>
+            </div>
           </div>
         <% end %>
       <% end %>
@@ -98,7 +103,7 @@
         <div data-form-disabler-target="label">
           <%= f.input :waiting_activity_participations_demanded_annually, as: :numeric, label: activities_human_name, required: true, disabled: support_checked, label_html: { class: "form-label" } do %>
             <% if Current.org.member_form_activity_participations_text? %>
-              <div class="rich-text form-richtext-sm">
+              <div class="rich-text form-richtext">
                 <%= Current.org.member_form_activity_participations_text %>
               </div>
             <% end %>
@@ -117,7 +122,10 @@
       <% if show_basket_price_extras? %>
         <% basket_price_extra_options = basket_prices_extra_collection(data: { form_disabler_target: "input", action: "form-pricing#refresh" }) %>
         <% use_select_for_price_extra = basket_price_extra_options.size > MembersHelper::RADIO_BUTTONS_MAX %>
-        <div class="print-avoid-break" data-form-disabler-target="label">
+        <fieldset
+          class="form-fieldset print-avoid-break"
+          data-form-disabler-target="label"
+        >
           <legend class="form-label-tight">
             <%= Current.org.basket_price_extra_public_title %>
 
@@ -127,7 +135,7 @@
           </legend>
 
           <% if Current.org.basket_price_extra_text? %>
-            <div class="rich-text form-richtext-md">
+            <div class="rich-text form-richtext">
               <%= Current.org.basket_price_extra_text %>
             </div>
           <% end %>
@@ -137,11 +145,11 @@
           <% else %>
             <%= f.input :waiting_basket_price_extra, as: :radio_buttons, collection: basket_price_extra_options, label: false, wrapper_html: { class: ("disabled" if support_checked), data: { form_disabler_target: "label" } }, input_html: { disabled: support_checked } %>
           <% end %>
-        </div>
+        </fieldset>
       <% end %>
 
       <div
-        class="depot-picker-boundary print-avoid-break"
+        class="print-avoid-break"
         <% if show_depot_filter %>
           data-controller="form-depot-filter"
           data-depot-map-filter-scope="primary"
@@ -154,16 +162,16 @@
             class="<%= [ ("member-depot-picker-sticky" if show_depot_map), ("disabled" if support_checked) ].compact.join(" ") %>"
             data-form-disabler-target="label"
           >
-            <legend class="form-label-tight">
+            <h3 class="form-label-tight">
               <%= Depot.model_name.human(count: has_groups ? 2 : 1) %>
 
               <abbr title="<%= t("simple_form.required.text") %>">
                 <%= t("simple_form.required.mark") %>
               </abbr>
-            </legend>
+            </h3>
 
             <% if show_depot_filter %>
-              <%= render "members/members/form_modes/depot_filter", disabled: support_checked %>
+              <%= render "members/members/form_modes/depot_filter", disabled: support_checked, id: "depot-filter" %>
             <% end %>
 
             <% if show_depot_map %>
@@ -180,9 +188,9 @@
               <div data-form-depot-filter-target="group">
                 <% if group %>
                   <div data-depot-group-header>
-                    <legend><%= group.public_name %></legend>
+                    <h4 class="form-group-legend"><%= group.public_name %></h4>
 
-                    <div class="depot-group-copy">
+                    <div class="rich-text depot-group-copy">
                       <%= group.information_text %>
                     </div>
                   </div>
@@ -196,6 +204,7 @@
               <p
                 data-form-depot-filter-target="noResults"
                 class="depot-filter-empty is-hidden"
+                aria-live="polite"
               >
                 <%= t(".depot_filter_no_results") %>
               </p>
@@ -210,22 +219,21 @@
         <% if delivery_cycle_options&.any? %>
           <div class="form-cycles <%= " is-offset" if all_visible_depots.any? %>">
             <% use_select_for_cycles = delivery_cycle_options.size > MembersHelper::RADIO_BUTTONS_MAX %>
+            <% disabled_delivery_cycle_ids = f.object.waiting_depot ? (DeliveryCycle.pluck(:id) - f.object.waiting_depot.delivery_cycle_ids) : [] %>
 
             <% if use_select_for_cycles %>
-              <%= f.input :waiting_delivery_cycle_id, as: :select, collection: collection_as_plain_text(delivery_cycle_options), label: Current.org.member_form_delivery_cycle_label, label_html: { class: "form-label" }, required: true, wrapper_html: { class: ("disabled" if support_checked), data: { form_disabler_target: "label" } }, input_html: { disabled: support_checked, data: { form_disabler_target: "input", form_choices_limiter_target: "input", action: "form-pricing#refresh" } } %>
+              <%= f.input :waiting_delivery_cycle_id, as: :select, collection: collection_as_plain_text(delivery_cycle_options), disabled: disabled_delivery_cycle_ids, label: Current.org.member_form_delivery_cycle_label, label_html: { class: "form-label" }, required: true, wrapper_html: { class: ("disabled" if support_checked), data: { form_disabler_target: "label" } }, input_html: { disabled: support_checked, data: { form_disabler_target: "input", form_choices_limiter_target: "input", action: "form-pricing#refresh" } } %>
             <% else %>
-              <%= f.input :waiting_delivery_cycle_id, as: :radio_buttons, collection: delivery_cycle_options, disabled: (f.object.waiting_depot ? (DeliveryCycle.pluck(:id) - (f.object.waiting_depot&.delivery_cycle_ids || [])) : []), label: Current.org.member_form_delivery_cycle_label, label_html: { class: "form-label" }, required: true, wrapper_html: { class: ("disabled" if support_checked), data: { form_disabler_target: "label" } }, input_html: { disabled: support_checked, class: "#{"disabled" if support_checked || !f.object.waiting_depot}" } %>
+              <%= f.input :waiting_delivery_cycle_id, as: :radio_buttons, collection: delivery_cycle_options, disabled: disabled_delivery_cycle_ids, label: Current.org.member_form_delivery_cycle_label, label_html: { class: "form-label" }, required: true, wrapper_html: { class: ("disabled" if support_checked), data: { form_disabler_target: "label" } }, input_html: { disabled: support_checked, class: "#{"disabled" if support_checked || !f.object.waiting_depot}" } %>
             <% end %>
           </div>
         <% end %>
 
         <% if Current.org.allow_alternative_depots? && Current.org.waiting_list? %>
-          <div
-            class="alt-depots <%= " is-offset" if all_visible_depots.any? || DeliveryCycle.visible? %> <%= " disabled" if support_checked %>"
+          <fieldset
+            class="form-fieldset alt-depots <%= " is-offset" if all_visible_depots.any? || DeliveryCycle.visible? %> <%= " disabled" if support_checked %>"
             data-form-disabler-target="label"
-            <% if show_depot_filter %>
-              data-controller="form-depot-filter"
-            <% end %>
+            data-controller="<%= [ "disclosure", ("form-depot-filter" if show_depot_filter) ].compact.join(" ") %>"
           >
             <legend class="form-label">
               <%= Member.human_attribute_name(:waiting_alternative_depot_ids) %>
@@ -242,7 +250,9 @@
                 <button
                   type="button"
                   class="btn btn-sm"
-                  onclick="document.getElementById('alternative-depots').classList.toggle('is-hidden'); this.classList.toggle('is-hidden');"
+                  aria-expanded="false"
+                  aria-controls="alternative-depots"
+                  data-action="disclosure#open"
                 >
                   <%= t(".alternative_depots_show_all") %>
                 </button>
@@ -252,9 +262,10 @@
             <div
               id="alternative-depots"
               class="<%= "is-hidden" unless selected %>"
+              data-disclosure-target="panel"
             >
               <% if show_depot_filter %>
-                <%= render "members/members/form_modes/depot_filter", disabled: support_checked %>
+                <%= render "members/members/form_modes/depot_filter", disabled: support_checked, id: "alternative-depot-filter" %>
               <% end %>
 
               <div data-form-depot-filter-target="group">
@@ -266,12 +277,13 @@
                 <p
                   data-form-depot-filter-target="noResults"
                   class="depot-filter-empty is-hidden"
+                  aria-live="polite"
                 >
                   <%= t(".depot_filter_no_results") %>
                 </p>
               <% end %>
             </div>
-          </div>
+          </fieldset>
         <% end %>
       </div>
 
@@ -287,9 +299,9 @@
     aria-label="<%= t("active_admin.resource.show.billing") %>"
     data-form-section-nav-target="section"
   >
-    <legend class="form-legend">
+    <h2 class="form-legend">
       <%= t("active_admin.resource.show.billing") %>
-    </legend>
+    </h2>
 
     <div class="form-fields-loose">
       <% if Current.org.billing_year_divisions.many? %>
