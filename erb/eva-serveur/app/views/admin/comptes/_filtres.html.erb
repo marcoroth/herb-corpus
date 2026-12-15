@@ -1,0 +1,38 @@
+<%= render FiltresListeComponent.new(
+      id: "comptes-filtres",
+      url: admin_comptes_path,
+      q: params[:q],
+      recherche: { champ: "nom_prenom_ou_email_contient", libelle: t(".rechercher"),
+                   libelle_bouton: t(".lancer_recherche") },
+      parametres_conserves: params.permit(:order, :scope).to_h,
+      parametres_soumis: params.permit(:order).to_h,
+      filtres_actifs: Comptes::FiltresActifs.new(params[:q]&.to_unsafe_h, structures: Structure.all,
+                                                  statistique: current_scope&.id).filtres
+    ) do |filtres| %>
+  <% filtres.with_filtre_cases_a_cocher(libelle: t(".acces"), menu: "filtre-acces", champ: "statut_validation_in",
+                                        options: Compte.statuts_validation.keys.map { [ Compte.human_enum_name(:statut_validation, it), it ] }) %>
+  <% if current_compte.anlci? || current_compte.administratif? %>
+    <% filtres.with_filtre_recherche(libelle: t(".structure"), menu: "filtre-structure",
+                                     url: admin_structures_path(format: :json),
+                                     recherche_dans: "nom_or_code_postal", ordre: "lower_nom_asc",
+                                     affichage: "display_name",
+                                     selection: Structure.find_by(id: params.dig(:q, :structure_id_eq).presence),
+                                     libelle_champ: t(".rechercher_structure"),
+                                     champ: "structure_id_eq") %>
+  <% end %>
+  <% filtres.with_filtre_cases_a_cocher(libelle: t(".role"), menu: "filtre-role", champ: "role_in",
+                                        options: collection_roles) %>
+  <% filtres.with_filtre_periode(libelle: t(".periode"), libelle_depuis: t(".cree_depuis"),
+                                 libelle_avant: t(".cree_avant")) %>
+  <% if can?(:manage, Compte) %>
+    <% filtres.with_filtre_recherche(libelle: t(".type_structure"), menu: "filtre-type-structure",
+                                     affichage: "libelle",
+                                     options: collection_types_structures.map { |libelle, id| { id:, libelle: } },
+                                     libelle_champ: t(".rechercher_type_structure"),
+                                     champ: "structure_type_structure_eq") %>
+    <% filtres.with_filtre_cases_a_cocher(libelle: t(".region"), menu: "filtre-region", champ: "structure_region_in",
+                                          options: Structure.regions.map { [ it, it ] }) %>
+    <% filtres.with_filtre_boutons_radio(libelle: t(".statistiques.libelle"), menu: "filtre-statistiques",
+                                         nom: "scope", options: options_statistiques, choisie: current_scope&.id) %>
+  <% end %>
+<% end %>

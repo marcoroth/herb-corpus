@@ -1,21 +1,47 @@
-<%# The chart of a window (ProgressChart::Trend), as the landing shows a
-    real page: one line per project, in its colour, and a tooltip per point. %>
+<%# The chart of a window (ProgressChart::Trend), as a preview shows a
+    real page: each project's part of each bar in its colour, as a stage
+    draws commits, or one line per project, a ground under it and a dot
+    where it ends today (as CompareChart); and a tooltip per point. %>
+<% height = ProgressChart::Trend::HEIGHT %>
+<% ground = "ground-#{chart.object_id}-" %>
+<% ground_color = chart.paths.size > 4 ? 0.1 : 0.2 %>
 <div data-controller="chart-tooltip">
   <div class="os-chart <%= local_assigns[:height] %>" data-action="mouseleave->chart-tooltip#hide">
     <% chart.ticks.each do |tick| %>
       <div class="os-gridline" style="top: <%= tick.top %>%"></div>
     <% end %>
     <div class="os-axis"></div>
-    <svg viewBox="0 0 <%= ProgressChart::Trend::WIDTH %> <%= ProgressChart::Trend::HEIGHT %>" preserveAspectRatio="none" role="img" aria-label="<%= chart.aria_label %>">
-      <% chart.paths.each do |d, rank| %>
-        <path d="<%= d %>" class="<%= project_class(rank) %> stroke-(--project)" fill="none" stroke-width="4.5"
-              stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+    <svg viewBox="0 0 <%= ProgressChart::Trend::WIDTH %> <%= height %>" preserveAspectRatio="none" role="img" aria-label="<%= chart.aria_label %>">
+      <% if chart.bars? %>
+        <% chart.bars.each do |d, rank| %>
+          <path d="<%= d %>" class="<%= project_class(rank) %> fill-(--project)"/>
+        <% end %>
+      <% else %>
+        <defs>
+          <% chart.paths.each do |_d, rank| %>
+            <linearGradient id="<%= ground %><%= rank %>" class="os-ground <%= project_class(rank) %>" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-opacity="<%= ground_color %>"/><stop offset="1" stop-opacity="0"/>
+            </linearGradient>
+          <% end %>
+        </defs>
+        <% chart.paths.each do |d, rank| %>
+          <path d="<%= ProgressChart::Curve.ground(d, height) %>" fill="url(#<%= ground %><%= rank %>)"/>
+        <% end %>
+        <% chart.paths.each do |d, rank| %>
+          <path d="<%= d %>" class="<%= project_class(rank) %> stroke-(--project)" fill="none" stroke-width="3"
+                stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+        <% end %>
       <% end %>
     </svg>
     <% chart.ticks.each do |tick| %>
-      <div class="os-ylab -translate-y-1/2" style="top: <%= tick.top %>%"><%= tick.value %></div>
+      <div class="os-ylab" style="top: <%= tick.top %>%"><%= tick.value %></div>
     <% end %>
-    <div class="absolute inset-y-0 right-0 w-0.5 bg-strong" aria-hidden="true"></div>
+    <% (chart.bars? ? [] : chart.paths).each do |d, rank| %>
+      <% left, top = ProgressChart::Curve.end_at(d, ProgressChart::Trend::WIDTH, height) %>
+      <% if top %>
+        <span class="os-end <%= project_class(rank) %>" style="left: <%= left %>%; top: <%= top %>%" aria-hidden="true"></span>
+      <% end %>
+    <% end %>
 
     <% chart.columns.each_with_index do |column, i| %>
       <div class="group absolute inset-y-0 z-[2]" style="left: <%= column.left %>%; width: <%= column.width %>%"
