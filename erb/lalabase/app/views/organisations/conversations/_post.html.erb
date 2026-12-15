@@ -1,5 +1,6 @@
 <%# locals: (post:, day_openers:) %>
-<%# One post of a conversation: who wrote it, when, and the text; a system
+<%# One post of a conversation: who wrote it, when, the text and its files
+    (_files, below the text and outside both of its languages); a system
     entry is one muted line. The id and the position are what the page names
     when it says what it showed (conversation-read) and what a reply carries.
     The live stamp of its position: the newest post on the page is the stamp of
@@ -43,6 +44,7 @@
 <% translation = conversation_post_translation(post) %>
 <%= tag.li id: "conversation_post_#{post.id}", class: 'py-3',
            data: { conversation_read_target: 'post', conversation_days_target: 'post', hover_reveal_target: 'row',
+                   conversation_after_send_target: 'post',
                    post_id: post.id, position: post.position, conversation_post: post.kind,
                    conversation_day: conversation_post_day(post).iso8601,
                    conversation_post_own: (true if post.user_id == current_user.id),
@@ -53,9 +55,19 @@
   <% if post.system? %>
     <%# A system entry holds a key and ids, never a sentence: the name is read
         now, so an erased account reads as unknown (ConversationPost). %>
-    <% if post.system_event == Conversations::JoinByInvitation::SYSTEM_EVENT %>
+    <% if post.system_event == ConversationPost::SystemEvents::INVITATION_ACCEPTED %>
       <p class="text-xs text-muted"><%= t('views.organisations.conversations.show.system_entries.invitation_accepted',
                                           name: viewer_display_name(post.subject_user)) %></p>
+    <% elsif post.system_event == ConversationPost::SystemEvents::MEMBERSHIP_ENDED %>
+      <p class="text-xs text-muted"><%= t('views.organisations.conversations.show.system_entries.membership_ended',
+                                          name: viewer_display_name(post.subject_user)) %></p>
+    <% elsif post.system_event == ConversationPost::SystemEvents::SUCCESSOR_JOINED %>
+      <p class="text-xs text-muted"><%= t('views.organisations.conversations.show.system_entries.successor_joined',
+                                          name: viewer_display_name(post.subject_user), proposer: viewer_display_name(post.second_user),
+                                          actor: viewer_display_name(post.user)) %></p>
+    <% elsif conversation_people_event?(post) %>
+      <p class="text-xs text-muted"><%= t("views.organisations.conversations.show.system_entries.#{post.system_event}",
+                                          actor: viewer_display_name(post.user), name: viewer_display_name(post.subject_user)) %></p>
     <% else %>
       <p class="text-xs text-muted"><%= t('views.organisations.conversations.show.system_entry') %></p>
     <% end %>
@@ -93,10 +105,16 @@
         <% end %>
       <% end %>
     </div>
-    <div class="text-sm text-body" data-conversation-post-body><%= post.content %></div>
+    <%# Asked of the loaded record: `content` would build an empty text for a
+        message of files alone. %>
+    <% if post.rich_text_content %>
+      <div class="text-sm text-body" data-conversation-post-body><%= post.content %></div>
+    <% end %>
     <% if translation %>
       <div class="lexxy-content rich-text hidden text-sm text-body" lang="<%= translation[:language] %>" data-conversation-translation="translation"></div>
       <p class="mt-1 hidden text-xs text-red-700" role="alert" data-conversation-translation="error"></p>
     <% end %>
+    <%= render 'organisations/conversations/files', post: post if post.files_count.positive? || post.withdrawn_files_count.positive? %>
+    <%= render 'organisations/conversations/after_send', post: post if post.user_id == current_user.id %>
   <% end %>
 <% end %>

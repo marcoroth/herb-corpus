@@ -1,0 +1,74 @@
+<%# locals: (conversation:, people:, creator_id:, candidates:, error: nil) %>
+<%# The participants panel of a conversation ("+ Person" in its head,
+    Organisations::ConversationParticipantsController): who takes part, a way
+    to remove each of them but the creator and oneself, and the form that
+    adds one of the people the form of a new conversation would offer
+    (candidates), with the sentence that they will read everything written
+    so far. Drawn into the opening that asked, below the head
+    (#conversation_people_panel), and on a page of its own (new.html.erb),
+    which is an opening as well. "Schließen" is a link to the conversation:
+    on the page it leads back there, below a head conversation-head empties
+    the panel instead.
+
+    Removing asks first (data-turbo-confirm on its form). No form stands inside
+    another: the buttons that remove are forms of their own beside the form
+    that adds. Names in the reader's spelling. Full keys. %>
+<% token = conversation_view_token %>
+<% heading_id = "conversation_people_heading_#{token}" %>
+<section class="conversation-people" aria-labelledby="<%= heading_id %>" data-conversation-people-panel>
+  <div class="conversation-people__head">
+    <h3 id="<%= heading_id %>" class="text-sm font-semibold text-heading"><%= t('views.organisations.conversation_participants.panel.title') %></h3>
+    <%= link_to t('views.organisations.conversation_participants.panel.close'),
+                organisation_conversation_path(current_organisation, conversation),
+                class: 'text-sm text-muted underline', data: { action: 'conversation-head#closePanel' } %>
+  </div>
+
+  <ul class="conversation-people__list">
+    <% people.each do |person| %>
+      <% name = viewer_display_name(person) %>
+      <li class="conversation-people__person" data-conversation-participant="<%= person.id %>">
+        <span class="min-w-0 flex-1 truncate" data-participant-name><%= name %></span>
+        <% if person.id == creator_id %>
+          <span class="text-xs text-muted"><%= t('views.organisations.conversation_participants.panel.creator') %></span>
+        <% elsif person.id == current_user.id %>
+          <span class="text-xs text-muted"><%= t('views.organisations.conversation_participants.panel.you') %></span>
+        <% else %>
+          <%= button_to t('views.organisations.conversation_participants.panel.remove'),
+                        organisation_conversation_participant_path(current_organisation, conversation, person.id),
+                        method: :delete, params: { conversation_view: token },
+                        class: 'conversation-people__remove',
+                        aria: { label: t('views.organisations.conversation_participants.panel.remove_label', name: name) },
+                        data: { participant_remove: true },
+                        form: { data: { turbo_confirm: t('views.organisations.conversation_participants.panel.confirm_remove', name: name) } } %>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+
+  <% if error %>
+    <p class="people-callout people-callout--danger" role="alert" data-conversation-participants-error><%= error %></p>
+  <% end %>
+
+  <% if candidates.any? %>
+    <%= form_with url: organisation_conversation_participants_path(current_organisation, conversation),
+                  scope: :participant, class: 'conversation-head__form' do |form| %>
+      <%= hidden_field_tag :conversation_view, token, id: nil %>
+      <%= form.label :user_id, t('views.organisations.conversation_participants.panel.add_label'), for: "conversation_candidate_#{token}" %>
+      <%= form.select :user_id, options_for_select(candidates.map { |candidate| [viewer_display_name(candidate), candidate.id] }),
+                      { include_blank: t('views.organisations.conversation_participants.panel.choose') },
+                      id: "conversation_candidate_#{token}", class: 'people-input', required: true,
+                      aria: { describedby: "conversation_history_warning_#{token}" },
+                      data: { conversation_candidates: true } %>
+      <p id="conversation_history_warning_<%= token %>" class="text-xs text-muted" data-conversation-history-warning>
+        <%= t('views.organisations.conversation_participants.panel.history_warning') %>
+      </p>
+      <div class="conversation-head__form-actions">
+        <%= render Neo::Buttons::ButtonComponent.new(variant: :primary, size: :small, tag: :button, type: 'submit') do %>
+          <%= t('views.organisations.conversation_participants.panel.add') %>
+        <% end %>
+      </div>
+    <% end %>
+  <% else %>
+    <p class="text-xs text-muted" data-conversation-no-candidates><%= t('views.organisations.conversation_participants.panel.no_candidates') %></p>
+  <% end %>
+</section>

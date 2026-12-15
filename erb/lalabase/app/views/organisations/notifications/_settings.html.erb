@@ -1,0 +1,84 @@
+<%# locals: (return_to:) %>
+<%# The notification settings of a person in this organisation (F56 of the
+    Belegungstabelle): drawn in the lane of the inbox (_pane_settings, ?settings=1)
+    and, where there is no lane (a phone, a link from a mail), on a page of their own
+    (preferences). One copy for both; return_to says which, for the answer of a form
+    sent without JavaScript.
+
+    Sections, each saving a change at once (_settings_section): the ticket settings and
+    the mail about messages are the person's own and apply to every organisation
+    (User#preferences), the table of events is kept per organisation
+    (NotificationPreference). Each section says which, under its heading.
+
+    The ivars come from NotificationsController#load_notification_settings. %>
+<% scope = 'views.organisations.notifications.preferences' %>
+<div class="flex flex-col gap-5" data-testid="notification-settings">
+  <p class="text-sm text-muted width-text"><%= t("#{scope}.subtitle") %></p>
+
+  <%= render layout: 'organisations/notifications/settings_section',
+             locals: { key: 'tickets', title: t("#{scope}.ticket_notifications"),
+                       intro: t("#{scope}.ticket_notifications_desc"),
+                       scope: t("#{scope}.scope_all"), return_to: return_to } do %>
+    <ul class="divide-y divide-divider">
+      <% @ticket_settings.each do |setting, on| %>
+        <li class="py-2.5">
+          <%= render NeoCheckboxComponent.new(name: "ticket_notifications[#{setting}]",
+                                              label: t("#{scope}.#{setting}"),
+                                              description: t("#{scope}.#{setting}_desc"),
+                                              checked: on) %>
+        </li>
+      <% end %>
+    </ul>
+    <p class="mt-1 text-xs text-muted width-text">
+      <%= t("#{scope}.assigned_auto_follow") %> <%= t("#{scope}.per_ticket_toggle") %>
+    </p>
+  <% end %>
+
+  <%= render 'organisations/notifications/conversation_mail_setting', current: @conversation_mail, return_to: return_to %>
+
+  <%# The events of this organisation, one box per channel: the channels side by
+      side under a column head (F43). A box names its event and channel for a
+      screen reader; on the screen its row and column do, and its label is the
+      hit area of the whole cell. It shows what applies here, ticked where no row
+      says otherwise (NotificationsController#event_settings_in_organisation). %>
+  <% InboxHelper::SETTINGS_GROUPS.each do |group, event_types| %>
+    <% shown = event_types & @available_event_types %>
+    <% next if shown.empty? %>
+    <%= render layout: 'organisations/notifications/settings_section',
+               locals: { key: group, title: t("#{scope}.#{group}"), intro: t("#{scope}.#{group}_desc"),
+                         scope: t("#{scope}.scope_organisation", organisation: current_organisation.name),
+                         return_to: return_to } do %>
+      <table class="w-full">
+        <thead>
+          <tr class="border-b border-ink">
+            <th scope="col" class="column-head pb-1.5 text-left"><%= t("#{scope}.th_event") %></th>
+            <% @available_channels.each do |channel| %>
+              <th scope="col" class="column-head w-20 pb-1.5 text-center"><%= t("#{scope}.th_#{channel}") %></th>
+            <% end %>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-divider">
+          <% shown.each do |event_type| %>
+            <% event = t("notifications.titles.#{event_type}", default: event_type.humanize) %>
+            <tr>
+              <th scope="row" class="py-2.5 pr-4 text-left align-middle font-normal">
+                <span class="block text-sm font-medium leading-5 text-heading"><%= event %></span>
+                <span class="block text-[13px] leading-5 text-muted"><%= event_description(event_type) %></span>
+              </th>
+              <% @available_channels.each do |channel| %>
+                <td class="align-middle">
+                  <%= render NeoCheckboxComponent.new(
+                    name: "preferences[#{event_type}][#{channel}][enabled]",
+                    label: t("#{scope}.event_channel_label", event: event, channel: t("#{scope}.th_#{channel}")),
+                    checked: @event_settings.dig(event_type, channel),
+                    label_visible: false
+                  ) %>
+                </td>
+              <% end %>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% end %>
+  <% end %>
+</div>

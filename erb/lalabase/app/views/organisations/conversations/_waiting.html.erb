@@ -1,0 +1,58 @@
+<%# locals: (conversation:) %>
+<%# The status line under the head of a conversation that waits for an invitation: one
+    line per invitation sent for it that it waits for (Conversation#waiting_invitations_in_order),
+    "Wartet auf Annahme: … · gilt bis <the end of its period in this conversation>", or, once
+    that ended, that it did, with "Erneut einladen" for whoever may invite into the
+    conversation (ConversationPolicy#invite_guest?: a guest may not), unless it names one
+    of their own addresses (nobody invites themselves; Conversations::GuestInvitation).
+
+    The address stands only for the person who invited it (the row's added_by, kept when
+    somebody sends it again). Everybody else reads whose invitation it is: an address on
+    the line that turned into a name with the acceptance would tie a login address its
+    owner hides to that owner. The period is the one of this conversation
+    (ConversationInvitation#sent_at), so the line says nothing of another conversation
+    the invitation was sent for. Its end is named in the reader's own zone, like every
+    time of the page (ReaderTimeZone, in each controller that draws this line).
+
+    A frame of its own: "Erneut einladen" posts from inside it
+    (Organisations::ConversationInvitationsController#resend), and its answer is this
+    line drawn again, so the reply field and its draft stay. An acceptance draws it again
+    on an open page with the entry it writes (_audience_updates). Full keys.
+
+    That answer also draws the notice above the reply field again (_alone): an invitation
+    sent again runs, so whoever was alone with it is not any more, and the field opens.
+    The notice stands elsewhere on the page, so it comes as a stream inside the frame,
+    which Turbo performs once the frame is drawn; only in the answer for this frame
+    itself (the button names its opening, conversation_view, and the stream only that
+    opening), never on a page or in a lane. %>
+<%= turbo_frame_tag dom_id(conversation, :waiting) do %>
+  <% rows = conversation.waiting_invitations_in_order.to_a %>
+  <% if rows.any? %>
+    <% may_invite = !Lalabase::Demo.enabled? && policy(conversation).invite_guest? %>
+    <ul class="mb-3 space-y-1 text-xs text-muted" aria-label="<%= t('views.organisations.conversations.invitations.waiting_label') %>"
+        data-conversation-waiting>
+      <% rows.each do |row| %>
+        <% invitation = row.invitation %>
+        <% own = row.added_by_id == current_user.id %>
+        <% named = own ? { address: invitation.normalized_email } : { name: viewer_display_name(row.added_by) } %>
+        <li class="flex flex-wrap items-center gap-x-2" data-conversation-invitation="<%= invitation.id %>">
+          <% if row.running? %>
+            <span><%= t("views.organisations.conversations.invitations.#{own ? 'waiting' : 'waiting_by'}",
+                        **named, until: l(row.expires_at, format: :short)) %></span>
+          <% else %>
+            <span><%= t("views.organisations.conversations.invitations.#{own ? 'expired' : 'expired_by'}", **named) %></span>
+            <% if may_invite && !Conversations::GuestInvitation.own_address?(invitation.normalized_email, current_user: current_user) %>
+              <%= button_to t('views.organisations.conversations.invitations.resend'),
+                            resend_organisation_conversation_invitation_path(current_organisation, conversation, invitation),
+                            params: { conversation_view: conversation_view_token },
+                            class: 'text-xs text-heading underline', form_class: 'inline' %>
+            <% end %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+  <% if turbo_frame_request_id == dom_id(conversation, :waiting) %>
+    <%= turbo_stream.replace_all conversation_stream_target(conversation, dom_id(conversation, :alone)) do %><%= render 'organisations/conversations/alone', conversation: conversation, alone: conversation.alone_for?(current_user) %><% end %>
+  <% end %>
+<% end %>

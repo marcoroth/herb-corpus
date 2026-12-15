@@ -7,9 +7,20 @@
     asked for navigation instead of a form state, and it is why the inline <script> that
     used to switch two axes against each other does not come along.
 
-    Fields are per provider (L7). Two of them, ai_api_base and preferred_chat_model, get
-    their first rendering in this application at all — both existed as columns, both were
-    read by the Factory, neither was reachable from anywhere but a console. %>
+    Two forms, one write (Actors::SaveAiConfiguration through one PATCH):
+
+      * the MODEL of the stored access, a list of what its key can name. It sends the
+        stored provider and the model and nothing else, so the key stays as it is and
+        is never asked for. Drawn only while an access is stored.
+      * the ACCESS itself (provider, key, and what that provider needs besides). Its
+        fields are per provider (L7). While an access is stored it stands folded:
+        the model is what changes from day to day, the key is not.
+
+    What the page says about the stored access (@stored, @model_catalogue) and what the
+    form of the access shows (@organisation) differ after a refused save: the form keeps
+    what was typed, the rest keeps what is stored. %>
+<% field_class = 'block w-full rounded border border-cream-300 bg-surface-raised px-3 py-2 text-cream-900 transition-all focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink' %>
+<% row_class = 'grid grid-cols-1 gap-2 py-6 md:grid-cols-3 md:gap-8' %>
 <div>
   <%# A page below the Zugang tab (doc/verwaltung_seitennavigation_plan.md §5, S3): the
       head of the AI section with its tabs, Zugang marked as the parent (the door to
@@ -23,243 +34,348 @@
                                                    back_path: organisation_ai_settings_path(@organisation),
                                                    page: t('views.organisations.ai_overview.configuration.title') %>
 
-  <p class="mb-6 max-w-3xl text-sm text-cream-700">
-    <%= t('views.organisations.ai_overview.configuration.intro') %>
-  </p>
+  <%# One subject, one value per row: capped (.width-capped--wide), the head above it
+      stays full width. %>
+  <div class="width-capped--wide">
+    <p class="width-text mb-6 text-sm text-cream-700">
+      <%= t('views.organisations.ai_overview.configuration.intro') %>
+    </p>
 
-  <% unless @organisation.ai_enabled? %>
-    <%# Deliberately NOT a blocker. "Erst konfigurieren, dann anschalten" is the natural
-        order (L6) and since S7 even the connection test follows it, so the box states a
-        fact instead of standing in the way. %>
-    <div class="mb-8">
-      <%= render 'organisations/shared/ai_disabled_notice' %>
-    </div>
-  <% end %>
-
-  <%# The stored state, as a sentence rather than as pre-filled fields — the key is the
-      one thing this page must never echo back, so it names what is there and how it last
-      answered instead. §3.2 wants exactly this line on the access card. %>
-  <div class="mb-8 max-w-4xl rounded-lg border border-cream-300 bg-cream-100 p-4">
-    <% if @has_own_access %>
-      <p class="text-sm font-bold text-cream-900">
-        <%= t('views.organisations.ai_overview.configuration.current',
-              provider: AiCredential.provider_display_names[@selected_provider] || @selected_provider,
-              token: @masked_token) %>
-      </p>
-      <p class="mt-1 text-sm text-cream-700">
-        <%# ⚠️ :long, NOT :short. `time.formats.short` is "%d %b %H:%M" — no year, so a
-            verdict from 2024 renders "05 Mär 14:32" and reads like this afternoon. On
-            this line that is not a formatting detail, it IS the statement: L10 persists
-            the verdict precisely so its AGE can be judged. :long matches the AI protocol
-            page one click away, which shows the same kind of timestamp. %>
-        <% if @organisation.ai_connection_never_tested? %>
-          <%= t('views.organisations.ai_overview.configuration.check_never') %>
-        <% elsif @organisation.ai_connection_ok? %>
-          <i class="bi bi-check-circle mr-1 text-green-700"></i><%= t('views.organisations.ai_overview.configuration.check_ok',
-                date: l(@organisation.ai_connection_checked_at, format: :long)) %>
-        <% else %>
-          <i class="bi bi-exclamation-triangle mr-1 text-red-700"></i><%= t('views.organisations.ai_overview.configuration.check_failed',
-                date: l(@organisation.ai_connection_checked_at, format: :long)) %>
-        <% end %>
-      </p>
-    <% else %>
-      <p class="text-sm font-bold text-cream-900">
-        <%= t('views.organisations.ai_overview.configuration.none_title') %>
-      </p>
-      <p class="mt-1 text-sm text-cream-700">
-        <%= t('views.organisations.ai_overview.configuration.none_body') %>
-      </p>
+    <% unless @organisation.ai_enabled? %>
+      <%# Deliberately NOT a blocker. "Erst konfigurieren, dann anschalten" is the natural
+          order (L6) and since S7 even the connection test follows it, so the box states a
+          fact instead of standing in the way. %>
+      <div class="mb-8">
+        <%= render 'organisations/shared/ai_disabled_notice' %>
+      </div>
     <% end %>
-  </div>
 
-  <%= form_with url: organisation_ai_configuration_path(@organisation), method: :patch,
-                id: 'ai_configuration_form',
-                data: { controller: 'ai-configuration-fields' } do %>
-    <%# The three optional columns are submitted BLANK first and then overwritten by the
-        enabled field further down — the same last-one-wins mechanism Rails relies on for
-        an unchecked check_box. It is what makes "what the form shows for this provider is
-        what is stored" true: without it, a field the selected provider does not use would
-        keep whatever an earlier provider left behind, invisibly. That matters most for
-        ai_api_base, where a leftover endpoint would keep receiving the key.
+    <%# The stored state, as a sentence rather than as pre-filled fields — the key is the
+        one thing this page must never echo back, so it names what is there and how it last
+        answered instead. §3.2 wants exactly this line on the access card. %>
+    <div class="mb-8 rounded-lg border border-cream-300 bg-cream-100 p-4" id="ai_configuration_current">
+      <% if @has_own_access %>
+        <p class="text-sm font-bold text-cream-900">
+          <%= t('views.organisations.ai_overview.configuration.current',
+                provider: AiCredential.provider_display_names[@stored_provider] || @stored_provider,
+                token: @masked_token) %>
+        </p>
+        <% model_line = ai_current_model_line(@model_catalogue) %>
+        <% if model_line %>
+          <p class="mt-1 text-sm text-cream-900"><%= model_line %></p>
+        <% end %>
+        <p class="mt-1 text-sm text-cream-700">
+          <%# ⚠️ :long, NOT :short. `time.formats.short` is "%d %b %H:%M" — no year, so a
+              verdict from 2024 renders "05 Mär 14:32" and reads like this afternoon. On
+              this line that is not a formatting detail, it IS the statement: L10 persists
+              the verdict precisely so its AGE can be judged. :long matches the AI protocol
+              page one click away, which shows the same kind of timestamp. %>
+          <% if @stored.ai_connection_never_tested? %>
+            <%= t('views.organisations.ai_overview.configuration.check_never') %>
+          <% elsif @stored.ai_connection_ok? %>
+            <i class="bi bi-check-circle mr-1 text-green-700" aria-hidden="true"></i><%= t('views.organisations.ai_overview.configuration.check_ok',
+                  date: l(@stored.ai_connection_checked_at, format: :long)) %>
+          <% else %>
+            <i class="bi bi-exclamation-triangle mr-1 text-red-700" aria-hidden="true"></i><%= t('views.organisations.ai_overview.configuration.check_failed',
+                  date: l(@stored.ai_connection_checked_at, format: :long)) %>
+          <% end %>
+        </p>
+      <% else %>
+        <p class="text-sm font-bold text-cream-900">
+          <%= t('views.organisations.ai_overview.configuration.none_title') %>
+        </p>
+        <p class="mt-1 text-sm text-cream-700">
+          <%= t('views.organisations.ai_overview.configuration.none_body') %>
+        </p>
+      <% end %>
+    </div>
 
-        ai_access_token gets NO blank default, on purpose: blank means "keep the stored
-        one" there (the field is empty on every visit because the secret is never echoed),
-        so a default would be indistinguishable from the normal case. %>
-    <%= hidden_field_tag :ai_organization_id, '', id: nil %>
-    <%= hidden_field_tag :ai_api_base, '', id: nil %>
-    <%= hidden_field_tag :preferred_chat_model, '', id: nil %>
+    <%# ── The model of the stored access ──────────────────────────────────────────
+        A form of its own: it sends the stored provider and the model, never a key, so
+        the model changes at any time without the key being typed again (the actor
+        keeps what a write does not name). A list where the provider gives one, with
+        its default first; a text field only for an endpoint that lists nothing. %>
+    <% unless @model_catalogue.none? %>
+      <%= form_with url: organisation_ai_configuration_path(@organisation), method: :patch,
+                    id: 'ai_model_form', class: 'mb-10' do %>
+        <%= hidden_field_tag :ai_provider, @stored_provider, id: nil %>
 
-    <div class="max-w-4xl divide-y divide-cream-200 border-t border-cream-200">
-      <%# ── Provider ───────────────────────────────────────────────────────── %>
-      <div class="grid grid-cols-1 gap-2 py-6 md:grid-cols-3 md:gap-8">
-        <div class="md:col-span-1">
-          <label for="ai_provider" class="block text-sm font-bold text-cream-900">
-            <%= t('views.organisations.ai_overview.configuration.provider_label') %>
-          </label>
-          <p class="mt-1 text-xs text-cream-600"><%= t('views.organisations.ai_overview.configuration.provider_hint') %></p>
-        </div>
-        <div class="md:col-span-2">
-          <%= select_tag :ai_provider,
-                options_for_select(@provider_options, @selected_provider),
-                include_blank: false,
-                class: 'block w-full rounded border border-cream-300 bg-surface-raised px-3 py-2 text-cream-900 transition-all focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink',
-                data: { ai_configuration_fields_target: 'provider',
-                        action: 'change->ai-configuration-fields#sync' } %>
-        </div>
-      </div>
-
-      <%# ── Key: single line ───────────────────────────────────────────────────
-          Every provider but google. `hidden` and `disabled` are rendered SERVER-side
-          from the stored provider, so the page is right before any JavaScript runs —
-          the Stimulus controller only re-syncs (see its header). %>
-      <% key_providers = [AiCredential::PROVIDER_OPENAI, AiCredential::PROVIDER_ANTHROPIC,
-                          AiCredential::PROVIDER_OPENAI_COMPATIBLE] %>
-      <% key_shown = key_providers.include?(@selected_provider) %>
-      <div class="grid grid-cols-1 gap-2 py-6 md:grid-cols-3 md:gap-8"
-           data-ai-configuration-fields-target="group"
-           data-providers="<%= key_providers.join(' ') %>" <%= 'hidden' unless key_shown %>>
-        <div class="md:col-span-1">
-          <label for="ai_access_token" class="block text-sm font-bold text-cream-900">
-            <%= t('views.organisations.ai_overview.configuration.key_label') %>
-          </label>
-          <p class="mt-1 text-xs text-cream-600"><%= t('views.organisations.ai_overview.configuration.key_hint') %></p>
-        </div>
-        <div class="md:col-span-2">
-          <%# autocomplete off is not lint appeasement: this is a provider API key, and a
-              password manager offering to save or refill it would put a secret somewhere
-              nobody chose. %>
-          <%= password_field_tag :ai_access_token, '',
-                disabled: !key_shown,
-                autocomplete: 'off',
-                class: 'block w-full rounded border border-cream-300 bg-surface-raised px-3 py-2 text-cream-900 transition-all focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink' %>
-        </div>
-      </div>
-
-      <%# ── Key: service-account JSON (google) ───────────────────────────────────
-          A textarea, not a password field with an "sk-…" placeholder. Vertex is
-          service-account-only — an API key would silently use the GLOBAL endpoint and
-          void EU data residency, which is why Organisation#own_ai_token_usable? refuses
-          anything that is not service-account JSON here. %>
-      <% sa_shown = @selected_provider == AiCredential::PROVIDER_GOOGLE %>
-      <div class="grid grid-cols-1 gap-2 py-6 md:grid-cols-3 md:gap-8"
-           data-ai-configuration-fields-target="group"
-           data-providers="<%= AiCredential::PROVIDER_GOOGLE %>" <%= 'hidden' unless sa_shown %>>
-        <div class="md:col-span-1">
-          <label for="ai_access_token_json" class="block text-sm font-bold text-cream-900">
-            <%= t('views.organisations.ai_overview.configuration.service_account_label') %>
-          </label>
-          <p class="mt-1 text-xs text-cream-600"><%= t('views.organisations.ai_overview.configuration.service_account_hint') %></p>
-        </div>
-        <div class="md:col-span-2">
-          <%# Same NAME as the single-line field above — exactly one of the two is ever
-              enabled, so exactly one value is posted. %>
-          <%= text_area_tag :ai_access_token, '',
-                id: 'ai_access_token_json',
-                disabled: !sa_shown,
-                rows: 8,
-                autocomplete: 'off',
-                spellcheck: 'false',
-                class: 'block w-full rounded border border-cream-300 bg-surface-raised px-3 py-2 font-mono text-xs text-cream-900 transition-all focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink' %>
-        </div>
-      </div>
-
-      <%# ── Organisation ID (OpenAI only) ─────────────────────────────────────── %>
-      <% org_id_shown = @selected_provider == AiCredential::PROVIDER_OPENAI %>
-      <div class="grid grid-cols-1 gap-2 py-6 md:grid-cols-3 md:gap-8"
-           data-ai-configuration-fields-target="group"
-           data-providers="<%= AiCredential::PROVIDER_OPENAI %>" <%= 'hidden' unless org_id_shown %>>
-        <div class="md:col-span-1">
-          <label for="ai_organization_id_field" class="block text-sm font-bold text-cream-900">
-            <%= t('views.organisations.ai_overview.configuration.organization_id_label') %>
-          </label>
-          <p class="mt-1 text-xs text-cream-600"><%= t('views.organisations.ai_overview.configuration.organization_id_hint') %></p>
-        </div>
-        <div class="md:col-span-2">
-          <%= text_field_tag :ai_organization_id, @organisation.ai_organization_id,
-                id: 'ai_organization_id_field',
-                disabled: !org_id_shown,
-                autocomplete: 'off',
-                placeholder: 'org-...',
-                class: 'block w-full rounded border border-cream-300 bg-surface-raised px-3 py-2 text-cream-900 transition-all focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink' %>
-        </div>
-      </div>
-
-      <%# ── Endpoint + model (openai_compatible only) ──────────────────────────
-          Both are REQUIRED there, not optional extras: Organisation#own_ai_token_usable?
-          returns true for openai_compatible only when both are set, and BYOK is terminal
-          — so a key stored without them leaves the organisation counting as "KI nicht
-          konfiguriert" with nothing on screen saying why. That is the whole of L7. %>
-      <% compatible_shown = @selected_provider == AiCredential::PROVIDER_OPENAI_COMPATIBLE %>
-      <div class="grid grid-cols-1 gap-2 py-6 md:grid-cols-3 md:gap-8"
-           data-ai-configuration-fields-target="group"
-           data-providers="<%= AiCredential::PROVIDER_OPENAI_COMPATIBLE %>" <%= 'hidden' unless compatible_shown %>>
-        <div class="md:col-span-1">
-          <label for="ai_api_base_field" class="block text-sm font-bold text-cream-900">
-            <%= t('views.organisations.ai_overview.configuration.api_base_label') %>
-          </label>
-          <p class="mt-1 text-xs text-cream-600"><%= t('views.organisations.ai_overview.configuration.api_base_hint') %></p>
-        </div>
-        <div class="space-y-4 md:col-span-2">
-          <%= text_field_tag :ai_api_base, @organisation.ai_api_base,
-                id: 'ai_api_base_field',
-                disabled: !compatible_shown,
-                autocomplete: 'off',
-                placeholder: 'https://api.example.eu/v1',
-                class: 'block w-full rounded border border-cream-300 bg-surface-raised px-3 py-2 text-cream-900 transition-all focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink' %>
-          <div>
-            <label for="preferred_chat_model_field" class="mb-1 block text-sm font-bold text-cream-900">
-              <%= t('views.organisations.ai_overview.configuration.model_label') %>
-            </label>
-            <%= text_field_tag :preferred_chat_model, @organisation.preferred_chat_model,
-                  id: 'preferred_chat_model_field',
-                  disabled: !compatible_shown,
-                  autocomplete: 'off',
-                  class: 'block w-full rounded border border-cream-300 bg-surface-raised px-3 py-2 text-cream-900 transition-all focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink' %>
-            <p class="mt-1 text-xs text-cream-600"><%= t('views.organisations.ai_overview.configuration.model_hint') %></p>
+        <h2 class="text-base font-bold text-cream-900"><%= t('views.organisations.ai_overview.configuration.model_title') %></h2>
+        <div class="mt-2 border-y border-cream-200">
+          <div class="<%= row_class %>">
+            <div class="md:col-span-1">
+              <label for="ai_model_choice" class="block text-sm font-bold text-cream-900">
+                <%= t('views.organisations.ai_overview.configuration.model_choice_label') %>
+              </label>
+              <p class="mt-1 text-xs text-cream-600"><%= t('views.organisations.ai_overview.configuration.model_choice_hint') %></p>
+            </div>
+            <div class="md:col-span-2">
+              <% if @model_catalogue.free_text? %>
+                <%= text_field_tag :preferred_chat_model, @model_catalogue.chosen,
+                      id: 'ai_model_choice', autocomplete: 'off', class: field_class %>
+                <p class="mt-2 text-xs text-cream-600"><%= t('views.organisations.ai_overview.configuration.model_free_text_hint') %></p>
+              <% else %>
+                <%= select_tag :preferred_chat_model,
+                      options_for_select(ai_model_options(@model_catalogue), @model_catalogue.chosen.to_s),
+                      id: 'ai_model_choice', class: field_class %>
+                <% if @model_catalogue.unavailable? %>
+                  <p class="mt-2 text-xs text-cream-900" id="ai_model_list_unavailable">
+                    <i class="bi bi-exclamation-triangle mr-1" aria-hidden="true"></i><%= t('views.organisations.ai_overview.configuration.model_list_unavailable',
+                          provider: AiCredential.provider_display_names[@stored_provider] || @stored_provider) %>
+                  </p>
+                <% elsif @model_catalogue.default %>
+                  <p class="mt-2 text-xs text-cream-600"><%= t('views.organisations.ai_overview.configuration.model_default_hint') %></p>
+                <% else %>
+                  <p class="mt-2 text-xs text-cream-600"><%= t('views.organisations.ai_overview.configuration.model_endpoint_list_hint') %></p>
+                <% end %>
+              <% end %>
+            </div>
           </div>
         </div>
-      </div>
-    </div>
 
-    <%# TWO buttons, ONE action and one write — the answer to L9, which counted two save
-        buttons with unclear semantics. Both save. "Speichern und prüfen" is E3-A and the
-        primary path: it probes AFTER the write, so it can no longer report success for a
-        key other than the one in the field (L5). The plain save is there because the
-        probe is a network call to a stranger's endpoint, and a save must not depend on
-        whether that endpoint feels like answering. %>
-    <div class="flex max-w-4xl flex-wrap items-center justify-end gap-3 border-t border-cream-200 pt-6">
-      <%= render Neo::Buttons::ButtonComponent.new(variant: :secondary, size: :large, type: 'submit') do %>
-        <%= t('views.organisations.ai_overview.configuration.save') %>
+        <div class="flex flex-wrap items-center justify-end gap-3 pt-6">
+          <%= render Neo::Buttons::ButtonComponent.new(variant: :secondary, size: :large, type: 'submit') do %>
+            <%= t('views.organisations.ai_overview.configuration.save') %>
+          <% end %>
+          <%= render Neo::Buttons::ButtonComponent.new(variant: :primary, size: :large, icon: 'wifi',
+                                                       type: 'submit', name: 'check', value: '1') do %>
+            <%= t('views.organisations.ai_overview.configuration.save_and_check') %>
+          <% end %>
+        </div>
       <% end %>
-      <%= render Neo::Buttons::ButtonComponent.new(variant: :primary, size: :large, icon: 'wifi',
-                                                   type: 'submit', name: 'check', value: '1') do %>
-        <%= t('views.organisations.ai_overview.configuration.save_and_check') %>
-      <% end %>
-    </div>
-  <% end %>
+    <% end %>
 
-  <%# ── Remove access ───────────────────────────────────────────────────────────
-      Its own form and its own verb (E2a). The save deliberately cannot do this: a blank
-      key field means "keep the stored one", so removal has to be asked for. Shown only
-      when there is something to remove — a destructive button for an empty state is an
-      invitation to find out what it does. %>
-  <% if @has_own_access %>
-    <div class="mt-12 max-w-4xl rounded-lg border border-red-300 bg-red-50 p-5">
-      <h3 class="text-sm font-bold text-red-900">
-        <i class="bi bi-trash mr-2"></i><%= t('views.organisations.ai_overview.configuration.remove_title') %>
-      </h3>
-      <p class="mt-2 text-sm text-red-900"><%= t('views.organisations.ai_overview.configuration.remove_body') %></p>
-      <div class="mt-4">
-        <%= render Neo::Buttons::ButtonComponent.new(
-          variant: :danger,
-          size: :medium,
-          icon: 'trash',
-          confirm: t('views.confirm.ai_configuration_remove'),
-          form: { action: organisation_ai_configuration_path(@organisation), method: :delete }
-        ) do %>
-          <%= t('views.organisations.ai_overview.configuration.remove_button') %>
-        <% end %>
+    <%# ── The access ───────────────────────────────────────────────────────────────
+        Folded while an access is stored (a <details>, no script), open without one and
+        after a save of this form that was refused. %>
+    <% access_form = capture do %>
+      <%= form_with url: organisation_ai_configuration_path(@organisation), method: :patch,
+                    id: 'ai_configuration_form',
+                    data: { controller: 'ai-configuration-fields' } do %>
+        <%# The two optional columns are submitted BLANK first and then overwritten by the
+            enabled field further down — the same last-one-wins mechanism Rails relies on for
+            an unchecked check_box. It is what makes "what the form shows for this provider is
+            what is stored" true: without it, a field the selected provider does not use would
+            keep whatever an earlier provider left behind, invisibly. That matters most for
+            ai_api_base, where a leftover endpoint would keep receiving the key.
+
+            ai_access_token gets NO blank default, on purpose: blank means "keep the stored
+            one" there (the field is empty on every visit because the secret is never echoed),
+            so a default would be indistinguishable from the normal case.
+
+            Neither does preferred_chat_model: the model has its own form above, and this
+            one says nothing about it unless the provider is an endpoint of the customer's
+            own (its model field below). A blank default here would reset the chosen model
+            with every new key. A change of provider drops the model in the actor. %>
+        <%= hidden_field_tag :ai_organization_id, '', id: nil %>
+        <%= hidden_field_tag :ai_api_base, '', id: nil %>
+
+        <div class="divide-y divide-cream-200 border-t border-cream-200">
+          <%# ── Provider ───────────────────────────────────────────────────────── %>
+          <div class="<%= row_class %>">
+            <div class="md:col-span-1">
+              <label for="ai_provider" class="block text-sm font-bold text-cream-900">
+                <%= t('views.organisations.ai_overview.configuration.provider_label') %>
+              </label>
+              <p class="mt-1 text-xs text-cream-600"><%= t('views.organisations.ai_overview.configuration.provider_hint') %></p>
+            </div>
+            <div class="md:col-span-2">
+              <%= select_tag :ai_provider,
+                    options_for_select(@provider_options, @selected_provider),
+                    include_blank: false,
+                    class: field_class,
+                    data: { ai_configuration_fields_target: 'provider',
+                            action: 'change->ai-configuration-fields#sync' } %>
+            </div>
+          </div>
+
+          <%# The rows of the fields below. `hidden` and `disabled` are rendered SERVER-side
+              from the stored provider, so the page is right before any JavaScript runs —
+              the Stimulus controller only re-syncs (see its header).
+
+              ⚠️ `hidden` stands on a wrapper that carries NO layout class. On the grid
+              itself the attribute lost to the class (`.grid` sets display and comes later
+              in the stylesheet than the rule of `[hidden]`), and every field of another
+              provider stood on the page, switched off. Guard:
+              spec/system/ai_own_configuration_spec.rb. %>
+
+          <%# ── Key: single line ─────────────────────────────────────────────────
+              Every provider but google. %>
+          <% key_providers = [AiCredential::PROVIDER_OPENAI, AiCredential::PROVIDER_ANTHROPIC,
+                              AiCredential::PROVIDER_OPENAI_COMPATIBLE] %>
+          <% key_shown = key_providers.include?(@selected_provider) %>
+          <div data-ai-configuration-fields-target="group"
+               data-providers="<%= key_providers.join(' ') %>" <%= 'hidden' unless key_shown %>>
+            <div class="<%= row_class %>">
+              <div class="md:col-span-1">
+                <label for="ai_access_token" class="block text-sm font-bold text-cream-900">
+                  <%= t('views.organisations.ai_overview.configuration.key_label') %>
+                </label>
+                <p class="mt-1 text-xs text-cream-600"><%= t('views.organisations.ai_overview.configuration.key_hint') %></p>
+              </div>
+              <div class="md:col-span-2">
+                <%# autocomplete off is not lint appeasement: this is a provider API key, and a
+                    password manager offering to save or refill it would put a secret somewhere
+                    nobody chose. %>
+                <%= password_field_tag :ai_access_token, '',
+                      disabled: !key_shown,
+                      autocomplete: 'off',
+                      class: field_class %>
+              </div>
+            </div>
+          </div>
+
+          <%# ── Key: service-account JSON (google) ─────────────────────────────────
+              A textarea, not a password field with an "sk-…" placeholder. Vertex is
+              service-account-only — an API key would silently use the GLOBAL endpoint and
+              void EU data residency, which is why Organisation#own_ai_token_usable? refuses
+              anything that is not service-account JSON here. %>
+          <% sa_shown = @selected_provider == AiCredential::PROVIDER_GOOGLE %>
+          <div data-ai-configuration-fields-target="group"
+               data-providers="<%= AiCredential::PROVIDER_GOOGLE %>" <%= 'hidden' unless sa_shown %>>
+            <div class="<%= row_class %>">
+              <div class="md:col-span-1">
+                <label for="ai_access_token_json" class="block text-sm font-bold text-cream-900">
+                  <%= t('views.organisations.ai_overview.configuration.service_account_label') %>
+                </label>
+                <p class="mt-1 text-xs text-cream-600"><%= t('views.organisations.ai_overview.configuration.service_account_hint') %></p>
+              </div>
+              <div class="md:col-span-2">
+                <%# Same NAME as the single-line field above — exactly one of the two is ever
+                    enabled, so exactly one value is posted. %>
+                <%= text_area_tag :ai_access_token, '',
+                      id: 'ai_access_token_json',
+                      disabled: !sa_shown,
+                      rows: 8,
+                      autocomplete: 'off',
+                      spellcheck: 'false',
+                      class: "#{field_class} font-mono text-xs" %>
+              </div>
+            </div>
+          </div>
+
+          <%# ── Organisation ID (OpenAI only) ───────────────────────────────────── %>
+          <% org_id_shown = @selected_provider == AiCredential::PROVIDER_OPENAI %>
+          <div data-ai-configuration-fields-target="group"
+               data-providers="<%= AiCredential::PROVIDER_OPENAI %>" <%= 'hidden' unless org_id_shown %>>
+            <div class="<%= row_class %>">
+              <div class="md:col-span-1">
+                <label for="ai_organization_id_field" class="block text-sm font-bold text-cream-900">
+                  <%= t('views.organisations.ai_overview.configuration.organization_id_label') %>
+                </label>
+                <p class="mt-1 text-xs text-cream-600"><%= t('views.organisations.ai_overview.configuration.organization_id_hint') %></p>
+              </div>
+              <div class="md:col-span-2">
+                <%= text_field_tag :ai_organization_id, @organisation.ai_organization_id,
+                      id: 'ai_organization_id_field',
+                      disabled: !org_id_shown,
+                      autocomplete: 'off',
+                      placeholder: 'org-...',
+                      class: field_class %>
+              </div>
+            </div>
+          </div>
+
+          <%# ── Endpoint + model (openai_compatible only) ────────────────────────
+              Both are REQUIRED there, not optional extras: Organisation#own_ai_token_usable?
+              returns true for openai_compatible only when both are set, and BYOK is terminal
+              — so a key stored without them leaves the organisation counting as "KI nicht
+              konfiguriert" with nothing on screen saying why. That is the whole of L7.
+              The model is typed here because nothing can list the models of an endpoint
+              before it is stored; once it is, the choice above offers its list. %>
+          <% compatible_shown = @selected_provider == AiCredential::PROVIDER_OPENAI_COMPATIBLE %>
+          <div data-ai-configuration-fields-target="group"
+               data-providers="<%= AiCredential::PROVIDER_OPENAI_COMPATIBLE %>" <%= 'hidden' unless compatible_shown %>>
+            <div class="<%= row_class %>">
+              <div class="md:col-span-1">
+                <label for="ai_api_base_field" class="block text-sm font-bold text-cream-900">
+                  <%= t('views.organisations.ai_overview.configuration.api_base_label') %>
+                </label>
+                <p class="mt-1 text-xs text-cream-600"><%= t('views.organisations.ai_overview.configuration.api_base_hint') %></p>
+              </div>
+              <div class="space-y-4 md:col-span-2">
+                <%= text_field_tag :ai_api_base, @organisation.ai_api_base,
+                      id: 'ai_api_base_field',
+                      disabled: !compatible_shown,
+                      autocomplete: 'off',
+                      placeholder: 'https://api.example.eu/v1',
+                      class: field_class %>
+                <div>
+                  <label for="preferred_chat_model_field" class="mb-1 block text-sm font-bold text-cream-900">
+                    <%= t('views.organisations.ai_overview.configuration.model_label') %>
+                  </label>
+                  <%# Filled only for an endpoint: the stored model of another provider
+                      ("claude-…") names nothing there, and a switch to this provider would
+                      otherwise send it along and keep it. %>
+                  <%= text_field_tag :preferred_chat_model, (@organisation.preferred_chat_model if compatible_shown),
+                        id: 'preferred_chat_model_field',
+                        disabled: !compatible_shown,
+                        autocomplete: 'off',
+                        class: field_class %>
+                  <p class="mt-1 text-xs text-cream-600"><%= t('views.organisations.ai_overview.configuration.model_hint') %></p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <%# TWO buttons, ONE action and one write — the answer to L9, which counted two save
+            buttons with unclear semantics. Both save. "Speichern und prüfen" is E3-A and the
+            primary path: it probes AFTER the write, so it can no longer report success for a
+            key other than the one in the field (L5). The plain save is there because the
+            probe is a network call to a stranger's endpoint, and a save must not depend on
+            whether that endpoint feels like answering. %>
+        <div class="flex flex-wrap items-center justify-end gap-3 border-t border-cream-200 pt-6">
+          <%= render Neo::Buttons::ButtonComponent.new(variant: :secondary, size: :large, type: 'submit') do %>
+            <%= t('views.organisations.ai_overview.configuration.save') %>
+          <% end %>
+          <%= render Neo::Buttons::ButtonComponent.new(variant: :primary, size: :large, icon: 'wifi',
+                                                       type: 'submit', name: 'check', value: '1') do %>
+            <%= t('views.organisations.ai_overview.configuration.save_and_check') %>
+          <% end %>
+        </div>
+      <% end %>
+    <% end %>
+
+    <% if @has_own_access %>
+      <details id="ai_access_details" class="group/access" <%= 'open' if @access_form_open %>>
+        <%# Both chevrons stand in the markup and the open state picks one. %>
+        <summary class="flex cursor-pointer list-none flex-wrap items-baseline gap-x-3 gap-y-1 border-y border-cream-200 py-4 group-open/access:border-b-0 [&::-webkit-details-marker]:hidden">
+          <i class="bi bi-chevron-right text-xs text-cream-700 group-open/access:hidden" aria-hidden="true"></i>
+          <i class="bi bi-chevron-down hidden text-xs text-cream-700 group-open/access:inline" aria-hidden="true"></i>
+          <span class="text-base font-bold text-cream-900"><%= t('views.organisations.ai_overview.configuration.access_change_title') %></span>
+          <span class="text-sm text-cream-700"><%= t('views.organisations.ai_overview.configuration.access_change_hint') %></span>
+        </summary>
+        <%= access_form %>
+      </details>
+    <% else %>
+      <h2 class="mb-2 text-base font-bold text-cream-900"><%= t('views.organisations.ai_overview.configuration.access_new_title') %></h2>
+      <%= access_form %>
+    <% end %>
+
+    <%# ── Remove access ─────────────────────────────────────────────────────────
+        Its own form and its own verb (E2a). The save deliberately cannot do this: a blank
+        key field means "keep the stored one", so removal has to be asked for. Shown only
+        when there is something to remove — a destructive button for an empty state is an
+        invitation to find out what it does. %>
+    <% if @has_own_access %>
+      <div class="mt-12 rounded-lg border border-red-300 bg-red-50 p-5">
+        <h3 class="text-sm font-bold text-red-900">
+          <i class="bi bi-trash mr-2" aria-hidden="true"></i><%= t('views.organisations.ai_overview.configuration.remove_title') %>
+        </h3>
+        <p class="mt-2 text-sm text-red-900"><%= t('views.organisations.ai_overview.configuration.remove_body') %></p>
+        <div class="mt-4">
+          <%= render Neo::Buttons::ButtonComponent.new(
+            variant: :danger,
+            size: :medium,
+            icon: 'trash',
+            confirm: t('views.confirm.ai_configuration_remove'),
+            form: { action: organisation_ai_configuration_path(@organisation), method: :delete }
+          ) do %>
+            <%= t('views.organisations.ai_overview.configuration.remove_button') %>
+          <% end %>
+        </div>
       </div>
-    </div>
-  <% end %>
+    <% end %>
+  </div>
 </div>

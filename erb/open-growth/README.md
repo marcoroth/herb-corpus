@@ -1,4 +1,4 @@
-# Open Budget - Personal Budget Management App
+# Open Growth - Personal Finance and Household Progress App
 
 A comprehensive Ruby on Rails application to manage budgets, income events, expenses, shopping lists, and home inventory with PostgreSQL as the database. It allows you to create budget periods (monthly, quarterly, custom), plan expenses for each income payment, track expenses by category, manage shopping lists with budget integration, track household inventory, and view dynamic pace calculations to monitor spending.
 
@@ -152,6 +152,29 @@ npm run herb:lint
 npm run herb:lint-fix
 ```
 [herb docs here](https://herb-tools.dev/projects/linter)
+
+## Inspect the Career MCP server
+
+[MCP Inspector](https://modelcontextprotocol.io/docs/tools/inspector) lets you test the Career server directly without relying on an AI assistant to pick a tool.
+
+1. From the Open Growth repo, start the app locally with an origin that matches the host and port you'll use in Inspector:
+
+   ```bash
+   OPEN_BUDGET_MCP_ORIGIN=http://localhost:3000 bin/dev
+   ```
+
+   If you already have the app running at another URL, use the matching origin and port. For a deployed environment, copy its exact **MCP endpoint** from **Settings → MCP access**; do not substitute the normal app homepage.
+
+2. In a second terminal with Node.js and npm installed, launch the Inspector and open the local browser URL printed in that terminal:
+
+   ```bash
+   npx @modelcontextprotocol/inspector
+   ```
+
+3. In the Inspector, select **Streamable HTTP**. Use `http://localhost:3000/mcp/career` for the local setup above. In Open Growth, sign in to the account you want to test and create a temporary read-only token under **Settings → MCP access** (leave the optional write and profile permissions unchecked). In the Inspector's connection headers, set `Authorization` to `Bearer <your-token>`. Paste the token only into the Inspector, not into the README or a shared config.
+4. Select **Connect**, open **Tools**, then **List Tools**. For a read-only smoke test, run `list_job_applications` with `limit: 1` in a test account. An empty list is fine; a successful connection alone doesn't prove that the tool is exposed or works.
+
+If you get a **404**, check that the path ends in `/mcp/career`, not just `/mcp`. For an authorization error, check the token's account, expiry, and permissions, and make sure it was created in the same environment as the configured origin. Remove the token from Inspector and revoke it in **MCP access** when you're done. Use disposable data for write tests.
 
 ## Spec-Driven Development
 
