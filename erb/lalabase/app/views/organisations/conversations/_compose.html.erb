@@ -34,18 +34,36 @@
     back to the first, and the frame, once told to advance the history, pushed its own
     address with every row opened afterwards.)
 
+    The first message is a text, files or both (the "+" button inside the field, the translate
+    button, message_files_controller.js): the field is required only while no file is
+    chosen, and the server refuses a message with neither. A refused form keeps its
+    files on every one of its answers (page, frame, stream): the "+" button comes back
+    with the key the form sent (ConversationMessageFiles). A change of "In" from one
+    organisation to another drops the files and says so (conversation-compose:moved):
+    they were chosen for the one before.
+
     The translate button (Neo::Translate::*, the form's second controller) stands under
     the message. Whose AI translates belongs to the organisation, so that part stands in
     the frame with the people (recipients_fields) and follows "In". Where "In" is a
     choice, the button reads it (its `choice`) and asks the AI of the organisation
     chosen only: while that organisation's part loads, the frame still holds the part of
     the one chosen before, and a draft must not go to its provider.
+
+    While "An" holds an invitation (a dashed chip of its people field, which says who
+    stands in it by neo-people-field:changed), a sentence above "Senden" says that an
+    invitation makes a membership, as a guest without projects.
     Full keys, not the lazy t('.x'). %>
 <% choose = organisations.present? %>
 <% create_url = organisation && organisation_conversations_path(organisation) %>
-<%= form_with url: create_url || '', scope: :conversation, class: 'people-form',
+<%= form_with url: create_url || '', scope: :conversation, class: 'people-form', multipart: true,
               html: { id: 'new_conversation_form' },
-              data: { controller: 'conversation-compose neo-translate', action: 'submit->neo-translate#holdSubmit',
+              data: { controller: 'conversation-compose neo-translate message-files',
+                      action: ['submit->neo-translate#holdSubmit', 'submit->message-files#submit',
+                               'neo-people-field:changed->conversation-compose#invited',
+                               'conversation-compose:moved->message-files#moved',
+                               'turbo:submit-end->message-files#submitted', 'dragover->message-files#dragover',
+                               'drop->message-files#drop', 'paste->message-files#paste',
+                               'lane-draft:discard->message-files#discard'].join(' '),
                       turbo_action: ('advance' if lane),
                       turbo_frame: ('_top' if InboxLane::LIST_LANES.include?(lane)) } do |form| %>
   <% if lane %>
@@ -90,13 +108,18 @@
 
   <div class="people-form__field">
     <%= form.label :body, t('views.organisations.conversations.new.body'), for: 'conversation_body' %>
-    <%= form.text_area :body, id: 'conversation_body', value: values[:body], rows: 5, required: true,
-                              placeholder: t('views.organisations.conversations.new.body_placeholder'),
-                              class: 'people-input people-input--area',
-                              data: { lane_draft: true, neo_translate_target: 'field', action: 'input->neo-translate#edited' } %>
-    <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+    <div class="message-files-box message-files-box--stacked">
+      <%= form.text_area :body, id: 'conversation_body', value: values[:body], rows: 5,
+                                placeholder: t('views.organisations.conversations.new.body_placeholder'),
+                                class: 'people-input people-input--area message-files-field',
+                                data: { lane_draft: true, neo_translate_target: 'field', message_files_target: 'body',
+                                        action: 'input->neo-translate#edited' } %>
+      <%= render 'organisations/conversations/message_files_button', scope: :conversation %>
+    </div>
+    <div class="mt-1">
       <%= render Neo::Translate::ControlComponent.new(user: current_user) %>
     </div>
+    <%= render 'organisations/conversations/message_files_list', scope: :conversation %>
     <div class="flex flex-wrap">
       <%= render Neo::Translate::PanelComponent.new %>
     </div>
@@ -108,6 +131,15 @@
                                 class: 'people-input', aria: { describedby: 'conversation-title-hint' }, data: { lane_draft: true } %>
     <p id="conversation-title-hint" class="text-xs text-muted"><%= t('views.organisations.conversations.new.conversation_title_hint') %></p>
   </div>
+
+  <%# Shown as drawn only where the part of the form keeps the addresses as chips: where the
+      person may not invite, it names them as dropped (_recipients_fields), and nothing is sent.
+      The script keeps it in step with the chips after that (neo-people-field:changed). %>
+  <% invites = conversation_invited_addresses(values).any? && conversation_invite_allowed?(organisation) %>
+  <p class="text-xs text-heading <%= 'hidden' unless invites %>"
+     data-conversation-compose-target="inviteNote" data-conversation-invite-note>
+    <%= t('views.organisations.conversations.invitations.note') %>
+  </p>
 
   <div class="flex items-center justify-end gap-3">
     <% unless organisation %>

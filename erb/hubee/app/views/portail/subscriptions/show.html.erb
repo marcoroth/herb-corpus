@@ -18,13 +18,17 @@
 
 <h1><%= @subscription.data_stream_display_name %></h1>
 
-<%# Inactif, l'abonnement ne fait pas arriver de télédossier ; un autre abonnement de la structure
+<%# Inactif ou planifié, l'abonnement ne fait pas encore arriver de télédossier ; un autre abonnement de la structure
     sur le même flux pourrait pourtant faire écrire à ces adresses. La page dit ce qui est réglé,
     sans affirmer qu'aucun courriel ne part. Une alerte dans le contenu : `fr-notice` est le
     bandeau d'information de tout le site. %>
 <% unless @subscription.read_package %>
   <div class="fr-alert fr-alert--info fr-alert--sm fr-mb-3w">
-    <p><%= t(".inactive") %></p>
+    <% if @subscription.scheduled_activation? %>
+      <p><%= t(".scheduled", date: subscription_activation_day(@subscription)) %></p>
+    <% else %>
+      <p><%= t(".inactive") %></p>
+    <% end %>
   </div>
 <% end %>
 
@@ -48,6 +52,21 @@
   </dl>
 </div>
 
+<%# La fiche n'est servie qu'à l'administrateur local, seul à pouvoir régler l'abonnement. Comme les
+    identifiants : sans preuve de réauthentification, ProConnect d'abord, qui ramène au formulaire. %>
+<section class="subscription-panel fr-p-3w fr-mb-4w fr-border-default--grey">
+  <h2 class="fr-h6 fr-mb-2w">
+    <span class="fr-icon-settings-5-line fr-mr-1w" aria-hidden="true"></span><%= t(".settings.heading") %>
+  </h2>
+  <p class="fr-mb-2w"><%= t(".settings.lead") %></p>
+  <% if @settings_reauthentication.unlocked? %>
+    <%= link_to t(".edit"), edit_abonnement_path(@subscription.id),
+          class: "fr-btn fr-btn--secondary fr-btn--icon-left fr-icon-edit-line" %>
+  <% else %>
+    <%= render "settings_reauthentication", subscription: @subscription %>
+  <% end %>
+</section>
+
 <%# Deux blocs côte à côte : qui se connecte, qui est prévenu. Un petit titre chacun, la valeur
     mise en avant dessous. %>
 <div class="fr-grid-row fr-grid-row--gutters fr-mb-4w">
@@ -63,15 +82,16 @@
           <% identifiers = t(".editor_identifiers", siret: @delegation.editor_siret, insee_code: @delegation.editor_insee_code) %>
           <%# Le nom vient du référentiel des organisations et peut manquer : le couple identifie
               alors l'éditeur, et passe au premier plan. %>
-          <% if @delegation.editor_name %>
+          <% if @delegation.editor_name && @delegation.internal_solution? %>
+            <p class="fr-text--lg fr-text--bold fr-mb-0"><%= @delegation.editor_name %></p>
+          <% elsif @delegation.editor_name %>
             <p class="fr-text--lg fr-text--bold fr-mb-1v"><%= @delegation.editor_name %></p>
             <p class="fr-text--sm fr-text-mention--grey fr-mb-0"><%= identifiers %></p>
           <% else %>
             <p class="fr-text--lg fr-text--bold fr-mb-0"><%= identifiers %></p>
           <% end %>
         <% else %>
-          <p class="fr-text--lg fr-text--bold fr-mb-1v"><%= t(".self_connected") %></p>
-          <p class="fr-text--sm fr-text-mention--grey fr-mb-0"><%= t(".self_connected_hint") %></p>
+          <p class="fr-text--lg fr-text--bold fr-mb-0"><%= t(".editor_unset") %></p>
         <% end %>
       </section>
     </div>
@@ -82,25 +102,34 @@
       <h2 class="fr-h6 fr-mb-2w">
         <span class="fr-icon-mail-line fr-mr-1w" aria-hidden="true"></span><%= t(".emails") %>
       </h2>
-      <%# Un réglage, pas un statut : du texte, le badge reste à l'état de l'abonnement. %>
-      <p class="fr-text--lg fr-text--bold fr-mb-1v"><%= subscription_email_frequency(@emails) %></p>
-      <% if (hint = subscription_email_frequency_hint(@emails)) %>
-        <p class="fr-text--sm fr-text-mention--grey fr-mb-2w"><%= hint %></p>
-      <% end %>
-      <%# Sans courriel, les adresses conservées ne reçoivent rien : les montrer le ferait croire. %>
-      <% if @emails.sends_emails? %>
-        <% if @emails.recipients.any? %>
-          <ul class="fr-raw-list" aria-label="<%= t(".recipients") %>">
-            <% @emails.recipients.each do |recipient| %>
-              <li class="fr-mb-1v">
-                <span class="fr-icon-mail-line fr-icon--sm fr-mr-1w" aria-hidden="true"></span><%= recipient %>
-              </li>
+      <%# Un réglage, pas un statut : du texte, le badge reste à l'état de l'abonnement. Fréquence et destinataires
+          en couples intitulé/valeur, comme le récapitulatif du haut de la fiche. %>
+      <dl class="subscription-emails fr-mb-0">
+        <dt class="fr-hint-text fr-mb-1v"><%= t(".frequency") %></dt>
+        <dd class="<%= @emails.sends_emails? ? "fr-mb-2w" : "fr-mb-0" %>">
+          <p class="fr-text--bold fr-mb-0"><%= subscription_email_frequency(@emails) %></p>
+          <% if (hint = subscription_email_frequency_hint(@emails)) %>
+            <p class="fr-text--sm fr-text-mention--grey fr-mb-0"><%= hint %></p>
+          <% end %>
+        </dd>
+        <%# Sans courriel, les adresses conservées ne reçoivent rien : les montrer le ferait croire. %>
+        <% if @emails.sends_emails? %>
+          <dt class="fr-hint-text fr-mb-1v"><%= t(".recipients") %></dt>
+          <dd class="fr-mb-0" id="subscription-recipients">
+            <% if @emails.recipients.any? %>
+              <p class="fr-text--sm fr-mb-1w"><%= subscription_recipients_count(@emails.recipients.size) %></p>
+              <%# Toutes les adresses, en deux colonnes à filets : chacune se distingue de sa voisine. %>
+              <ul class="fr-raw-list subscription-recipients-list" aria-label="<%= t(".recipients") %>">
+                <% @emails.recipients.each do |recipient| %>
+                  <li class="fr-text--sm fr-mb-0 fr-py-1w"><%= recipient %></li>
+                <% end %>
+              </ul>
+            <% else %>
+              <p class="fr-text-mention--grey fr-mb-0"><%= t(".no_recipient") %></p>
             <% end %>
-          </ul>
-        <% else %>
-          <p class="fr-text-mention--grey fr-mb-0"><%= t(".no_recipient") %></p>
+          </dd>
         <% end %>
-      <% end %>
+      </dl>
     </section>
   </div>
 </div>

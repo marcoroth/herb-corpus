@@ -5,14 +5,18 @@
 <%# attachments, buttons. Saving answers with Turbo Streams that clear the frame; errors %>
 <%# re-render the surface in place. Escape closes only an unchanged form %>
 <%# (neo_writing_surface_controller). %>
-<%# Locals: ticket, project, source ('index_page' | 'dashboard'). %>
+<%# Locals: ticket, project, source ('index_page' | 'dashboard'); chosen: after a failed save, %>
+<%# the assignees, subscribers, tags and files to remove the form was sent with; unsaved: whether it holds %>
+<%# something that is not stored, so it asks before it closes (TicketsController#keep_failed_form). %>
 <% source = local_assigns[:source] || 'index_page' %>
 <% editing = ticket.persisted? %>
+<% chosen = local_assigns[:chosen] || {} %>
 <turbo-frame id="writing_surface">
   <div class="writing-surface"
        role="dialog" aria-modal="true"
        aria-label="<%= editing ? t('views.organisations.tickets.writing_surface.edit_title') : t('views.organisations.tickets.writing_surface.new_title') %>"
        data-controller="neo-writing-surface"
+       data-neo-writing-surface-unsaved-value="<%= local_assigns.fetch(:unsaved, false) %>"
        data-neo-writing-surface-unsaved-message-value="<%= t('views.organisations.tickets.writing_surface.unsaved_changes') %>"
        data-action="keydown.esc@window->neo-writing-surface#escape">
     <%= form_with(model: [@current_organisation, project, ticket],
@@ -63,16 +67,30 @@
         </div>
 
         <aside class="writing-surface__meta">
+          <% people = viewer_ordered_users(assignable_users_for(project, ticket)) %>
+          <% assignee_ids = chosen[:assignee_ids] || ticket.assignee_ids %>
           <div data-controller="slim-select">
-            <%= form.label :assignee_ids, t('views.organisations.tickets.writing_surface.assigned_users'), class: "writing-surface__label" %>
-            <%# Named through the name display seam and listed as the head menu lists them (the viewer first, then by the name shown). The raw first and last name is a blank for a member who never entered one. %>
-            <%= form.collection_select :assignee_ids,
-                  viewer_ordered_users(assignable_users_for(project, form.object)), :id, method(:viewer_display_name),
-                  { prompt: t('views.organisations.tickets.writing_surface.select_user_prompt') },
-                  { class: "select writing-surface__select", multiple: true, data: { slim_select_target: "select" } } %>
-            <%# Empty array when nothing is selected, so an emptied assignment is saved. %>
-            <input type="hidden" name="ticket[assignee_ids][]" value="">
+            <%= form.label :assignee_ids, t('views.organisations.tickets.writing_surface.assigned_users'), id: "ticket_assignees_label", class: "writing-surface__label" %>
+            <%= form.collection_select :assignee_ids, people, :id, method(:viewer_display_name),
+                  { selected: assignee_ids },
+                  { class: "select writing-surface__select", multiple: true, aria: { labelledby: "ticket_assignees_label" },
+                    data: { slim_select_target: "select", action: "change->neo-writing-surface#updateSubscribers" } } %>
           </div>
+
+          <% unless editing %>
+            <% auto_subscriber_id = current_user.id if current_user.ticket_auto_follow_created? %>
+            <% subscribers = people.reject { |person| person.id == auto_subscriber_id || assignee_ids.include?(person.id) } %>
+            <div data-controller="slim-select">
+              <%= form.label :subscriber_ids, t('views.organisations.tickets.writing_surface.notify_others'), id: "ticket_subscribers_label", class: "writing-surface__label" %>
+              <%= form.collection_select :subscriber_ids, subscribers, :id, method(:viewer_display_name),
+                    { selected: chosen[:subscriber_ids] || [] },
+                    { class: "select writing-surface__select", multiple: true, aria: { labelledby: "ticket_subscribers_label" },
+                      data: { slim_select_target: "select", neo_writing_surface_target: "subscribers", auto_subscriber_id: auto_subscriber_id } } %>
+              <p class="writing-surface__hint mt-1 mb-0 leading-snug">
+                <%= auto_subscriber_id ? t('views.organisations.tickets.writing_surface.notify_hint_with_creator') : t('views.organisations.tickets.writing_surface.notify_hint') %>
+              </p>
+            </div>
+          <% end %>
 
           <%# The fields this form renders: a save keeps the values of every other field (TicketsController#ticket_update_params). The empty first entry sends the list also when it is empty. %>
           <%= hidden_field_tag 'rendered_custom_attributes[]', '', id: nil %>
@@ -87,7 +105,7 @@
             </div>
           <% end %>
 
-          <%= render 'organisations/tags/tag_form', form: form, taggable: ticket, model_name: 'ticket' %>
+          <%= render 'organisations/tags/tag_form', form: form, taggable: ticket, model_name: 'ticket', chosen: chosen[:tag_list] %>
 
           <div>
             <% if editing && ticket.ticket_documents.any? %>
@@ -97,7 +115,7 @@
                   <li>
                     <span class="truncate"><%= doc.ticket_document_file.filename %></span>
                     <label class="writing-surface__remove">
-                      <%= check_box_tag "ticket[remove_document_ids][]", doc.id, false %>
+                      <%= check_box_tag "ticket[remove_document_ids][]", doc.id, chosen[:remove_document_ids]&.include?(doc.id) %>
                       <%= t('views.organisations.tickets.writing_surface.remove_attachment') %>
                     </label>
                   </li>

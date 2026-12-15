@@ -1,0 +1,244 @@
+<%# locals: (settings:, recipient_suggestions:) -%>
+<%# `autocomplete="off"` : Firefox restaure sinon les choix d'avant un rechargement, qui ne seraient plus
+    ceux de l'abonnement. Hors Turbo : l'envoi part vers ProConnect quand la preuve a été prise entre-temps,
+    un autre domaine que Turbo ne suit pas. Les options de réception suivent les validations du form.
+    Les champs par les helpers `*_tag`, pas par le builder : en erreur, Rails envelopperait l'input et le
+    label chacun dans un `field_with_errors`, et le DSFR, qui dessine le radio par `input ~ label`, ne le
+    dessinerait plus. L'erreur est portée par le fieldset ou le groupe, comme l'écrit le DSFR. %>
+<% activation_errors = settings.errors.full_messages_for(:activation) %>
+<% date_errors = settings.errors.full_messages_for(:activation_date) %>
+<% access_mode_errors = settings.errors.full_messages_for(:access_mode) %>
+<% frequency_errors = settings.errors.full_messages_for(:notification_frequency) %>
+<% recipient_errors = settings.errors.full_messages_for(:notification_recipients) %>
+<% editor_errors = settings.errors.full_messages_for(:editor) %>
+<%= form_with scope: :subscription, url: abonnement_path(settings.subscription.id), method: :patch,
+      html: {autocomplete: "off"},
+      data: {turbo: false, controller: "conditional-field",
+             action: "change->conditional-field#update email-recipients:changed->conditional-field#update"} do |f| %>
+  <%# Le modèle de formulaire du DSFR : une colonne, des groupes de champs sous un titre. Chaque réglage est une
+      section bordée (utilitaire DSFR), son titre dans la légende de sa question : le lecteur d'écran annonce le
+      groupe par le titre, sans le répéter. %>
+  <section class="fr-border-default--grey fr-p-3w fr-mb-3w">
+    <fieldset class="<%= class_names("fr-fieldset fr-mb-0", "fr-fieldset--error" => activation_errors.any?) %>" id="subscription-activation"
+              <% if activation_errors.any? %>role="group" <% end %>aria-labelledby="<%= token_list("subscription-activation-legend", "subscription-activation-messages" => activation_errors.any?) %>">
+      <legend class="fr-fieldset__legend" id="subscription-activation-legend">
+        <h2 class="fr-h5 fr-mb-1v"><%= Portail::SubscriptionSettingsForm.human_attribute_name(:activation) %></h2>
+        <span class="fr-hint-text"><%= t(".activation_hint") %></span>
+      </legend>
+        <% settings.activation_options.each do |activation| %>
+          <% label = (activation == "reading" && settings.subscription.read_package) ? t(".activations.read") : t(".activations.#{activation}") %>
+          <div class="fr-fieldset__element">
+            <div class="fr-radio-group">
+              <%= radio_button_tag "subscription[activation]", activation, settings.activation == activation,
+                    id: "subscription_activation_#{activation}" %>
+              <%= label_tag "subscription_activation_#{activation}", class: "fr-label" do %>
+                <%= label %>
+                <% if activation == "off" %><span class="fr-hint-text"><%= t(".off_warning") %></span><% end %>
+              <% end %>
+            </div>
+          </div>
+          <%# Le jour, sous l'option qui le demande, grisé tant qu'elle n'est pas cochée. Pas de `required` : il bloquerait les autres choix. %>
+          <% if activation == "scheduled" %>
+            <div class="fr-fieldset__element fr-ml-4w">
+              <div class="<%= class_names("fr-input-group form-field-width", "fr-input-group--error" => date_errors.any?) %>"
+                   data-conditional-field-target="block" data-conditional-field-name="subscription[activation]"
+                   data-conditional-field-when="scheduled" data-conditional-field-effect="disable">
+                <%= label_tag "subscription_activation_date", Portail::SubscriptionSettingsForm.human_attribute_name(:activation_date), class: "fr-label" %>
+                <%= date_field_tag "subscription[activation_date]", settings.activation_date, id: "subscription_activation_date",
+                      min: Date.tomorrow, max: settings.latest_activation_date, class: class_names("fr-input", "fr-input--error" => date_errors.any?),
+                      aria: {describedby: ("subscription-activation-date-messages" if date_errors.any?)} %>
+                <% if date_errors.any? %>
+                  <div class="fr-messages-group" id="subscription-activation-date-messages" aria-live="polite">
+                    <% date_errors.each do |message| %>
+                      <p class="fr-message fr-message--error"><%= message %></p>
+                    <% end %>
+                  </div>
+                <% end %>
+              </div>
+            </div>
+          <% end %>
+        <% end %>
+        <% if activation_errors.any? %>
+          <div class="fr-messages-group" id="subscription-activation-messages" aria-live="polite">
+            <% activation_errors.each do |message| %>
+              <p class="fr-message fr-message--error"><%= message %></p>
+            <% end %>
+          </div>
+        <% end %>
+      </fieldset>
+  </section>
+
+  <%# Le mode d'accès, et sous l'API l'éditeur qui s'y connecte. Sans option vide : un canal choisi ne se retire
+      pas, un abonnement sans canal peut le rester tant qu'il ne lit pas. %>
+  <section class="fr-border-default--grey fr-p-3w fr-mb-3w">
+      <fieldset class="<%= class_names("fr-fieldset fr-mb-0", "fr-fieldset--error" => access_mode_errors.any?) %>" id="subscription-access-mode"
+                <% if access_mode_errors.any? %>role="group" <% end %>aria-labelledby="<%= token_list("subscription-access-mode-legend", "subscription-access-mode-messages" => access_mode_errors.any?) %>">
+        <legend class="fr-fieldset__legend" id="subscription-access-mode-legend">
+          <h2 class="fr-h5 fr-mb-1v"><%= Portail::SubscriptionSettingsForm.human_attribute_name(:access_mode) %></h2>
+          <span class="fr-hint-text"><%= t(".access_mode_hint") %></span>
+        </legend>
+        <% Portail::Subscription::ACCESS_MODES.each do |access_mode| %>
+          <div class="fr-fieldset__element">
+            <div class="fr-radio-group">
+              <%= radio_button_tag "subscription[access_mode]", access_mode, settings.access_mode == access_mode,
+                    id: "subscription_access_mode_#{access_mode}" %>
+              <%= label_tag "subscription_access_mode_#{access_mode}", class: "fr-label" do %>
+                <%= t("portail.subscriptions.access_modes.#{access_mode}") %>
+                <span class="fr-hint-text"><%= t(".access_mode_hints.#{access_mode}") %></span>
+              <% end %>
+            </div>
+          </div>
+        <% end %>
+        <% if access_mode_errors.any? %>
+          <div class="fr-messages-group" id="subscription-access-mode-messages" aria-live="polite">
+            <% access_mode_errors.each do |message| %>
+              <p class="fr-message fr-message--error"><%= message %></p>
+            <% end %>
+          </div>
+        <% end %>
+      </fieldset>
+
+  <%# Qui consomme l'API : sous l'option API, en retrait comme le jour d'activation sous la sienne, affiché en mode
+      API seulement, ou en erreur. « Non renseigné », offert tant que l'abonnement n'a pas d'éditeur proposé pour la
+      démarche, ne s'enregistre pas en mode API. %>
+  <div class="<%= class_names("fr-select-group form-field-width fr-ml-4w fr-mt-2w fr-mb-0", "fr-select-group--error" => editor_errors.any?) %>" id="subscription-editor"
+       data-conditional-field-target="block" data-conditional-field-name="subscription[access_mode]"
+       data-conditional-field-when="<%= Portail::Subscription::API_ACCESS %>" <% unless settings.api_access? || editor_errors.any? %>hidden<% end %>>
+    <%= label_tag "subscription_editor", class: "fr-label" do %>
+      <%= Portail::SubscriptionSettingsForm.human_attribute_name(:editor) %>
+      <span class="fr-hint-text"><%= t(".editor_hint") %></span>
+    <% end %>
+    <select class="fr-select" id="subscription_editor" name="subscription[editor]" aria-describedby="subscription-editor-messages">
+      <% if settings.editor_unset? %>
+        <%= tag.option t(".editor_unset"), value: "", selected: settings.selected_editor_key.nil? %>
+      <% end %>
+      <% settings.editor_options.each do |editor| %>
+        <% name = subscription_editor_name(editor) %>
+        <%= tag.option settings.current_editor?(editor) ? t(".current_editor", editor: name) : name,
+              value: editor.key, selected: editor.key == settings.selected_editor_key %>
+      <% end %>
+    </select>
+    <div class="fr-messages-group" id="subscription-editor-messages" aria-live="polite">
+      <% editor_errors.each do |message| %>
+        <p class="fr-message fr-message--error"><%= message %></p>
+      <% end %>
+      <p class="fr-message fr-message--info"><span><%= t(".editor_change_notice_html", email: mail_to(support_email)) %></span></p>
+    </div>
+  </div>
+  </section>
+
+  <%# Qui est prévenu, et quand : la fréquence, puis les adresses, cachées avec « Aucun courriel » sauf en erreur,
+      jamais désactivées : elles repartent, conservées. Le champ caché vide dit une liste vidée ; le texte du champ,
+      envoyé aussi, sert sans JavaScript. %>
+  <section class="fr-border-default--grey fr-p-3w fr-mb-3w" aria-labelledby="subscription-notifications-heading">
+  <h2 class="fr-h5 fr-mb-1v" id="subscription-notifications-heading"><%= t(".notifications_heading") %></h2>
+  <p class="fr-hint-text fr-mb-3w"><%= t(".notifications_hint") %></p>
+  <div data-controller="email-recipients"
+       data-email-recipients-remove-label-value="<%= t(".remove_recipient", address: "%{address}") %>"
+       data-email-recipients-added-one-value="<%= t(".recipient_added", address: "%{address}") %>"
+       data-email-recipients-added-many-value="<%= t(".recipients_added", count: "%{count}") %>"
+       data-email-recipients-add-label-value="<%= t(".recipient_add_option", address: "%{address}") %>"
+       data-email-recipients-count-none-value="<%= t(".recipients_count.zero") %>"
+       data-email-recipients-count-one-value="<%= t(".recipients_count.one") %>"
+       data-email-recipients-count-many-value="<%= t(".recipients_count.other", count: "%{count}") %>"
+       data-email-recipients-invalid-message-value="<%= settings.recipient_message_template(:invalid) %>"
+       data-email-recipients-taken-message-value="<%= settings.recipient_message_template(:taken) %>"
+       data-email-recipients-max-value="<%= Portail::SubscriptionSettingsForm::RECIPIENTS_MAX %>"
+       data-email-recipients-too-many-message-value="<%= settings.recipient_message_template(:too_many) %>">
+    <fieldset class="<%= class_names("fr-fieldset fr-mb-3w", "fr-fieldset--error" => frequency_errors.any?) %>" id="subscription-notifications"
+              <% if frequency_errors.any? %>role="group" <% end %>aria-labelledby="<%= token_list("subscription-notifications-legend", "subscription-notifications-messages" => frequency_errors.any?) %>">
+      <legend class="fr-fieldset__legend" id="subscription-notifications-legend"><%= t(".frequency_legend") %></legend>
+      <% Portail::Subscription::DeliveryEmailConfiguration::FREQUENCIES.each do |frequency| %>
+        <div class="fr-fieldset__element">
+          <div class="fr-radio-group">
+            <%= radio_button_tag "subscription[notification_frequency]", frequency, settings.notification_frequency == frequency,
+                  id: "subscription_notification_frequency_#{frequency}" %>
+            <%= label_tag "subscription_notification_frequency_#{frequency}", class: "fr-label" do %>
+              <%= t("portail.subscriptions.email_frequencies.#{frequency}.label") %>
+              <span class="fr-hint-text"><%= t("portail.subscriptions.email_frequencies.#{frequency}.hint", default: t(".no_email_hint")) %></span>
+            <% end %>
+          </div>
+        </div>
+      <% end %>
+      <% if frequency_errors.any? %>
+        <div class="fr-messages-group" id="subscription-notifications-messages" aria-live="polite">
+          <% frequency_errors.each do |message| %>
+            <p class="fr-message fr-message--error"><%= message %></p>
+          <% end %>
+        </div>
+      <% end %>
+    </fieldset>
+
+    <%# Caché par une enveloppe : le DSFR affiche le fieldset en flex, ce qui passe outre `hidden`. L'erreur est
+        portée par le champ, que le navigateur rejuge, pas par le fieldset. %>
+    <div id="subscription-notification-recipients" data-conditional-field-target="block"
+         data-conditional-field-name="subscription[notification_frequency]"
+         data-conditional-field-unless="<%= Portail::Subscription::DeliveryEmailConfiguration::NO_EMAIL %>"
+         <% if settings.emails_off? && recipient_errors.none? %>hidden<% end %>>
+      <fieldset class="fr-fieldset fr-mb-0">
+        <legend class="fr-fieldset__legend">
+          <%= Portail::SubscriptionSettingsForm.human_attribute_name(:notification_recipients) %>
+        </legend>
+        <div class="fr-fieldset__element">
+          <div class="<%= class_names("fr-input-group form-field-width", "fr-input-group--error" => recipient_errors.any?) %>" data-email-recipients-target="group">
+            <%= label_tag "subscription_notification_recipients_input", class: "fr-label" do %>
+              <%= t(".recipient_input") %>
+              <span class="fr-hint-text"><%= t(".recipients_hint", max: Portail::SubscriptionSettingsForm::RECIPIENTS_MAX) %></span>
+            <% end %>
+            <%# Le motif combobox de l'ARIA : la liste des suggestions, rendue ici, se filtre dans le navigateur. Sans
+                JavaScript, le texte du champ part avec le formulaire. %>
+            <div class="subscription-recipients-combobox">
+              <input type="text" class="<%= class_names("fr-input", "fr-input--error" => recipient_errors.any?) %>"
+                     id="subscription_notification_recipients_input" name="subscription[notification_recipients_input]"
+                     value="<%= settings.recipient_input %>"
+                     role="combobox" aria-autocomplete="list" aria-expanded="false"
+                     aria-controls="subscription-notification-recipients-suggestions"
+                     aria-describedby="subscription-notification-recipients-messages"
+                     autocomplete="off" inputmode="email" spellcheck="false"
+                     data-email-recipients-target="input"
+                     data-action="keydown->email-recipients#keydown input->email-recipients#input blur->email-recipients#leave paste->email-recipients#paste">
+              <ul class="subscription-recipients-suggestions" id="subscription-notification-recipients-suggestions" role="listbox"
+                  aria-label="<%= t(".recipient_suggestions") %>" data-email-recipients-target="listbox" hidden>
+                <%# L'adresse tapée, hors des suggestions, s'ajoute comme une suggestion : un seul geste, choisir une ligne,
+                    sans connaître la touche Entrée. %>
+                <li id="subscription-notification-recipients-suggestion-add" role="option" aria-selected="false" hidden
+                    data-email-recipients-target="option addOption"
+                    data-action="mousedown->email-recipients#keepFocus click->email-recipients#pick"></li>
+                <% recipient_suggestions.each_with_index do |address, index| %>
+                  <li id="subscription-notification-recipients-suggestion-<%= index %>" role="option" aria-selected="false"
+                      data-email-recipients-target="option" data-address="<%= address %>"
+                      data-action="mousedown->email-recipients#keepFocus click->email-recipients#pick"><%= address %></li>
+                <% end %>
+              </ul>
+            </div>
+            <div class="fr-messages-group" id="subscription-notification-recipients-messages" aria-live="polite"
+                 data-email-recipients-target="messages">
+              <% settings.recipient_messages.each do |message, place, address| %>
+                <%= tag.p message, class: "fr-message fr-message--error", data: {place:, address:} %>
+              <% end %>
+            </div>
+            <p class="fr-sr-only" aria-live="polite" data-email-recipients-target="status"></p>
+          </div>
+        </div>
+        <div class="fr-fieldset__element fr-mb-0">
+          <p class="fr-text--sm fr-mb-1w" data-email-recipients-target="count"><%= subscription_recipients_count(settings.recipient_tags.size) %></p>
+          <div class="subscription-recipients-tags">
+            <ul class="fr-tags-group" aria-label="<%= t(".recipients_chosen") %>" data-email-recipients-target="tags">
+              <% settings.recipient_tags.each do |address| %>
+                <%= render "recipient_tag", address: %>
+              <% end %>
+            </ul>
+          </div>
+          <template data-email-recipients-target="template"><%= render "recipient_tag", address: "" %></template>
+          <%= hidden_field_tag "subscription[notification_recipients][]", "", id: nil %>
+        </div>
+      </fieldset>
+    </div>
+  </div>
+  </section>
+
+  <ul class="fr-btns-group fr-btns-group--inline-md">
+    <li><%= f.dsfr_submit t(".submit") %></li>
+    <li><%= link_to t(".cancel"), abonnement_path(settings.subscription.id), class: "fr-btn fr-btn--secondary" %></li>
+  </ul>
+<% end %>

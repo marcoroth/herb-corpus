@@ -1,0 +1,54 @@
+<%# locals: (conversation:, alone:, error: nil) %>
+<%# The notice above the reply field of a conversation nobody else reads
+    (Conversation#state_for is 'alone' for the reader, asked once by the caller and
+    handed in as `alone`): who left (or a line that names nobody), that somebody has
+    to be added, and "Person hinzufügen", which asks for the participants panel as
+    "+ Person" of the head does. Empty while somebody else reads the conversation or
+    an invitation into it runs.
+
+    A frame of its own, drawn again by every answer that brings a change of the
+    people (_audience_updates, from somebody else; _head_updates, from the reader's
+    own head). The reply field is never drawn again by those answers (its draft
+    stays): conversation-head reads `data-alone-state` of each new frame and locks or
+    opens the field. Without a script the field stays as it was drawn and a reply
+    is refused by Actors::PostToConversation with its text kept.
+
+    The link leaves any frame (_top) and asks for a stream: the panel comes into the
+    head of this opening, the address stays. Without a script it is the panel on a
+    page of its own. Full keys.
+
+    Under it, while the reader is alone and an admin's proposal stands
+    (Conversation#successor_proposal_for), the proposal: its mark, who proposes
+    whom and that the candidate then reads the whole history, "Zustimmen" and
+    "Ablehnen" (Organisations::ConversationSuccessorProposalsController, into this
+    opening). `error`: why a decision was refused, said whatever the state is now. %>
+<%= turbo_frame_tag dom_id(conversation, :alone), data: { conversation_head_target: 'alone', alone_state: (alone ? 'alone' : 'open') } do %>
+  <% if alone %>
+    <div class="inbox-lane-notice mb-3" data-conversation-alone>
+      <p class="inbox-lane-notice__title"><%= conversation_alone_title(conversation) %></p>
+      <p class="inbox-lane-notice__body"><%= t('views.organisations.conversations.alone.add_someone') %></p>
+      <%= link_to t('views.organisations.conversations.head.add_person_label'),
+                  new_organisation_conversation_participant_path(current_organisation, conversation, conversation_view: conversation_view_token),
+                  class: 'inbox-lane-notice__link',
+                  data: { turbo_frame: '_top', turbo_stream: true, action: 'conversation-head#panelRequested',
+                          conversation_head_jump_param: true, conversation_alone_add: true } %>
+      <% if (proposal = conversation.successor_proposal_for(current_user, alone: true)) %>
+        <div class="mt-3 flex flex-wrap items-center gap-3 border-t border-divider py-2 text-xs text-body" data-conversation-successor-proposal="<%= proposal.id %>">
+          <span class="flex-shrink-0 rounded border border-cream-300 px-1.5 text-[9.5px] uppercase tracking-wider text-muted"><%= t('views.organisations.conversations.alone.successor.mark') %></span>
+          <span class="mr-auto"><%= conversation_successor_sentence(proposal) %></span>
+          <% { accept: accept_organisation_conversation_successor_proposal_path(current_organisation, conversation, proposal),
+               decline: decline_organisation_conversation_successor_proposal_path(current_organisation, conversation, proposal) }.each do |decision, path| %>
+            <%= button_to t("views.organisations.conversations.alone.successor.#{decision}"), path,
+                          method: :patch, params: { conversation_view: conversation_view_token },
+                          class: NeoFilterBarComponent::TEXT_ACTION_CLASSES,
+                          form: { class: 'inline', data: { turbo_frame: '_top', turbo_stream: true } },
+                          data: { conversation_successor_decision: decision } %>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+  <% if error %>
+    <p class="mb-3 text-sm text-red-700" role="alert" data-conversation-successor-error><%= error %></p>
+  <% end %>
+<% end %>
