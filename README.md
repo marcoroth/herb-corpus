@@ -9,10 +9,10 @@ Every application is pinned to an exact commit, so results are reproducible acro
 
 | Corpus | |
 | --- | --- |
-| Applications and engines | **388** |
-| `.erb`, `.rhtml` and `.herb` files in `erb/` | **46,372** from 319 apps |
+| Applications and engines | **391** |
+| `.erb`, `.rhtml` and `.herb` files in `erb/` | **46,234** from 320 apps |
 | Size of `erb/` | ~72 MB |
-| Excluded pending license review | 69 apps |
+| Excluded pending license review | 70 apps |
 
 <!-- corpus:stats:end -->
 
@@ -222,7 +222,7 @@ cannot make a comparison silently measure the same Herb twice.
 
 ### Herb
 
-**170 of 388** applications use Herb: `herb` 114, `@herb-tools/linter` 70, `@herb-tools/formatter` 41, `@herb-tools/language-server` 2, `.herb.yml` 127, `.herb/` 4.
+**173 of 391** applications use Herb: `herb` 117, `@herb-tools/linter` 70, `@herb-tools/formatter` 41, `@herb-tools/language-server` 2, `.herb.yml` 129, `.herb/` 4.
 
 | App | Component | Version | Dependency | Adopted |
 | --- | --- | --- | --- | --- |
@@ -334,6 +334,9 @@ cannot make a comparison silently measure the same Herb twice.
 | [convus_webapp](https://github.com/convus/convus_webapp/tree/1af9cde7050bc2655b2a67ba4464f2c86ccb21d5) | linter | * | explicit | [2026-04-23](https://github.com/convus/convus_webapp/commit/622c2128972ba583a89553e51eb44b06df07f648 "first seen in package.json") |
 |  | formatter | * | explicit | [2026-04-23](https://github.com/convus/convus_webapp/commit/622c2128972ba583a89553e51eb44b06df07f648 "first seen in package.json") |
 |  |  |  |  |  |
+| [course_reserves](https://github.com/sul-dlss/course_reserves/tree/92826ff2850fb6d18df26c751a369321272a9acb) | herb | 0.11.3 | explicit | [2026-12-15](https://github.com/sul-dlss/course_reserves/commit/0b22accb3fd019f3834163a6671ffb6e27ceb0c0 "first seen in Gemfile") |
+|  | .herb.yml | present | – | [2026-12-15](https://github.com/sul-dlss/course_reserves/commit/0b22accb3fd019f3834163a6671ffb6e27ceb0c0 "first seen in .herb.yml") |
+|  |  |  |  |  |
 | [cream](https://github.com/Entaina/cream/tree/811541a5af81976043b1d1958de31197380c95c3) | herb | 0.11.1 | explicit | [2026-07-28](https://github.com/Entaina/cream/commit/ef0d4096d0fff776b39e7462d581c33ed09bc0fa "first seen in Gemfile") |
 |  |  |  |  |  |
 | [crooz](https://github.com/fcatuhe/crooz/tree/d077794940b0875eee0df64b0a4feff1a03d62c9) | herb | 0.11.0 | explicit | [2026-01-26](https://github.com/fcatuhe/crooz/commit/6007b6204a572ba5d6e95247aa8f3b429c2084e8 "first seen in Gemfile") |
@@ -359,7 +362,10 @@ cannot make a comparison silently measure the same Herb twice.
 |  |  |  |  |  |
 | [e621ng](https://github.com/e621ng/e621ng/tree/aa1d60321ed67fc19db828dcc46a90c1781968b9) | herb | 0.11.2 | transitive | [2026-11-06](https://github.com/e621ng/e621ng/commit/2f94589ec2c0af713f405cec3dbd3c43a9c1f548 "first seen in Gemfile.lock") |
 |  |  |  |  |  |
-| [easel-back](https://github.com/asip/easel-back/tree/1764366b8aa0160b8db9cfd3efee6767ffecc133) | herb | 0.11.3 | explicit | [2026-12-14](https://github.com/asip/easel-back/commit/32638840cca2b59432c29af50f0d945693fb9c61 "first seen in Gemfile") |
+| [earthworks](https://github.com/sul-dlss/earthworks/tree/8489b74ba38dd6d2347ade5697939d2b63041748) | herb | 0.11.3 | explicit | [2026-12-15](https://github.com/sul-dlss/earthworks/commit/8489b74ba38dd6d2347ade5697939d2b63041748 "first seen in Gemfile") |
+|  | .herb.yml | present | – | [2026-12-15](https://github.com/sul-dlss/earthworks/commit/8489b74ba38dd6d2347ade5697939d2b63041748 "first seen in .herb.yml") |
+|  |  |  |  |  |
+| [easel-back](https://github.com/asip/easel-back/tree/32638840cca2b59432c29af50f0d945693fb9c61) | herb | 0.11.3 | explicit | [2026-12-14](https://github.com/asip/easel-back/commit/32638840cca2b59432c29af50f0d945693fb9c61 "first seen in Gemfile") |
 |  | .herb.yml | 0.11.3 | – | [2026-12-14](https://github.com/asip/easel-back/commit/32638840cca2b59432c29af50f0d945693fb9c61 "first seen in .herb.yml") |
 |  |  |  |  |  |
 | [easel-legacy](https://github.com/asip/easel-legacy/tree/4b057c1e4b9df84ff714eecbcfe840f3383162d0) | herb | 0.11.3 | explicit | [2026-12-14](https://github.com/asip/easel-legacy/commit/bfa9c054f210520863150f81becb85e84bc88e32 "first seen in Gemfile") |
@@ -684,7 +690,10 @@ cannot make a comparison silently measure the same Herb twice.
 | [spotlight](https://github.com/projectblacklight/spotlight/tree/431c519375365613dd2f6e5e85ae4b8fff5d6b16) | linter | ^0.11.2 | explicit | [2026-11-19](https://github.com/projectblacklight/spotlight/commit/a11580b2f6fc85ac434fdf6ef6656470ead23477 "first seen in package.json") |
 |  | .herb.yml | 0.11.2 | – | [2026-11-19](https://github.com/projectblacklight/spotlight/commit/a11580b2f6fc85ac434fdf6ef6656470ead23477 "first seen in .herb.yml") |
 |  |  |  |  |  |
-| [sul-requests](https://github.com/sul-dlss/sul-requests/tree/aac8bedb4b7f5a2c9a25cd25a5267a194e381e94) | herb | 0.11.3 | explicit | [2026-02-10](https://github.com/sul-dlss/sul-requests/commit/09471f0a37184412ca29675b4e2cea17b19bfbba "first seen in Gemfile") |
+| [sul-embed](https://github.com/sul-dlss/sul-embed/tree/de8c2eb5b5f2dd8a5d40798514ea4103bedd1ad0) | herb | 0.11.3 | explicit | [2026-12-15](https://github.com/sul-dlss/sul-embed/commit/6b5fb201a117911feee1a690620ed4c621f0a659 "first seen in Gemfile") |
+|  | .herb.yml | present | – | [2026-12-15](https://github.com/sul-dlss/sul-embed/commit/6b5fb201a117911feee1a690620ed4c621f0a659 "first seen in .herb.yml") |
+|  |  |  |  |  |
+| [sul-requests](https://github.com/sul-dlss/sul-requests/tree/9ac4b6896af769d3db75570aee1abc2fc8975448) | herb | 0.11.3 | explicit | [2026-02-10](https://github.com/sul-dlss/sul-requests/commit/09471f0a37184412ca29675b4e2cea17b19bfbba "first seen in Gemfile") |
 |  | .herb.yml | present | – | [2026-04-28](https://github.com/sul-dlss/sul-requests/commit/7d3e6eb0d1745383f9e32f707815b5506330f209 "first seen in .herb.yml") |
 |  |  |  |  |  |
 | [t27ducksite](https://github.com/t27duck/t27ducksite/tree/6c709d36192f6fb9add3d39b9d6db0f1dbb3f786) | herb | 0.11.3 | transitive | [2025-11-12](https://github.com/t27duck/t27ducksite/commit/1456b7668aa75c5dc1a655cc0778526c6e74e83e "first seen in Gemfile.lock") |
@@ -756,7 +765,7 @@ cannot make a comparison silently measure the same Herb twice.
 
 ### ReActionView
 
-**31 of 388** applications use ReActionView: `reactionview` 31.
+**31 of 391** applications use ReActionView: `reactionview` 31.
 
 | App | Component | Version | Dependency | Adopted |
 | --- | --- | --- | --- | --- |
@@ -828,21 +837,21 @@ cannot make a comparison silently measure the same Herb twice.
 xychart
   title "Cumulative adoption, by project"
   x-axis ["2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]
-  y-axis "Apps" 0 --> 171
-  line [3, 8, 16, 24, 36, 49, 57, 68, 84, 95, 107, 115, 129, 137, 143, 156, 163, 170]
+  y-axis "Apps" 0 --> 174
+  line [3, 8, 16, 24, 36, 49, 57, 68, 84, 95, 107, 115, 129, 137, 143, 156, 163, 173]
   line [0, 0, 6, 10, 17, 17, 18, 19, 21, 22, 22, 24, 25, 27, 28, 29, 31, 31]
 ```
 
-Herb 170 · ReActionView 31
+Herb 173 · ReActionView 31
 
 ### Herb releases in use
 
 ```mermaid
 pie showData
-  title Herb releases across 111 apps
-  "0.11.3" : 41
-  "0.11.2" : 26
-  "0.11.1" : 14
+  title Herb releases across 114 apps
+  "0.11.3" : 36
+  "0.11.2" : 33
+  "0.11.1" : 15
   "0.11.0" : 8
   "0.10.4" : 1
   "0.10.3" : 7
@@ -856,7 +865,7 @@ pie showData
 
 ### How the config is used
 
-Of the 120 Herb configs, the sections people set are `linter` (114), `formatter` (106), `version` (96), `files` (43), `framework` (35), `template_engine` (7), `engine` (6).
+Of the 122 Herb configs, the sections people set are `linter` (116), `formatter` (106), `version` (95), `files` (43), `framework` (35), `template_engine` (7), `engine` (6).
 
 `formatter.maxLineLength`: **80** (70), **120** (21), **100** (2), **110** (1), **400** (1)
 `formatter.indentWidth`: **2** (95)
@@ -867,9 +876,9 @@ The linter rules most often adjusted:
 
 | Rule | Disabled | Tuned |
 | --- | ---: | ---: |
-| `erb-no-instance-variables-in-partials` | 20 | 4 |
-| `html-require-script-nonce` | 17 | 4 |
-| `erb-no-unsafe-raw` | 10 | 6 |
+| `erb-no-instance-variables-in-partials` | 21 | 4 |
+| `html-require-script-nonce` | 20 | 4 |
+| `erb-no-unsafe-raw` | 9 | 6 |
 | `erb-no-unused-expressions` | 11 | 4 |
 | `erb-no-interpolated-class-names` | 12 | 2 |
 | `actionview-no-silent-helper` | 11 | 3 |
@@ -892,7 +901,7 @@ the commit that removed it.
 
 ### erb_lint
 
-**45 of 388** applications use `erb_lint` directly. 8 dropped it and now use Herb, and 28 run both.
+**45 of 391** applications use `erb_lint` directly. 8 dropped it and now use Herb, and 28 run both.
 
 > History could not be searched in 97 repositories, so the dropped and migrated counts are lower bounds.
 
@@ -1013,7 +1022,7 @@ the commit that removed it.
 
 ### better_html
 
-**8 of 388** applications use `better_html` directly. 4 dropped it and now use Herb, and 5 run both.
+**8 of 391** applications use `better_html` directly. 4 dropped it and now use Herb, and 5 run both.
 
 > History could not be searched in 100 repositories, so the dropped and migrated counts are lower bounds.
 
@@ -1052,7 +1061,7 @@ the commit that removed it.
 
 ### erb-formatter
 
-**4 of 388** applications use `erb-formatter` directly. 7 dropped it and now use Herb, and 3 run both.
+**4 of 391** applications use `erb-formatter` directly. 7 dropped it and now use Herb, and 3 run both.
 
 > History could not be searched in 97 repositories, so the dropped and migrated counts are lower bounds.
 
