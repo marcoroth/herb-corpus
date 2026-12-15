@@ -5,6 +5,9 @@
     ?conversation=<id>, which also works without a script), and the open row is
     marked as every list with a lane marks it (.selected-row). On a phone there
     is no lane: the link leads to the page of the conversation.
+    In the handover list (?handover=1, conversation_rows_handover?) the row ends
+    with "Übergeben …", and on a phone its link asks the page with the
+    participants panel open (conversation_phone_path).
 
     ONE row for the list of an organisation and for the list above the
     organisations (all_conversations/_list). conversation: what a list names of
@@ -21,7 +24,8 @@
     The unread count is the person's own inbox row about this conversation (the
     rule of the inbox); the dot before the name says the same to the eye, the
     hidden text to a screen reader. The line under the name is the newest
-    message with who wrote it (last_message: the conversation's
+    message with who wrote it, or how many files it has where it has no text
+    (last_message: the conversation's
     Conversations::LastMessages::Line, read once for the whole page, nil without
     a message). The id is the target of the read's answer, which draws this row
     again inside the list that asked (read.turbo_stream.erb). %>
@@ -29,15 +33,19 @@
 <% people = conversation_people_names(conversation) %>
 <% preview_time = last_message&.created_at || conversation.last_post_at %>
 <% mobile = viewport_mode == 'mobile' %>
-<% last_line = last_message && conversation_last_line(text: last_message.text, author: last_message.author, own: last_message.own) %>
+<% last_line = last_message && conversation_last_line(text: last_message.text, author: last_message.author, own: last_message.own,
+                                                     files_count: last_message.files_count,
+                                                     withdrawn_files_count: last_message.withdrawn_files_count,
+                                                     organisation_id: conversation_organisation_id(conversation)) %>
 <% context = [(tag.span(organisation.name, data: { conversation_organisation: true }) if organisation),
               (people if conversation.title.present? && people.present?)].compact %>
 <li id="conversation_row_<%= conversation.id %>" data-conversation-row="<%= conversation.id %>" <%= 'data-unread' if unread.positive? %>>
-  <%= link_to (mobile ? organisation_conversation_path(organisation || current_organisation, conversation, viewport: 'mobile') : conversation_in_list_path(conversation)),
+  <%= link_to (mobile ? conversation_phone_path(conversation, organisation || current_organisation) : conversation_in_list_path(conversation)),
               class: class_names('people-row', 'selected-row': open),
               data: (conversation_row_data(conversation) unless mobile),
               aria: { label: [t('views.organisations.conversations.index.open', name: name), organisation&.name,
-                              (t('views.organisations.conversations.index.unread_label', count: unread) if unread.positive?)].compact.join(', ') } do %>
+                              (t('views.organisations.conversations.index.unread_label', count: unread) if unread.positive?),
+                              (t('views.organisations.conversations.handover.action') if conversation_rows_handover?)].compact.join(', ') } do %>
     <span class="w-2 flex-none" aria-hidden="true">
       <% if unread.positive? %><span class="block h-2 w-2 rounded-full bg-ink" data-conversation-dot></span><% end %>
     </span>
@@ -54,5 +62,8 @@
       <span class="flex-none text-xs font-semibold text-heading" data-conversation-unread><%= t('views.organisations.conversations.index.unread', count: unread) %></span>
     <% end %>
     <time class="people-row__last" datetime="<%= preview_time.iso8601 %>"><%= l(preview_time, format: :stamp) %></time>
+    <% if conversation_rows_handover? %>
+      <span class="flex-none text-xs font-semibold text-heading underline" data-handover-action><%= t('views.organisations.conversations.handover.action') %></span>
+    <% end %>
   <% end %>
 </li>

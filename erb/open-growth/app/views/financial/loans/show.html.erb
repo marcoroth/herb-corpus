@@ -16,8 +16,10 @@
       <% elsif @loan.lifecycle_status == "paid" %>
         <%= button_to "Reopen loan", status_finance_loan_path(@loan), method: :patch, params: { lifecycle_status: "active" }, class: "rounded-md border border-border px-3 py-2 text-sm font-medium", form: { data: { turbo_confirm: "Reopen this loan? Its existing schedule and accounting records stay unchanged." } } %>
       <% end %>
-      <% if @loan.lifecycle_status == "active" && (@loan.entries.where(entry_type: "loan_disbursement").exists? || @loan.funding_sources.exists?) %>
-        <%= render Ui::ButtonComponent.new(href: disbursement_finance_loan_path(@loan), label: "Undo disbursement", variant: :destructive, method: :delete, data: { turbo_confirm: "Undo this disbursement? The actual payout, fee charge, and borrowed funding source will be deleted. Installment payments must be undone first." }) %>
+      <% if @loan.lifecycle_status == "active" && @loan.activation_expense_entry_id? %>
+        <%= render Ui::ButtonComponent.new(href: disbursement_finance_loan_path(@loan), label: "Undo activation", variant: :destructive, method: :delete, data: { turbo_confirm: "Undo this activation? The linked bill expense will remain in the ledger and be detached from this loan. Installment payments must be undone first." }) %>
+      <% elsif @loan.lifecycle_status == "active" && (@loan.entries.where(entry_type: "loan_disbursement").exists? || @loan.funding_sources.exists?) %>
+        <%= render Ui::ButtonComponent.new(href: disbursement_finance_loan_path(@loan), label: "Undo disbursement", variant: :destructive, method: :delete, data: { turbo_confirm: "Undo this disbursement? The actual payout and any associated fee or borrowed funding source will be deleted. Installment payments must be undone first." }) %>
       <% elsif @loan.entries.empty? && @loan.funding_sources.empty? %>
         <%= render Ui::ButtonComponent.new(href: finance_loan_path(@loan), label: "Delete loan", variant: :destructive, method: :delete, data: { turbo_confirm: "Delete this loan and its unused schedule? Planned installments must be deleted first." }) %>
       <% end %>
@@ -39,14 +41,42 @@
   </div>
 
   <% if @loan.lifecycle_status == "simulated" %>
-    <section class="rounded-xl border border-border bg-card p-5">
-      <h2 class="font-semibold">Activate and disburse</h2>
-      <p class="mt-1 text-sm text-muted-foreground">Activation records the net payout to the destination and the withdrawal / transfer fee as a separate charge to the loan liability. Configure one liability and one destination before activating.</p>
-      <p class="mt-1 text-sm">Gross principal <%= number_to_currency(@loan.principal_amount) %> · Fee <%= number_to_currency(@loan.disbursement_fee_amount) %> · Net payout <%= number_to_currency(@loan.net_disbursement_amount) %></p>
-      <%= form_with url: activate_finance_loan_path(@loan), method: :post, class: "mt-4 flex flex-wrap items-end gap-2" do %>
-        <label class="min-w-56 space-y-1 text-sm">Financial plan<%= render Ui::SelectComponent.new(name: "plan_id", options: @plans.map { |plan| [ plan.name, plan.id ] }, include_blank: "Select plan", required: true) %></label>
-        <%= render Ui::ButtonComponent.new(label: "Activate loan", type: "submit") %>
-      <% end %>
+    <section class="space-y-5 rounded-xl border border-border bg-card p-5">
+      <h2 class="font-semibold">Activate loan</h2>
+      <p class="text-sm text-muted-foreground">Choose how the lender provided the money. Each option records the debt once.</p>
+
+      <div>
+        <h3 class="text-sm font-semibold">Money sent to an account or another liability</h3>
+        <p class="text-xs text-muted-foreground">Configure the loan liability and one destination first.</p>
+        <% if @loan.disbursement_fee_amount.positive? %>
+          <p class="mt-1 text-sm">Gross principal <%= number_to_currency(@loan.principal_amount) %> · Fee <%= number_to_currency(@loan.disbursement_fee_amount) %> · Net payout <%= number_to_currency(@loan.net_disbursement_amount) %></p>
+          <p class="text-xs text-muted-foreground">The fee is recorded as a separate charge to the loan liability.</p>
+        <% end %>
+        <%= form_with url: activate_finance_loan_path(@loan), method: :post, class: "mt-3 flex flex-wrap items-end gap-2" do %>
+          <label class="min-w-56 space-y-1 text-sm">Financial plan (optional)<%= render Ui::SelectComponent.new(name: "plan_id", options: @plans.map { |plan| [ plan.name, plan.id ] }, include_blank: "No plan") %></label>
+          <label class="space-y-1 text-sm">Date received<%= render Ui::InputComponent.new(name: "entry_date", value: Date.current, type: "date", required: true) %></label>
+          <%= render Ui::ButtonComponent.new(label: "Activate with disbursement", type: "submit") %>
+        <% end %>
+      </div>
+
+      <div class="border-t border-border pt-4">
+        <h3 class="text-sm font-semibold">Loan paid a bill directly</h3>
+        <p class="text-xs text-muted-foreground">Use the loan liability for the bill. No account receives cash. The bill amount must equal the loan principal.</p>
+        <% if @eligible_expenses.any? %>
+          <%= form_with url: activate_finance_loan_path(@loan), method: :post, class: "mt-3 flex flex-wrap items-end gap-2" do %>
+            <%= hidden_field_tag :activation_kind, "existing_expense" %>
+            <label class="min-w-64 space-y-1 text-sm">Already recorded bill<%= render Ui::SelectComponent.new(name: "expense_id", options: @eligible_expenses.map { |entry| [ "#{entry.description} — #{l(entry.entry_date)} — #{number_to_currency(entry.amount)}", entry.id ] }, include_blank: "Select expense", required: true) %></label>
+            <%= render Ui::ButtonComponent.new(label: "Link expense and activate", type: "submit") %>
+          <% end %>
+        <% end %>
+        <%= form_with url: activate_finance_loan_path(@loan), method: :post, class: "mt-3 flex flex-wrap items-end gap-2" do %>
+          <%= hidden_field_tag :activation_kind, "new_expense" %>
+          <label class="min-w-56 space-y-1 text-sm">Bill description<%= render Ui::InputComponent.new(name: "description", required: true) %></label>
+          <label class="min-w-56 space-y-1 text-sm">Category<%= render Ui::SelectComponent.new(name: "category_id", options: @categories.map { |category| [ category.selection_label, category.id ] }, include_blank: "Select category", required: true) %></label>
+          <label class="space-y-1 text-sm">Date paid<%= render Ui::InputComponent.new(name: "entry_date", value: Date.current, type: "date", required: true) %></label>
+          <%= render Ui::ButtonComponent.new(label: "Create expense and activate", type: "submit") %>
+        <% end %>
+      </div>
     </section>
   <% end %>
 

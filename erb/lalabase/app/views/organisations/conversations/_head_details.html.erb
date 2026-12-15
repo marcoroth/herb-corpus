@@ -1,0 +1,87 @@
+<%# locals: (conversation:, head:, open: nil, error: nil) %>
+<%# Below the name of an open conversation: who takes part, with "+ Person",
+    the project label (only for a reader who may see that project: the label is
+    a label and gives no right), the person's own marks (muted, archived), and
+    the two forms of the "···" (hidden until conversation-head opens one).
+
+    "+ Person" asks for the participants panel as a stream into this opening
+    (Organisations::ConversationParticipantsController#new); without a script
+    it is the page of that panel. Drawn again by the answer of every change
+    from the head (_head_updates), which hides the forms again, but the one a
+    refusal names (open), with why (error). A refusal without a form drawn to
+    show it at (mute and archive have none; the label's form is gone once the
+    label is hidden from the reader) says why below the marks. The people line
+    is also drawn again by the timeline answer that brings a change of the
+    people from somebody else (_audience_updates), and the person's own marks
+    by every answer that brings a message (_own_state_updates): a message
+    takes the conversation out of the archive. Ids are looked for inside the
+    opening only. Full keys. %>
+<% token = conversation_view_token %>
+<% form_error = error && (open == 'title' || (open == 'project' && head.label_changeable?)) %>
+<div id="conversation_details">
+  <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+    <span>
+      <span class="sr-only"><%= t('views.organisations.conversations.shared.people') %>:</span>
+      <span id="conversation_audience" data-conversation-people><%= conversation_audience(conversation) %></span>
+    </span>
+    <%= link_to new_organisation_conversation_participant_path(current_organisation, conversation, conversation_view: token),
+                class: 'conversation-head__add', aria: { label: t('views.organisations.conversations.head.add_person_label') },
+                data: { turbo_stream: true, action: 'conversation-head#panelRequested', conversation_add_person: true } do %>
+      <i class="bi bi-plus-lg" aria-hidden="true"></i><%= t('views.organisations.conversations.head.add_person') %>
+    <% end %>
+  </p>
+  <% if head.label_project %>
+    <p class="text-xs text-muted" data-conversation-project><%= t('views.organisations.conversations.shared.project_label', project: head.label_project.name) %></p>
+  <% end %>
+  <div id="conversation_marks">
+    <%= render 'organisations/conversations/own_marks', muted: head.muted, archived: head.archived %>
+  </div>
+  <% if error && !form_error %>
+    <p class="people-callout people-callout--danger" role="alert" data-conversation-head-error><%= error %></p>
+  <% end %>
+
+  <%= tag.div data: { conversation_head_target: 'form', conversation_head_form: 'title' }, hidden: open != 'title' do %>
+    <%= form_with url: organisation_conversation_path(current_organisation, conversation), method: :patch,
+                  scope: :conversation, class: 'conversation-head__form' do |form| %>
+      <%= hidden_field_tag :conversation_view, token, id: nil %>
+      <%= form.label :title, t('views.organisations.conversations.head.title_field'), for: "conversation_title_field_#{token}" %>
+      <%= form.text_field :title, id: "conversation_title_field_#{token}", value: conversation.title,
+                                  maxlength: Conversation::MAX_TITLE_LENGTH, class: 'people-input',
+                                  aria: { describedby: "conversation_title_hint_#{token}" } %>
+      <p id="conversation_title_hint_<%= token %>" class="text-xs text-muted"><%= t('views.organisations.conversations.new.conversation_title_hint') %></p>
+      <% if form_error && open == 'title' %>
+        <p class="people-callout people-callout--danger" role="alert" data-conversation-head-error><%= error %></p>
+      <% end %>
+      <div class="conversation-head__form-actions">
+        <button type="button" class="text-sm text-muted underline" data-action="conversation-head#cancel"><%= t('views.organisations.conversations.head.cancel') %></button>
+        <%= render Neo::Buttons::ButtonComponent.new(variant: :primary, size: :small, tag: :button, type: 'submit') do %>
+          <%= t('views.organisations.conversations.head.save') %>
+        <% end %>
+      </div>
+    <% end %>
+  <% end %>
+
+  <% if head.label_changeable? %>
+    <%= tag.div data: { conversation_head_target: 'form', conversation_head_form: 'project' }, hidden: open != 'project' do %>
+      <%= form_with url: organisation_conversation_path(current_organisation, conversation), method: :patch,
+                    scope: :conversation, class: 'conversation-head__form' do |form| %>
+        <%= hidden_field_tag :conversation_view, token, id: nil %>
+        <%= form.label :project_id, t('views.organisations.conversations.head.label_field'), for: "conversation_project_field_#{token}" %>
+        <%= form.select :project_id, options_for_select(head.label_options.map { |project| [conversation_label_option(project), project.id] }, head.label_project&.id),
+                        { include_blank: t('views.organisations.conversations.new.no_project') },
+                        id: "conversation_project_field_#{token}", class: 'people-input',
+                        aria: { describedby: "conversation_project_hint_#{token}" } %>
+        <p id="conversation_project_hint_<%= token %>" class="text-xs text-muted"><%= t('views.organisations.conversations.new.project_hint') %></p>
+        <% if form_error && open == 'project' %>
+          <p class="people-callout people-callout--danger" role="alert" data-conversation-head-error><%= error %></p>
+        <% end %>
+        <div class="conversation-head__form-actions">
+          <button type="button" class="text-sm text-muted underline" data-action="conversation-head#cancel"><%= t('views.organisations.conversations.head.cancel') %></button>
+          <%= render Neo::Buttons::ButtonComponent.new(variant: :primary, size: :small, tag: :button, type: 'submit') do %>
+            <%= t('views.organisations.conversations.head.save') %>
+          <% end %>
+        </div>
+      <% end %>
+    <% end %>
+  <% end %>
+</div>

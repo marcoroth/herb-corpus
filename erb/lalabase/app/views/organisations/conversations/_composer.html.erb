@@ -1,9 +1,12 @@
-<%# locals: (conversation:, seen_up_to:, after:, body:, error:, viewport_mode:) %>
+<%# locals: (conversation:, seen_up_to:, after:, body:, error:, viewport_mode:, alone: nil) %>
 <%# The reply field at the foot of a conversation. On a desk Enter sends and
     Shift+Enter is a new line (never while a character is being composed); on
     a phone Enter is a new line and the button sends. The button shows once
-    there is text. A reply that was refused comes back with its text and the
-    reason beside it.
+    there is text or a file. A reply may carry files (the "+" inside the field and
+    the list of what was chosen, message_files_controller.js), or be files alone. A reply
+    that was refused comes back with its text and the reason beside it, and
+    keeps its files: the answer draws the "+" with the key the form sent,
+    and the page keeps the one it holds (ConversationMessageFiles).
 
     Under the field stands the translate button (Neo::Translate::*, the form's
     second controller): the control in the row of "Senden", its line beside
@@ -11,11 +14,28 @@
 
     The form says which page it stands on (viewport): the answer to a reply
     draws this field again, from what the reply sent, and a phone's field
-    must come back as a phone's. %>
+    must come back as a phone's.
+
+    Locked while nobody else reads the conversation (Conversation#state_for):
+    a fieldset of the form, disabled, keeps the text and says why in the hint
+    line: both sentences stand in the markup and the fieldset's state picks one
+    (group-disabled; the two-signs rule). A refused reply says its reason above
+    the field, and the hint line leaves the reason out then. A disabled field takes no focus, so
+    the reason is read from the page, not from the field's description. `alone` as the page asked it (_conversation, which draws
+    the notice above by the same answer); the answers of a reply, sent or
+    refused, hand in nothing and it is asked here. conversation-head locks and
+    opens the fieldset when the notice is drawn again. %>
+<% alone = conversation.alone_for?(current_user) if alone.nil? %>
 <div id="conversation_composer">
   <%= form_with url: organisation_conversation_posts_path(current_organisation, conversation), scope: :post,
-                class: 'people-form',
-                data: { controller: 'neo-chat-composer neo-translate', action: 'submit->neo-translate#holdSubmit' } do |form| %>
+                class: 'people-form', multipart: true,
+                data: { controller: 'neo-chat-composer neo-translate message-files',
+                        action: ['submit->neo-translate#holdSubmit', 'submit->message-files#submit',
+                                 'turbo:submit-end->message-files#submitted', 'dragover->message-files#dragover',
+                                 'drop->message-files#drop', 'paste->message-files#paste',
+                                 'lane-draft:discard->message-files#discard',
+                                 'message-files:changed->neo-chat-composer#syncSend'].join(' ') } do |form| %>
+  <fieldset class="group flex min-w-0 flex-col gap-3.5" data-conversation-head-target="field" <%= 'disabled' if alone %>>
     <%= render 'organisations/conversations/shown', seen_up_to: seen_up_to, after: after %>
     <%= hidden_field_tag :viewport, viewport_mode, id: nil %>
     <%= hidden_field_tag :conversation_view, conversation_view_token, id: nil %>
@@ -28,14 +48,18 @@
       <%= form.label :body, t('views.organisations.conversations.composer.label'), for: 'conversation_reply', class: 'sr-only' %>
       <% actions = ['input->neo-chat-composer#autogrow', 'input->neo-translate#edited'] %>
       <% actions << 'keydown->neo-chat-composer#submitOnEnter' if conversation_enter_sends?(viewport_mode) %>
-      <%= form.text_area :body, id: 'conversation_reply', value: body, rows: (body.present? ? 2 : 1),
-                                placeholder: t('views.organisations.conversations.composer.placeholder'),
-                                class: 'people-input people-input--area',
-                                aria: { describedby: ['conversation-composer-hint', ('conversation-composer-error' if error.present?)].compact.join(' '),
-                                        invalid: (error.present? || nil) },
-                                data: { neo_chat_composer_target: 'field', neo_translate_target: 'field',
-                                        action: actions.join(' '), lane_draft: true } %>
+      <div class="relative">
+        <%= form.text_area :body, id: 'conversation_reply', value: body, rows: (body.present? ? 2 : 1),
+                                  placeholder: t('views.organisations.conversations.composer.placeholder'),
+                                  class: 'people-input people-input--area message-files-field',
+                                  aria: { describedby: ['conversation-composer-hint', ('conversation-composer-error' if error.present?)].compact.join(' '),
+                                          invalid: (error.present? || nil) },
+                                  data: { neo_chat_composer_target: 'field', neo_translate_target: 'field',
+                                          action: actions.join(' '), lane_draft: true } %>
+        <%= render 'organisations/conversations/message_files_button', scope: :post %>
+      </div>
     </div>
+    <%= render 'organisations/conversations/message_files_list', scope: :post %>
     <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
       <%= render Neo::Translate::ControlComponent.new(user: current_user) %>
       <%= render Neo::Buttons::ButtonComponent.new(variant: :primary, size: :medium, tag: :button, type: 'submit',
@@ -45,10 +69,14 @@
     </div>
     <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
       <%= render Neo::Translate::PanelComponent.new %>
-      <p id="conversation-composer-hint" class="text-xs text-muted">
+      <p id="conversation-composer-hint" class="text-xs text-muted group-disabled:hidden">
         <%= conversation_enter_sends?(viewport_mode) ? t('views.organisations.conversations.composer.hint_enter') : t('views.organisations.conversations.composer.hint_button') %>
       </p>
+      <% if error.blank? %>
+        <p class="hidden text-xs text-muted group-disabled:block" data-conversation-alone-hint><%= t('services.actors.conversations.alone') %></p>
+      <% end %>
     </div>
     <%= render Neo::Translate::SourceComponent.new(organisation: current_organisation, user: current_user) %>
+  </fieldset>
   <% end %>
 </div>

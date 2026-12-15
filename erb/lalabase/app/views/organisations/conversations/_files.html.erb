@@ -1,0 +1,95 @@
+<%# locals: (post:) %>
+<%# The files of a message, below its text in the order they were sent: an image
+    as a small picture, everything else as a line with its icon. Below them how
+    many were taken back, as a number: the name of a file that is gone stands
+    nowhere.
+
+    The files come loaded with the post (ConversationPost.with_files, through
+    Conversations::Timeline). Nothing here reads the bytes of one: the picture is
+    made when the browser asks for it, and an image that is not decoded answers
+    with a placeholder there. The tile keeps its size before the picture is
+    there, so a page does not jump while it loads.
+
+    Both addresses are the door of the conversation's files and nothing else, no
+    address of the storage (AttachmentsHelper#conversation_file_path). A file the
+    browser shows opens in a tab of its own; one it would only download is a
+    download from the start. The names may hold anything a person typed: each
+    stands in a <bdi>, so writing from right to left does not turn the line
+    around it, and files of one name say which of them they are.
+
+    Beside a file of the reader's own message stands the link that takes it back
+    (AttachmentsHelper#conversation_file_withdraw_link), a sibling of the links of
+    the file, never inside one. %>
+<% files = post.conversation_post_files.select { |file| file.file.attached? } %>
+<% marks = conversation_file_marks(files) %>
+<% own = post.user_id == current_user&.id %>
+<% focus = 'rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink' %>
+<% icon_link = "inline-flex h-6 w-6 shrink-0 items-center justify-center text-cream-600 hover:text-ink #{focus} " \
+               '[@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9' %>
+<div id="<%= dom_id(post, :files) %>" class="mt-2 flex flex-col gap-2">
+  <% if files.any? %>
+    <ul class="flex flex-wrap items-start gap-2" aria-label="<%= t('views.organisations.conversations.show.files.label') %>">
+      <% files.each do |file| %>
+        <% name = file.file.filename.to_s %>
+        <% mark = marks[file.id] %>
+        <% called = [name, mark].compact.join(', ') %>
+        <% size = number_to_human_size(file.file.byte_size, strip_insignificant_zeros: true) %>
+        <% original = conversation_file_path(post, file) %>
+        <% download = t('views.organisations.conversations.show.files.download', name: called) %>
+        <% opens = conversation_file_opens?(file) %>
+        <% if file.picture? %>
+          <li class="group/file w-40" data-conversation-file="picture">
+            <%= link_to original, **(opens ? { target: '_blank', rel: 'noopener' } : { download: name }), title: name, class: "block #{focus}",
+                                  aria: { label: opens ? t('views.organisations.conversations.show.files.open', name: called) : download } do %>
+              <%= image_tag conversation_file_path(post, file, preview: true), alt: '', width: 160, height: 128, loading: 'lazy', decoding: 'async',
+                                                                               class: 'block h-32 w-40 rounded-sm border border-cream-200 bg-cream-100 object-cover' %>
+            <% end %>
+            <div class="mt-1 flex items-start gap-1 text-xs">
+              <span class="min-w-0 flex-1">
+                <bdi class="line-clamp-2 text-heading [overflow-wrap:anywhere]" title="<%= name %>"><%= name %></bdi>
+                <span class="text-muted"><%= [mark, size].compact.join(' · ') %></span>
+              </span>
+              <%= link_to original, download: name, class: icon_link, title: download, aria: { label: download } do %>
+                <i class="bi bi-download" aria-hidden="true"></i>
+              <% end %>
+              <%= conversation_file_withdraw_link(post, file, called) if own %>
+            </div>
+          </li>
+        <% else %>
+          <%# The outer element takes the whole row, so a line never stands beside the pictures. %>
+          <li class="group/file w-full" data-conversation-file="row">
+            <div class="flex max-w-md items-start gap-2 rounded-sm border border-cream-200 px-2 py-1.5 text-sm">
+              <i class="bi <%= attachment_file_icon(file.file) %> mt-0.5 shrink-0 text-cream-600" aria-hidden="true"></i>
+              <% if opens %>
+                <span class="min-w-0 flex-1">
+                  <%= link_to original, target: '_blank', rel: 'noopener', class: "text-heading hover:underline [overflow-wrap:anywhere] #{focus}",
+                                        aria: { label: t('views.organisations.conversations.show.files.open', name: called) } do %>
+                    <bdi><%= name %></bdi>
+                  <% end %>
+                  <span class="block text-xs text-muted"><%= [mark, size].compact.join(' · ') %></span>
+                </span>
+                <%= link_to original, download: name, class: icon_link, title: download, aria: { label: download } do %>
+                  <i class="bi bi-download" aria-hidden="true"></i>
+                <% end %>
+              <% else %>
+                <%= link_to original, download: name, class: "group flex min-w-0 flex-1 items-start gap-2 #{focus}", aria: { label: download } do %>
+                  <span class="min-w-0 flex-1">
+                    <bdi class="text-heading group-hover:underline [overflow-wrap:anywhere]"><%= name %></bdi>
+                    <span class="block text-xs text-muted"><%= [mark, size].compact.join(' · ') %></span>
+                  </span>
+                  <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center text-cream-600 group-hover:text-ink [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9">
+                    <i class="bi bi-download" aria-hidden="true"></i>
+                  </span>
+                <% end %>
+              <% end %>
+              <%= conversation_file_withdraw_link(post, file, called) if own %>
+            </div>
+          </li>
+        <% end %>
+      <% end %>
+    </ul>
+  <% end %>
+  <% if post.withdrawn_files_count.positive? %>
+    <p class="text-xs text-muted" data-conversation-files-withdrawn><%= t('views.organisations.conversations.show.files.withdrawn', count: post.withdrawn_files_count) %></p>
+  <% end %>
+</div>
