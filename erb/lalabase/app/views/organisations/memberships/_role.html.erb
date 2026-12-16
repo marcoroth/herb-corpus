@@ -1,7 +1,32 @@
-<%= form_with model: [@current_organisation, membership], data: { action: 'change->membership-workspace#changeRole', turbo_frame: (membership.user_id == current_user.id ? '_top' : 'members_workspace') } do |form| %>
-  <% membership_list_params.each do |key, value| %><%= hidden_field_tag key, value %><% end %>
-  <%= form.select :role_id, options_for_select([[t('member_management.no_role'), '']] + @roles.map { |role| [membership_role_name(role), role.id] } + [[t('member_management.manage_roles'), '__manage__']], membership.role_id), {},
-        id: "membership_#{membership.id}_role_#{location}", class: 'members-role-select', 'aria-label': t('member_management.role_for', name: viewer_display_name(membership.user)),
-        data: { roles_url: organisation_roles_path(@current_organisation), previous_value: membership.role_id.to_s } %>
-  <noscript><button type="submit"><%= t('member_management.apply') %></button></noscript>
+<%# locals: (membership:, list_params:, frame:, last_admin:) %>
+<%= form_with model: [@current_organisation, membership],
+              data: { turbo_frame: frame, membership_draft: true, action: 'reset->membership-save#reset',
+                      discard_confirm: t('member_management.discard_role', name: viewer_display_name(membership.user)) } do |form| %>
+  <% list_params.each do |key, value| %><%= hidden_field_tag key, value, id: nil %><% end %>
+  <% role_id = "membership_#{membership.id}_role_panel" %>
+  <div class="members-setting">
+    <%= form.label :role_id, t('member_management.role'), for: role_id %>
+    <%= form.select :role_id, membership_role_options(membership, @roles), {},
+                    id: role_id, disabled: last_admin, class: 'people-input min-w-0 pr-7 disabled:opacity-60',
+                    'aria-describedby': 'membership-save-status membership-role-description membership-role-summary',
+                    data: { previous_value: membership.role_id.to_s, membership_save_target: 'role',
+                            action: 'change->membership-save#roleChanged' } %>
+  </div>
+  <p id="membership-role-description" class="pb-3 text-[13px] leading-relaxed text-muted empty:hidden"
+     data-membership-save-target="description"><%= membership.role&.description %></p>
+  <div id="membership-role-summary" class="text-[13px] leading-relaxed text-muted" aria-live="polite">
+    <p data-membership-save-target="summary"></p>
+    <p data-membership-save-target="adminWarning" hidden><%= t('member_management.grant_admin') %></p>
+    <div data-membership-save-target="pending" hidden>
+      <% if membership.user_id == current_user.id %><p><%= t('member_management.lose_admin') %></p><% end %>
+      <% unless membership.active? %><p><%= t('member_management.still_blocked') %></p><% end %>
+    </div>
+  </div>
+  <div data-membership-save-target="pending" hidden>
+    <div class="flex flex-wrap justify-end gap-2 pb-4 pe-1 pt-3">
+      <%= render Neo::Buttons::ButtonComponent.new(type: 'reset') do %><%= t('buttons.cancel') %><% end %>
+      <%= render Neo::Buttons::ButtonComponent.new(type: 'submit', variant: :primary) do %><%= t('member_management.apply_role') %><% end %>
+    </div>
+  </div>
+  <% unless last_admin %><noscript><button type="submit"><%= t('member_management.apply_role') %></button></noscript><% end %>
 <% end %>

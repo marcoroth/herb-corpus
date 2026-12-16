@@ -16,7 +16,7 @@
 <div class="relative" data-time-session-bulk-group
      data-controller="ticket-group" data-ticket-group-expanded-value="<%= expand_all %>"
      data-ticket-group-key-value="<%= row[:key].join('|') %>">
-  <div class="group flex cursor-pointer items-start gap-3.5 border-b border-cream-200 px-[var(--row-inset)] py-2.5 transition-colors hover:bg-cream-100"
+  <div class="time-row-columns group flex cursor-pointer items-start border-b border-cream-200 px-[var(--row-inset)] py-2.5 transition-colors hover:bg-cream-100"
        data-action="click->ticket-group#toggle">
     <%# Every column of the row shares ONE 24px line box, centred, the same one
         the bookings under it use. Measured on 30.08.2026 the centres sat between
@@ -43,55 +43,59 @@
       <%= render NeoTimeShareBarComponent.new(shares: row[:shares]) %>
     </span>
 
-    <span class="flex min-w-0 flex-1 items-start gap-2">
-      <%# ONE handle slot: the number, or the glyph where there is no number.
-          See SubjectPresentation#glyph_as_handle? for why. Right-aligned: a
-          left-aligned "#4" in a fixed box leaves the gap of the widest number
-          between itself and the title, on every short number. %>
-      <span class="w-9 shrink-0 text-right font-mono text-xs leading-6 text-cream-600">
-        <% if parts&.glyph_as_handle? %><i class="bi <%= parts.icon %>"></i><% elsif parts %><%= parts.reference %><% end %>
-      </span>
-      <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span class="truncate text-[15px] leading-6 text-cream-900">
-          <% if parts.nil? %>
-            <span class="italic text-cream-600"><%= t('views.time_sessions.billing_status.without_subject') %></span>
-          <% elsif policy(row[:subject].project).area_access?(parts.read_area, :read) %>
-            <%= link_to parts.title, parts.path, class: 'hover:text-cobalt-700 hover:underline',
-                        data: { turbo_frame: '_top', no_toggle: true } %>
-          <% else %>
-            <%= parts.title %>
+    <span class="time-row-summary flex min-w-0 flex-1 items-start gap-3.5">
+      <span class="flex min-w-0 flex-1 items-start gap-2">
+        <%# ONE handle slot: the number, or the glyph where there is no number.
+            See SubjectPresentation#glyph_as_handle? for why. Right-aligned: a
+            left-aligned "#4" in a fixed box leaves the gap of the widest number
+            between itself and the title, on every short number. %>
+        <span class="w-9 shrink-0 text-right font-mono text-xs leading-6 text-cream-600">
+          <% if parts&.glyph_as_handle? %><i class="bi <%= parts.icon %>"></i><% elsif parts %><%= parts.reference %><% end %>
+        </span>
+        <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span class="time-row-title truncate text-[15px] leading-6 text-cream-900">
+            <% if parts.nil? %>
+              <span class="italic text-cream-600"><%= t('views.time_sessions.billing_status.without_subject') %></span>
+            <% elsif policy(row[:subject].project).area_access?(parts.read_area, :read) %>
+              <%= link_to parts.title, parts.path, class: 'hover:text-cobalt-700 hover:underline',
+                          data: { turbo_frame: '_top', no_toggle: true } %>
+            <% else %>
+              <%= parts.title %>
+            <% end %>
+          </span>
+          <% if row[:hidden_minutes].positive? %>
+            <span class="text-[11px] text-cream-600">
+              <%= t('views.time_sessions.billing_status.hidden_note',
+                    shown: TimeSession.format_duration(row[:minutes]),
+                    total: TimeSession.format_duration(row[:total_minutes]),
+                    hidden: TimeSession.format_duration(row[:hidden_minutes])) %>
+            </span>
           <% end %>
         </span>
-        <% if row[:hidden_minutes].positive? %>
-          <span class="text-[11px] text-cream-600">
-            <%= t('views.time_sessions.billing_status.hidden_note',
-                  shown: TimeSession.format_duration(row[:minutes]),
-                  total: TimeSession.format_duration(row[:total_minutes]),
-                  hidden: TimeSession.format_duration(row[:hidden_minutes])) %>
+      </span>
+
+      <span class="time-row-meta">
+        <% if show_creator %>
+          <span class="w-[108px] shrink-0 truncate text-sm leading-6 text-cream-700">
+            <%= viewer_display_name(creators.first) if creators.one? %>
           </span>
         <% end %>
+
+        <%# The state in words, back in the row on 30.08.2026 after a design review of
+            the finished table: the mark alone carried the state, the count and the
+            uniformity at once, in 24 pixels, with no legend anywhere on the screen.
+            Nobody learns that code by using it. The word teaches it in passing.
+            The billing NAME stays on the bookings; this is the state, nothing else. %>
+        <span class="w-[104px] shrink-0 truncate text-xs leading-6 text-cream-600">
+          <%= time_billing_state_label(row[:state], percent: row[:percent]) %>
+        </span>
+
+        <%# The project in a column of its own rather than squeezed behind the title,
+            so it lines up and can be scanned. Always: this is the organisation's
+            list, and with a project filter the select says which one. %>
+        <span class="w-[110px] shrink-0 truncate text-xs leading-6 text-cream-600"><%= row[:project].name %></span>
       </span>
     </span>
-
-    <% if show_creator %>
-      <span class="w-[108px] shrink-0 truncate text-sm leading-6 text-cream-700">
-        <%= viewer_display_name(creators.first) if creators.one? %>
-      </span>
-    <% end %>
-
-    <%# The state in words, back in the row on 30.08.2026 after a design review of
-        the finished table: the mark alone carried the state, the count and the
-        uniformity at once, in 24 pixels, with no legend anywhere on the screen.
-        Nobody learns that code by using it. The word teaches it in passing.
-        The billing NAME stays on the bookings; this is the state, nothing else. %>
-    <span class="w-[104px] shrink-0 truncate text-xs leading-6 text-cream-600">
-      <%= time_billing_state_label(row[:state], percent: row[:percent]) %>
-    </span>
-
-    <%# The project in a column of its own rather than squeezed behind the title,
-        so it lines up and can be scanned. Always: this is the organisation's
-        list, and with a project filter the select says which one. %>
-    <span class="w-[110px] shrink-0 truncate text-xs leading-6 text-cream-600"><%= row[:project].name %></span>
 
     <%# The chevron alone. The count used to stand beside it as "2 Zeiten", which
         said again what the dots already say ("one" or "several") and cost the

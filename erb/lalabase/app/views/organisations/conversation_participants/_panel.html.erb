@@ -1,4 +1,4 @@
-<%# locals: (conversation:, people:, creator_id:, candidates:, error: nil) %>
+<%# locals: (conversation:, people:, creator_id:, candidates:, error: nil, invited: nil, invite_error: nil, invite_address: nil) %>
 <%# The participants panel of a conversation ("+ Person" in its head,
     Organisations::ConversationParticipantsController): who takes part, a way
     to remove each of them but the creator and oneself, and the form that
@@ -10,11 +10,26 @@
     on the page it leads back there, below a head conversation-head empties
     the panel instead.
 
+    Below it, where the reader may invite
+    (ConversationInvitationsHelper#conversation_address_invitable?: a
+    participant whose role takes a seat, never in the demo; "Erneut
+    einladen" of the waiting line asks the same), a second form for one e-mail address
+    (Organisations::ConversationInvitationsController#create): somebody
+    without an account, or one the reader does not see among the people
+    offered. Its sentence says what an invitation does: a membership as a
+    guest without projects, and the whole history once it is accepted. It
+    works without a script (an ordinary POST). After it was sent the panel
+    is drawn again: with the address just invited (`invited`) and the field
+    empty, or with why not (`invite_error`) and the address as it was typed
+    (`invite_address`). The reason is said also where the form is not drawn.
+
     Removing asks first (data-turbo-confirm on its form). No form stands inside
     another: the buttons that remove are forms of their own beside the form
-    that adds. Names in the reader's spelling. Full keys. %>
+    that adds and the form that invites. Names in the reader's spelling. Full
+    keys. %>
 <% token = conversation_view_token %>
 <% heading_id = "conversation_people_heading_#{token}" %>
+<% invitable = conversation_address_invitable?(conversation) %>
 <section class="conversation-people" aria-labelledby="<%= heading_id %>" data-conversation-people-panel>
   <div class="conversation-people__head">
     <h3 id="<%= heading_id %>" class="text-sm font-semibold text-heading"><%= t('views.organisations.conversation_participants.panel.title') %></h3>
@@ -70,5 +85,35 @@
     <% end %>
   <% else %>
     <p class="text-xs text-muted" data-conversation-no-candidates><%= t('views.organisations.conversation_participants.panel.no_candidates') %></p>
+  <% end %>
+
+  <% if invite_error && !invitable %>
+    <p class="people-callout people-callout--danger mt-3" role="alert" data-conversation-invite-error><%= invite_error %></p>
+  <% end %>
+  <% if invitable %>
+    <%= form_with url: organisation_conversation_invitations_path(current_organisation, conversation),
+                  scope: :invitation, class: 'conversation-head__form border-t border-cream-200 pt-3',
+                  data: { conversation_invite_form: true } do |form| %>
+      <%= hidden_field_tag :conversation_view, token, id: nil %>
+      <% if invited %>
+        <p class="people-callout" role="status" data-conversation-invited><%= t('views.organisations.conversation_participants.panel.invited', address: invited) %></p>
+      <% end %>
+      <% if invite_error %>
+        <p id="conversation_invite_error_<%= token %>" class="people-callout people-callout--danger" role="alert" data-conversation-invite-error><%= invite_error %></p>
+      <% end %>
+      <%= form.label :email, t('views.organisations.conversation_participants.panel.invite_label'), for: "conversation_invite_#{token}" %>
+      <%= form.email_field :email, value: invite_address.presence, id: "conversation_invite_#{token}", class: 'people-input',
+                           required: true, maxlength: Conversations::GuestInvitation::MAX_ADDRESS_LENGTH, autocomplete: 'off',
+                           aria: { describedby: ["conversation_invite_note_#{token}", ("conversation_invite_error_#{token}" if invite_error)].compact.join(' '),
+                                   invalid: (true if invite_error) } %>
+      <p id="conversation_invite_note_<%= token %>" class="text-xs text-muted" data-conversation-invite-hint>
+        <%= t('views.organisations.conversation_participants.panel.invite_note') %>
+      </p>
+      <div class="conversation-head__form-actions">
+        <%= render Neo::Buttons::ButtonComponent.new(variant: :secondary, size: :small, tag: :button, type: 'submit') do %>
+          <%= t('views.organisations.conversation_participants.panel.invite') %>
+        <% end %>
+      </div>
+    <% end %>
   <% end %>
 </section>

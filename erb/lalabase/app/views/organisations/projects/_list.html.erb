@@ -1,0 +1,104 @@
+<%# locals: (listing:) %>
+<%# The table of the projects page. Its rows are Projects::TableRowComponent in the
+    variant :projects_page (the row of the overview's widget, plus the pin in front of the
+    name and the dot for unread inbox rows), so both tables show and link a figure the same way.
+    The archived tab has a table of its own (_archived_table): what counts there is when a
+    project went and who sent it, not its figures.
+    The frame is the target of the search alone; everything inside it leaves it
+    (target _top): a name, a count and a column head are visits of a page, and the
+    pin's form is answered with streams.
+    A column head sorts all rows by its column, each in the direction that reads
+    naturally (a name from A, a number from the highest, a date from the newest:
+    Projects::Listing#sort_key); the one that sorts now says so with aria-current,
+    an arrow and a word. The head cells take the padding and the narrow-screen rule
+    of the row (CELL_PADDING, HIDDEN_WHEN_NARROW), so head and cells stay aligned. %>
+<% row_component = Projects::TableRowComponent %>
+<% padding = row_component::CELL_PADDING.fetch(:projects_page) %>
+<%# One entry per column, in the order of the row's cells. `sort` is the word of the
+    address (Projects::Listing::SORTS), `label` the key of the head's text. The two
+    columns a phone can do without hide on a narrow screen, as their cells do. %>
+<% columns = [
+     { sort: 'name',    label: 'project', align: 'text-start' },
+     { sort: 'open',    label: 'open',    align: 'text-end' },
+     { sort: 'overdue', label: 'overdue', align: 'text-end' }
+   ] %>
+<% if row_component.hours_column?(user: current_user, organisation: current_organisation) %>
+  <% columns << { sort: 'unbilled', label: 'unbilled', align: 'text-end', hide_when_narrow: true } %>
+<% end %>
+<% columns << { sort: 'activity', label: 'last_activity', align: 'text-end', hide_when_narrow: true } %>
+<turbo-frame id="<%= ProjectsListing::LIST_FRAME_ID %>" target="_top">
+  <% if listing.archived_tab? && listing.archived_projects.any? %>
+    <%= render 'organisations/projects/archived_table', projects: listing.archived_projects %>
+  <% elsif listing.rows.any? %>
+    <div class="overflow-x-auto">
+      <table class="list-table projects-table" data-projects-table>
+        <thead>
+          <tr>
+            <th scope="col" class="column-head projects-table__pin">
+              <span class="sr-only"><%= t('views.organisations.projects.index.pin_column') %></span>
+            </th>
+            <% columns.each do |column| %>
+              <% active = listing.sort == column[:sort] %>
+              <th scope="col"
+                  class="column-head <%= class_names('whitespace-nowrap', padding, column[:align],
+                                                     row_component::HIDDEN_WHEN_NARROW => column[:hide_when_narrow]) %>">
+                <%= link_to organisation_projects_path(current_organisation, listing.state_for('sort' => column[:sort])),
+                            class: "inline-flex items-center gap-0.5 hover:text-heading #{'text-heading' if active}",
+                            'aria-current': (active ? 'true' : nil), data: { projects_sort: column[:sort] } do %>
+                  <%= t("dashboard.briefing.sections.projects.table.#{column[:label]}") %>
+                  <% if active %><i class="bi bi-arrow-down-short" aria-hidden="true"></i><span class="sr-only"><%= t('views.organisations.projects.index.sorted') %></span><% end %>
+                <% end %>
+              </th>
+            <% end %>
+          </tr>
+        </thead>
+        <tbody>
+          <% listing.rows.each do |row| %>
+            <%= render row_component.new(
+                  row: row, organisation: current_organisation, user: current_user, variant: :projects_page,
+                  pinned: listing.pinned?(row),
+                  pin_form_params: listing.state.merge('list' => ProjectsListing::PIN_SOURCE)
+                ) %>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% elsif (hits_tab = listing.other_tab_with_hits) %>
+    <%# The search matches, only not in this tab (the search form keeps the tab):
+        no "nothing matches", but where the hits are. %>
+    <div class="people-empty" data-projects-empty="no-hits-in-tab">
+      <p class="people-empty__text width-text"><%= t('views.organisations.projects.index.no_hits_in_tab', query: listing.query) %></p>
+      <%= link_to t('views.organisations.projects.index.show_hits', count: listing.counts[hits_tab],
+                                                                    tab: t("views.organisations.projects.index.tabs.#{hits_tab}")),
+                  organisation_projects_path(current_organisation, listing.state_for('show' => hits_tab)),
+                  class: 'people-text-action' %>
+    </div>
+  <% elsif listing.query %>
+    <div class="people-empty" data-projects-empty="no-hits">
+      <p class="people-empty__title"><%= t('views.organisations.projects.index.no_hits_title', query: listing.query) %></p>
+      <p class="people-empty__text"><%= t('views.organisations.projects.index.no_hits_text') %></p>
+      <%= link_to t('views.organisations.projects.index.clear_search'),
+                  organisation_projects_path(current_organisation, listing.state_for('q' => nil)), class: 'people-text-action' %>
+    </div>
+  <% elsif !listing.any_project? && !listing.archived_tab? %>
+    <div class="people-empty" data-projects-empty="no-projects">
+      <i class="bi bi-grid people-empty__icon" aria-hidden="true"></i>
+      <p class="people-empty__title"><%= t('views.organisations.projects.index.empty_title') %></p>
+      <p class="people-empty__text width-text">
+        <%= t(policy(Project).create? ? 'views.organisations.projects.index.empty_text_create' : 'views.organisations.projects.index.empty_text') %>
+      </p>
+    </div>
+  <% else %>
+    <div class="people-empty" data-projects-empty="<%= listing.tab %>">
+      <p class="people-empty__text width-text"><%= t("views.organisations.projects.index.empty_tab.#{listing.tab}") %></p>
+    </div>
+  <% end %>
+  <%# The search reloads only this frame. The tabs carry the search in their
+      addresses and stand outside it, so they come along as a stream, INSIDE the
+      frame: after </turbo-frame> Turbo drops it (the idiom of "Personen"). %>
+  <% if turbo_frame_request_id == ProjectsListing::LIST_FRAME_ID %>
+    <%= turbo_stream.replace ProjectsListing::TABS_ID do %>
+      <%= render 'organisations/projects/tabs', listing: listing %>
+    <% end %>
+  <% end %>
+</turbo-frame>

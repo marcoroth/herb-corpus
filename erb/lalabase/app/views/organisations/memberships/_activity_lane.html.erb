@@ -1,0 +1,49 @@
+<%# locals: (membership:, history:) %>
+<% body = capture do %>
+  <p class="mt-4 flex flex-wrap items-baseline gap-x-1.5 text-xs text-muted">
+    <span><%= membership_role_name(membership.role) %></span>
+    <span aria-hidden="true">·</span><%= t(membership.active? ? 'member_management.active' : 'member_management.blocked') %>
+  </p>
+  <p class="mb-4 mt-1 text-xs text-muted">
+    <%= t('.last_login') %>
+    <% if (login = history.last_login) %>
+      <time class="ml-1 inline-block font-mono" datetime="<%= login.iso8601 %>"><%= l(login, format: :stamp) %></time>
+    <% else %><%= t('.never') %><% end %>
+  </p>
+  <details class="members-activity__tool" data-action="keydown.esc->membership-workspace#closeMenu">
+    <summary>
+      <i class="bi bi-bar-chart" aria-hidden="true"></i>
+      <%= t('.overview') %>
+      <i class="bi bi-chevron-down ml-auto text-xs" aria-hidden="true"></i>
+    </summary>
+    <dl class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5 pb-3 pt-1 text-[13px] text-muted">
+      <dt><%= t('.total') %></dt><dd><%= history.total %></dd>
+      <dt><%= t('.logins') %></dt><dd><%= history.logins %></dd>
+      <dt><%= t('.failed_logins') %></dt><dd><%= history.failed_logins %></dd>
+      <dt><%= t('.security') %></dt><dd><%= history.category_counts.fetch('security', 0) %></dd>
+    </dl>
+    <% if history.category_counts.any? %>
+      <h4 class="section-label text-muted"><%= t('.categories') %></h4>
+      <dl class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5 pb-3 pt-2 text-[13px] text-muted">
+        <% history.category_counts.each do |category, count| %>
+          <dt><%= t(".category.#{category}") %></dt><dd><%= count %></dd>
+        <% end %>
+      </dl>
+    <% end %>
+  </details>
+  <%= render 'activity_filters', history: history, membership: membership %>
+
+  <% if @pagy.count.positive? %>
+    <% @activities.group_by { |activity| activity.created_at.to_date }.each do |day, entries| %>
+      <h3 class="section-label mt-5 text-muted"><time datetime="<%= day.iso8601 %>"><%= l(day, format: :long) %></time></h3>
+      <ol class="divide-y divide-divider">
+        <%= render partial: 'activity', collection: entries %>
+      </ol>
+    <% end %>
+  <% else %>
+    <p class="py-8 text-center text-sm text-muted" role="status"><%= history.filtered? ? t('.no_matches') : t('.empty') %></p>
+  <% end %>
+<% end %>
+<% footer = render 'activity_pagination', pagy: @pagy if @pagy.count.positive? %>
+<%= render 'lane', membership: membership, css_class: 'members-activity', count: @pagy.count,
+                   close_label: t('.close'), body: body, footer: footer %>
