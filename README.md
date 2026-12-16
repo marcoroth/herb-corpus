@@ -9,8 +9,8 @@ Every application is pinned to an exact commit, so results are reproducible acro
 
 | Corpus | |
 | --- | --- |
-| Applications and engines | **394** |
-| `.erb`, `.rhtml` and `.herb` files in `erb/` | **46,632** from 322 apps |
+| Applications and engines | **395** |
+| `.erb`, `.rhtml` and `.herb` files in `erb/` | **46,685** from 323 apps |
 | Size of `erb/` | ~72 MB |
 | Excluded pending license review | 72 apps |
 
@@ -222,7 +222,7 @@ cannot make a comparison silently measure the same Herb twice.
 
 ### Herb
 
-**176 of 394** applications use Herb: `herb` 120, `@herb-tools/linter` 71, `@herb-tools/formatter` 41, `@herb-tools/language-server` 2, `.herb.yml` 131, `.herb/` 5.
+**177 of 395** applications use Herb: `herb` 121, `@herb-tools/linter` 71, `@herb-tools/formatter` 41, `@herb-tools/language-server` 2, `.herb.yml` 132, `.herb/` 5.
 
 | App | Component | Version | Dependency | Adopted |
 | --- | --- | --- | --- | --- |
@@ -512,6 +512,9 @@ cannot make a comparison silently measure the same Herb twice.
 |  | formatter | ^0.8.6 | explicit | [2025-12-30](https://github.com/ktomatematika/kontes-terbuka-v2/commit/db446f8386d4633f90b0573000e6f54f79473774 "first seen in package.json") |
 |  | .herb.yml | 0.8.6 | – | [2025-12-30](https://github.com/ktomatematika/kontes-terbuka-v2/commit/db446f8386d4633f90b0573000e6f54f79473774 "first seen in .herb.yml") |
 |  |  |  |  |  |
+| [library_hours_rails](https://github.com/sul-dlss/library_hours_rails/tree/1abe5c6dcb2325e7f3505af8d886d9d0a4e7ae71) | herb | 0.11.3 | explicit | [2026-12-15](https://github.com/sul-dlss/library_hours_rails/commit/e6e135f044857b1ac708132b05172eb69f06588e "first seen in Gemfile") |
+|  | .herb.yml | present | – | [2026-12-15](https://github.com/sul-dlss/library_hours_rails/commit/e6e135f044857b1ac708132b05172eb69f06588e "first seen in .herb.yml") |
+|  |  |  |  |  |
 | [Libreverse-Legacy](https://github.com/Libreverse/Libreverse-Legacy/tree/b6cb906bf77b5194dccbf41b59c4fb3b57ca7415) | herb | 0.10.2 | transitive | [2025-09-21](https://github.com/Libreverse/Libreverse-Legacy/commit/e9b546610c5f75201d879183714f7163f62e33c5 "first seen in Gemfile.lock") |
 |  |  |  |  |  |
 | [licketysplit](https://github.com/raghubetina/licketysplit/tree/653a98432b4e5fff2416c9dcc7931d8238522ece) | herb | 0.11.1 | explicit | [2025-11-16](https://github.com/raghubetina/licketysplit/commit/0397f780489185fcdc4101b4f23a88c98e685fdd "first seen in Gemfile") |
@@ -774,7 +777,7 @@ cannot make a comparison silently measure the same Herb twice.
 
 ### ReActionView
 
-**31 of 394** applications use ReActionView: `reactionview` 31.
+**31 of 395** applications use ReActionView: `reactionview` 31.
 
 | App | Component | Version | Dependency | Adopted |
 | --- | --- | --- | --- | --- |
@@ -846,19 +849,19 @@ cannot make a comparison silently measure the same Herb twice.
 xychart
   title "Cumulative adoption, by project"
   x-axis ["2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]
-  y-axis "Apps" 0 --> 177
-  line [3, 9, 17, 25, 38, 51, 59, 70, 86, 97, 110, 118, 132, 140, 146, 159, 166, 176]
+  y-axis "Apps" 0 --> 178
+  line [3, 9, 17, 25, 38, 51, 59, 70, 86, 97, 110, 118, 132, 140, 146, 159, 166, 177]
   line [0, 0, 6, 10, 17, 17, 18, 19, 21, 22, 22, 24, 25, 27, 28, 29, 31, 31]
 ```
 
-Herb 176 · ReActionView 31
+Herb 177 · ReActionView 31
 
 ### Herb releases in use
 
 ```mermaid
 pie showData
-  title Herb releases across 117 apps
-  "0.11.3" : 47
+  title Herb releases across 118 apps
+  "0.11.3" : 48
   "0.11.2" : 26
   "0.11.1" : 14
   "0.11.0" : 8
@@ -874,7 +877,7 @@ pie showData
 
 ### How the config is used
 
-Of the 124 Herb configs, the sections people set are `linter` (118), `formatter` (107), `version` (97), `files` (43), `framework` (37), `template_engine` (7), `engine` (6).
+Of the 125 Herb configs, the sections people set are `linter` (119), `formatter` (107), `version` (97), `files` (43), `framework` (37), `template_engine` (7), `engine` (6).
 
 `formatter.maxLineLength`: **80** (70), **120** (21), **100** (2), **110** (1), **400** (1)
 `formatter.indentWidth`: **2** (95)
@@ -886,9 +889,9 @@ The linter rules most often adjusted:
 | Rule | Disabled | Tuned |
 | --- | ---: | ---: |
 | `erb-no-instance-variables-in-partials` | 22 | 4 |
-| `html-require-script-nonce` | 20 | 4 |
+| `html-require-script-nonce` | 21 | 4 |
+| `erb-no-unused-expressions` | 12 | 4 |
 | `erb-no-unsafe-raw` | 10 | 6 |
-| `erb-no-unused-expressions` | 11 | 4 |
 | `erb-no-interpolated-class-names` | 12 | 2 |
 | `actionview-no-silent-helper` | 11 | 3 |
 | `html-anchor-require-href` | 8 | 6 |
@@ -910,7 +913,7 @@ the commit that removed it.
 
 ### erb_lint
 
-**48 of 394** applications use `erb_lint` directly. 8 dropped it and now use Herb, and 31 run both.
+**48 of 395** applications use `erb_lint` directly. 8 dropped it and now use Herb, and 31 run both.
 
 > History could not be searched in 97 repositories, so the dropped and migrated counts are lower bounds.
 
@@ -1037,7 +1040,7 @@ the commit that removed it.
 
 ### better_html
 
-**8 of 394** applications use `better_html` directly. 4 dropped it and now use Herb, and 5 run both.
+**8 of 395** applications use `better_html` directly. 4 dropped it and now use Herb, and 5 run both.
 
 > History could not be searched in 100 repositories, so the dropped and migrated counts are lower bounds.
 
@@ -1076,7 +1079,7 @@ the commit that removed it.
 
 ### erb-formatter
 
-**4 of 394** applications use `erb-formatter` directly. 7 dropped it and now use Herb, and 3 run both.
+**4 of 395** applications use `erb-formatter` directly. 7 dropped it and now use Herb, and 3 run both.
 
 > History could not be searched in 97 repositories, so the dropped and migrated counts are lower bounds.
 
