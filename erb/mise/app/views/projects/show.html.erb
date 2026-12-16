@@ -1,0 +1,72 @@
+<% title @project.title %>
+
+<div class="d-flex">
+  <div class="col me-4">
+    <% if can? :update, @project %>
+      <div class="h4 mt-4">
+        <%= react_component("EditInPlace", { field: 'title', value: @project.title, csrfToken: form_authenticity_token, uuid: @project.slug }) %>
+      </div>
+
+      <div>
+        <%= react_component("EditInPlace", { field: 'description', placeholder: 'Project description', value: @project.description, csrfToken: form_authenticity_token }) %>
+      </div>
+
+      <%= form_with(model: @project) do |form| %>
+        <div class="form-check my-3">
+          <label class="form-check-label">
+            <%= form.check_box :published, class: 'form-check-input', onChange: 'this.form.submit()' %>
+            Visible to public
+          </label>
+        </div>
+      <% end %>
+    <% else %>
+      <h1 class="h4 mt-4"><%= @project.title %></h1>
+
+      <div><%= @project.description %></div>
+    <% end %>
+
+    <h2 class="h3 mt-5 py-2 border-top">Recent workspace activity</h2>
+    <% if @project.workspaces.any? %>
+      <div class="row workspace-cards g-4">
+        <%= render partial: 'workspaces/card', collection: @project.workspaces.accessible_by(current_ability).limit(2), as: :workspace %>
+      </div>
+    <% else %>
+      <p class="fst-italic">There hasn't been any recent workspace activity in this project.</p>
+    <% end %>
+
+    <% favorites = current_user&.favorited_workspaces&.accessible_by(current_ability, :favorite) || [] %>
+
+    <% if favorites.any? %>
+      <h2 class="h3 mt-5 py-2 border-top">Favorite workspaces</h2>
+      <div class="row workspace-cards g-4">
+        <%= render partial: 'workspaces/card', collection: favorites, as: :workspace %>
+      </div>
+    <% end %>
+  </div>
+
+  <div class="col-3 border-start border-2 h-100">
+    <nav class="d-flex flex-column ms-4 align-items-start">
+      <h2 class="h4 mt-4">Collaboration</h2>
+
+      <% if can? :manage, @project.roles.build(name: 'viewer') %>
+        <%= react_component("CollaborationModal", { displayRoles: Settings.project_roles.excluding('viewer'), url: project_roles_url(@project), currentUser: current_user&.id, csrfToken: form_authenticity_token }) %>
+      <% else %>
+        <% Settings.project_roles.excluding('viewer').each do |role| %>
+          <% users = User.with_role(role.to_sym, @project) %>
+          <% if users.any? %>
+            <h3 class="h5"><%= role.capitalize.pluralize(users.count) %></h3>
+            <ul class="list-unstyled">
+              <% users.each do |user| %>
+                <li><%= user.uid %></li>
+              <% end %>
+            </ul>
+          <% end %>
+        <% end %>
+      <% end %>
+
+      <h2 class="h4 mt-4">Project actions</h2>
+      <%= link_to 'New workspace', project_workspaces_path(@project), method: :post, class: 'btn btn-outline-secondary my-2' if @project && can?(:add_to, @project) %>
+      <%= link_to 'Delete project', @project, method: :delete, data: { confirm: 'Are you sure?' }, class: 'btn btn-outline-danger my-2' if can? :delete, @project %>
+    </nav>
+  </div>
+</div>
