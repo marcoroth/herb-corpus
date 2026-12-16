@@ -10,7 +10,7 @@ Every application is pinned to an exact commit, so results are reproducible acro
 | Corpus | |
 | --- | --- |
 | Applications and engines | **400** |
-| `.erb`, `.rhtml` and `.herb` files in `erb/` | **46,781** from 325 apps |
+| `.erb`, `.rhtml` and `.herb` files in `erb/` | **46,847** from 326 apps |
 | Size of `erb/` | ~72 MB |
 | Excluded pending license review | 73 apps |
 
