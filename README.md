@@ -10,7 +10,7 @@ Every application is pinned to an exact commit, so results are reproducible acro
 | Corpus | |
 | --- | --- |
 | Applications and engines | **400** |
-| `.erb`, `.rhtml` and `.herb` files in `erb/` | **46,746** from 324 apps |
+| `.erb`, `.rhtml` and `.herb` files in `erb/` | **46,781** from 325 apps |
 | Size of `erb/` | ~72 MB |
 | Excluded pending license review | 73 apps |
 
@@ -915,7 +915,7 @@ the commit that removed it.
 
 **48 of 400** applications use `erb_lint` directly. 8 dropped it and now use Herb, and 31 run both.
 
-> History could not be searched in 100 repositories, so the dropped and migrated counts are lower bounds.
+> History could not be searched in 99 repositories, so the dropped and migrated counts are lower bounds.
 
 **Migrated to Herb** (8)
 
@@ -1042,7 +1042,7 @@ the commit that removed it.
 
 **8 of 400** applications use `better_html` directly. 4 dropped it and now use Herb, and 5 run both.
 
-> History could not be searched in 103 repositories, so the dropped and migrated counts are lower bounds.
+> History could not be searched in 102 repositories, so the dropped and migrated counts are lower bounds.
 
 **Migrated to Herb** (4)
 
@@ -1081,7 +1081,7 @@ the commit that removed it.
 
 **4 of 400** applications use `erb-formatter` directly. 7 dropped it and now use Herb, and 3 run both.
 
-> History could not be searched in 100 repositories, so the dropped and migrated counts are lower bounds.
+> History could not be searched in 99 repositories, so the dropped and migrated counts are lower bounds.
 
 **Migrated to Herb** (7)
 
