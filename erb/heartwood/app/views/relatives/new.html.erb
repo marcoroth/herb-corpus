@@ -1,0 +1,54 @@
+<%# Rendered in two contexts: the profile's inline "add_<relation>" frame, and the
+    tree's slide-over panel (Turbo-Frame: person-panel — a ghost node or a panel
+    button). In the panel the create forms target _top and carry return_to so a
+    successful add lands back on the tree with the new person in it. %>
+<% panel = request.headers["Turbo-Frame"] == "person-panel" %>
+<%= turbo_frame_tag(panel ? "person-panel" : "add_#{@relation}") do %>
+  <div class="relative-picker <%= "relative-picker--panel" if panel %>">
+    <p class="inline-title"><%= t("family.add_title", relation: t("family.relation_singular.#{@relation}")) %></p>
+    <% if panel %>
+      <p class="muted relative-picker-for"><%= t("trees.ghost_for", name: @person.display_name) %></p>
+    <% end %>
+
+    <%# 1) Find and link an existing person. Typing debounce-submits to #search,
+        which renders matches into the nested "relative_candidates" frame. %>
+    <%= form_with url: autocompletable_people_path, method: :get,
+          data: { controller: "autocomplete", turbo_frame: "relative_candidates" },
+          class: "combobox" do %>
+      <%= hidden_field_tag :person_id, @person.id %>
+      <%= hidden_field_tag :for, "relative" %>
+      <%= hidden_field_tag :relation, @relation %>
+      <%= hidden_field_tag :return_to, params[:return_to] %>
+      <%= search_field_tag :q, nil,
+            class: "input",
+            placeholder: t("family.combobox.placeholder"),
+            aria: { label: t("family.combobox.placeholder") },
+            autocomplete: "off",
+            data: { action: "input->autocomplete#search" } %>
+    <% end %>
+    <%= turbo_frame_tag "relative_candidates" %>
+
+    <p class="combobox-or"><span><%= t("family.combobox.or_new") %></span></p>
+
+    <%# 2) Or create a brand-new person. %>
+    <%= form_with model: @relative, url: person_relatives_path(@person), class: "form form--inline",
+          data: { turbo_frame: "_top", controller: "sex-guess" } do |f| %>
+      <%= hidden_field_tag :person_id, @person.id %>
+      <%= hidden_field_tag :for, "relative" %>
+      <%= hidden_field_tag :relation, @relation %>
+      <%= hidden_field_tag :return_to, params[:return_to] %>
+      <%= render "shared/errors", record: @relative if @relative.errors.any? %>
+      <%= render "people/name_fields", f: f %>
+      <label class="relative-picker__unnamed"><%= f.check_box :unnamed %> <%= Person.human_attribute_name(:unnamed) %></label>
+      <div class="actions">
+        <%= f.submit t("people.add"), class: "btn btn--primary" %>
+        <% if panel %>
+          <%= link_to t("forms.cancel"), person_panel_path(@person, return_to: params[:return_to]),
+                class: "btn btn--ghost", data: { turbo_frame: "person-panel" } %>
+        <% else %>
+          <%= link_to t("forms.cancel"), person_path(@person), class: "btn btn--ghost", data: { turbo_frame: "_top" } %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+<% end %>

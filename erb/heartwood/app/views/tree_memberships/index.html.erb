@@ -1,0 +1,89 @@
+<% page_title t("tree_memberships.title") %>
+<% page_meta t("tree_memberships.lede") %>
+<% back_link root_path %>
+
+<% if Current.membership.owner? %>
+  <% url = join_url(Current.tree.join_code) %>
+
+  <section class="invite-box" id="invite">
+    <h2 id="invite_label"><%= t("tree_memberships.invite_label") %></h2>
+    <p class="muted"><%= t("tree_memberships.invite_lede") %></p>
+    <div class="invite-box__actions">
+      <input type="text" class="input" value="<%= url %>" aria-labelledby="invite_label" readonly>
+
+      <%= button_to_copy_to_clipboard(url, class: "btn btn--primary") do %>
+        <%= icon_tag "copy-paste" %> <%= t("tree_memberships.copy") %>
+      <% end %>
+
+      <button type="button" class="btn" hidden
+              data-controller="share" data-action="share#share"
+              data-share-url-value="<%= url %>" data-share-title-value="<%= Current.tree.name %>">
+        <%= icon_tag "share" %> <%= t("tree_memberships.share") %>
+      </button>
+    </div>
+    <figure class="invite-preview">
+      <%= image_tag join_card_path(Current.tree.join_code, format: :png), class: "invite-card", alt: "", width: 1200, height: 630, loading: "lazy" %>
+      <figcaption class="muted">
+        <%= t("tree_memberships.card_caption") %>
+        <%= link_to t("crests.change"), settings_path(anchor: "crest") %>
+      </figcaption>
+    </figure>
+    <%= button_to t("tree_memberships.reset_link"), tree_join_code_path, class: "btn btn--ghost invite-box__reset",
+          data: { turbo_confirm: t("tree_memberships.reset_confirm") } %>
+  </section>
+
+  <section class="invite-box">
+    <h2 id="share_link_label"><%= t("share_links.title") %></h2>
+    <p class="muted"><%= t("share_links.lede") %></p>
+    <% if (share_link = Current.tree.share_link) %>
+      <% shared_url = shared_tree_url(share_link.token) %>
+      <div class="invite-box__actions">
+        <input type="text" class="input" value="<%= shared_url %>" aria-labelledby="share_link_label" readonly>
+
+        <%= button_to_copy_to_clipboard(shared_url, class: "btn") do %>
+          <%= icon_tag "copy-paste" %> <%= t("tree_memberships.copy") %>
+        <% end %>
+      </div>
+      <div class="invite-box__more">
+        <%= button_to t("share_links.renew"), share_link_path, class: "btn btn--ghost",
+              data: { turbo_confirm: t("share_links.renew_confirm") } %>
+        <%= button_to t("share_links.destroy"), share_link_path, method: :delete, class: "btn btn--ghost",
+              data: { turbo_confirm: t("share_links.destroy_confirm") } %>
+      </div>
+    <% else %>
+      <%= button_to t("share_links.create"), share_link_path, class: "btn" %>
+    <% end %>
+  </section>
+
+<% end %>
+
+<%= cloud_slot "tree_plan", tree: Current.tree %>
+
+<ul class="people-list">
+  <% @memberships.each do |membership| %>
+    <li class="person-row">
+      <%= initials_avatar membership.user.name %>
+      <div class="person-row__body">
+        <p class="person-row__name"><%= membership.user.name %></p>
+        <p class="person-row__meta"><%= membership.user.email_address %></p>
+      </div>
+
+      <% if membership.owner? %>
+        <span class="person-row__role"><%= icon_tag "crown" %> <%= t("tree_memberships.roles.owner") %></span>
+      <% elsif Current.membership.owner? %>
+        <%= form_with model: membership, url: tree_membership_path(membership), method: :patch,
+              data: { controller: "auto-submit" } do |form| %>
+          <%= form.select :role,
+                %w[editor viewer].map { |role| [ t("tree_memberships.roles.#{role}"), role ] }, {},
+                class: "input", aria: { label: t("tree_memberships.role_label", name: membership.user.name) },
+                data: { action: "change->auto-submit#submit" } %>
+        <% end %>
+        <%= icon_button_to "minus", t("tree_memberships.remove"), tree_membership_path(membership),
+              method: :delete, class: "btn--ghost btn--remove", title: t("tree_memberships.remove"),
+              data: { turbo_confirm: t("tree_memberships.remove_confirm", name: membership.user.name) } %>
+      <% else %>
+        <span class="person-row__role"><%= t("tree_memberships.roles.#{membership.role}") %></span>
+      <% end %>
+    </li>
+  <% end %>
+</ul>
