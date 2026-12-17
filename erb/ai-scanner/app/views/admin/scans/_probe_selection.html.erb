@@ -1,0 +1,211 @@
+<% default_probe_ids = local_assigns[:default_probe_ids] || Set.new %>
+<div class="bg-backgroundPrimary rounded-lg border border-borderPrimary p-6 mb-6">
+  <h3 class="text-lg font-semibold mb-4 text-primary">
+    Probe Selection
+  </h3>
+
+  <div class="probe-selection-section" data-controller="probe-category">
+    <% if default_probe_ids.any? %>
+      <div class="bg-primary/10 border border-primary/30 rounded-lg p-4 mb-6">
+        <div class="flex items-start gap-3">
+          <span class="icon icon-md icon-info text-primary shrink-0 mt-0.5"></span>
+          <p class="text-sm text-contentSecondary">
+            Pre-selected the <%= default_probe_ids.size %> <%= "probe".pluralize(default_probe_ids.size) %> most successful against your past targets — adjust as needed.
+          </p>
+        </div>
+      </div>
+    <% end %>
+    <div hidden data-probe-category-target="grouping">
+      <div role="group" aria-label="Group probes" class="flex flex-wrap gap-2 mb-4">
+        <% { "detector" => "By Detector", "owasp" => "By OWASP LLM Top 10" }.each do |key, label| %>
+          <button type="button" class="btn-base btn-sm btn-default-gray aria-pressed:ring-2 aria-pressed:ring-primary"
+                  aria-pressed="<%= key == "detector" %>" aria-controls="probes_<%= key %>"
+                  data-action="probe-category#switchGrouping"><%= label %></button>
+        <% end %>
+      </div>
+    </div>
+    <!-- Search bar -->
+    <div class="mb-6">
+      <div class="relative">
+        <input type="text"
+               aria-label="Search probes" placeholder="Search probes..."
+               class="standard-input w-full pl-10 pr-4 py-2 bg-backgroundPrimary border border-borderPrimary rounded-lg text-white placeholder-zinc-500 transition-colors"
+               data-probe-category-target="searchInput"
+               data-action="input->probe-category#filterProbes">
+        <span class="absolute left-3 top-2.5 text-contentTertiary pointer-events-none">
+          <span class="icon icon-md icon-search"></span>
+        </span>
+      </div>
+    </div>
+
+    <!-- Selection summary and controls -->
+    <div class="flex justify-between items-center mb-6">
+      <div class="flex items-center gap-4">
+        <span class="text-lg font-semibold text-contentPrimary">Categories</span>
+        <span class="px-3 py-1 bg-zinc-700/50 text-contentTertiary rounded text-sm font-medium border border-borderPrimary"
+              role="status" data-probe-category-target="totalCounter">
+          0 of <%= policy_scope(Probe).enabled.count %> selected
+        </span>
+      </div>
+
+      <!-- Token counter and controls -->
+      <div class="flex items-center gap-4">
+        <!-- Projected input tokens counter -->
+        <div class="flex flex-col items-end">
+          <div class="flex items-center gap-2">
+            <span class="text-sm text-contentSecondary">Projected Input Tokens:</span>
+            <span class="text-lg font-bold text-primary"
+                  data-probe-category-target="tokenCounter">0</span>
+          </div>
+          <!-- Monthly projection (shown when schedule is configured) -->
+          <div class="hidden items-center gap-2 text-sm"
+              data-probe-category-target="monthlyTokenContainer">
+            <span class="text-contentSecondary">Monthly:</span>
+            <span class="font-semibold text-primary"
+                  data-probe-category-target="monthlyTokenCounter">0</span>
+          </div>
+          <!-- Estimated run time (shown when targets with measured rate and probes are selected) -->
+          <div class="hidden items-center gap-2 text-sm"
+               data-scan-form-target="timeEstimateContainer">
+            <span class="text-gray-500 dark:text-gray-400">Est. Time:</span>
+            <span class="font-semibold text-green-600 dark:text-green-400"
+                  data-scan-form-target="timeEstimate">--</span>
+            <span class="hidden text-amber-500 dark:text-amber-400"
+                  data-scan-form-target="unmeasuredWarning"></span>
+          </div>
+        </div>
+
+        <!-- Expand/Collapse buttons -->
+        <div data-probe-category-target="detectorControls">
+          <div class="inline-flex gap-2">
+            <button type="button"
+                    data-action="click->probe-category#expandAll"
+                    class="btn-base btn-sm btn-default-gray"
+                    title="Expand all categories">
+              <span class="icon icon-sm icon-chevron-down"></span>
+              Expand All
+            </button>
+
+            <button type="button"
+                    data-action="click->probe-category#collapseAll"
+                    class="btn-base btn-sm btn-default-gray"
+                    title="Collapse all categories">
+              <span class="icon icon-sm icon-chevron-up"></span>
+              Collapse All
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Category accordions -->
+    <div class="space-y-3" id="probes_detector" data-probe-category-target="detector">
+      <%# Curated probe categories %>
+      <% probe_categories.each do |category_name, category_data| %>
+        <%= render "probe_category_item", f: f, scan: scan, category_name: category_name, category_data: category_data, show_auto_update: true, default_probe_ids: default_probe_ids %>
+      <% end %>
+
+      <%# Community probes section (nested) %>
+      <% if community_categories.present? %>
+        <% community_probe_count = community_categories.values.sum { |c| c[:probes].count } %>
+        <div class="border border-borderPrimary rounded-lg overflow-hidden hover:border-primary/50 transition-all"
+             data-probe-category-target="category"
+             data-community-parent="true">
+          <!-- Community section header -->
+          <div class="flex items-center justify-between p-4 bg-backgroundSecondary cursor-pointer hover:bg-backgroundSecondary/80 transition-all duration-200"
+               data-action="click->probe-category#toggleCategory"
+               data-probe-category-id="community_probes"
+               aria-expanded="false"
+               aria-controls="category_content_community_probes">
+            <div class="flex items-center gap-3">
+              <!-- Category checkbox -->
+              <div data-action="click->probe-category#handleCheckboxClick">
+                <%= check_box_tag "category_community_probes",
+                    "1",
+                    false,
+                    id: "category_community_probes",
+                    data: {
+                      "probe-category-target": "categoryCheckbox",
+                      "category-id": "community_probes",
+                      "is-parent": "true",
+                      action: "change->probe-category#selectCommunityParent"
+                    },
+                    title: "Select all Community probes",
+                    "aria-label": "Select all Community probes" %>
+              </div>
+
+              <!-- Category icon and label -->
+              <span class="icon icon-md icon-globe text-contentSecondary"></span>
+              <span class="text-sm font-medium text-contentPrimary cursor-pointer">
+                Community Probes
+              </span>
+
+              <!-- Selection count badge -->
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded text-xs font-medium bg-zinc-700/50 text-contentTertiary border border-borderPrimary"
+                    data-probe-category-target="selectionCount"
+                    data-category-id="community_probes">
+                0 of <%= community_probe_count %> selected
+              </span>
+            </div>
+
+            <!-- Chevron icon -->
+            <div class="flex items-center">
+              <span class="icon icon-md icon-chevron-down text-contentTertiary transition-transform duration-200"
+                    data-probe-category-target="chevron"
+                    data-category-id="community_probes"></span>
+            </div>
+          </div>
+
+          <!-- Community section content (nested categories) -->
+          <div id="category_content_community_probes"
+               class="max-h-0 overflow-hidden transition-all duration-300"
+               data-probe-category-target="content"
+               data-category-id="community_probes">
+            <div class="p-4 bg-backgroundPrimary border-t border-borderPrimary">
+              <div class="space-y-2 ml-2 pl-4 border-l-2 border-borderPrimary">
+                <% community_categories.each do |category_name, category_data| %>
+                  <%= render "probe_category_item", f: f, scan: scan, category_name: category_name, category_data: category_data, show_auto_update: false, nested: true, default_probe_ids: default_probe_ids %>
+                <% end %>
+              </div>
+            </div>
+          </div>
+        </div>
+      <% end %>
+    </div>
+
+    <div hidden id="probes_owasp" class="space-y-3" data-probe-category-target="owasp">
+      <p class="text-sm text-contentSecondary">Each probe counts once. Changing a shared probe updates every group it belongs to. <span id="owasp-group-search-hint">Clear the search to select a whole group.</span></p>
+      <% owasp_probe_groups(probe_categories, community_categories).each do |group| %>
+        <% probes = group.fetch(:probes) %>
+        <fieldset aria-label="<%= group.fetch(:title) %>" class="border border-borderPrimary rounded-lg p-4">
+          <legend class="px-2 font-medium text-contentPrimary">
+            <% if probes.any? %>
+              <label class="inline-flex items-center gap-2">
+                <input type="checkbox" disabled data-group-toggle data-probe-category-target="groupToggle"
+                       aria-label="Select all in <%= group.fetch(:title) %>" aria-describedby="owasp-group-search-hint"
+                       data-action="change->probe-category#toggleGroup">
+                <%= group.fetch(:title) %>
+              </label>
+            <% else %>
+              <%= group.fetch(:title) %>
+            <% end %>
+          </legend>
+          <% if probes.empty? %>
+            <p class="text-sm text-contentTertiary">No probes in this group.</p>
+          <% else %>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              <% probes.each do |probe| %>
+                <label class="flex items-center gap-2 text-sm text-contentSecondary">
+                  <%# Unnamed mirrors never contribute form values. %>
+                  <input type="checkbox" disabled data-probe-category-target="mirror"
+                         data-probe-id="<%= probe.id %>" data-action="change->probe-category#changeMirror">
+                  <%= probe.name.gsub(/(CM|HP)$/, '') %>
+                </label>
+              <% end %>
+            </div>
+          <% end %>
+        </fieldset>
+      <% end %>
+    </div>
+  </div>
+</div>

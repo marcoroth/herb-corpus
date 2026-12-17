@@ -1,0 +1,174 @@
+<%#
+  in_flight: the run has not been ingested yet, so probe_results is still empty and
+  every figure below would render as N/A, 0 / 0 and 0. Those are not partial results --
+  they are the absence of any -- and showing them in the identical layout a finished
+  report uses is what made an in-progress scan read as one that found nothing. Live
+  progress belongs to the progress card; this section says, once, that results arrive
+  at the end.
+%>
+<% in_flight = local_assigns.fetch(:in_flight, false) %>
+<% pending_marker = content_tag(:span, "Pending", class: "text-contentTertiary font-sans text-sm italic") %>
+<div class="bg-zinc-900 rounded-lg border border-zinc-700 p-4">
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <%# Left Column - Key Statistics %>
+    <div>
+      <h2 class="text-xl font-sans font-semibold text-primary tracking-wide mb-3">
+        Key Statistics
+      </h2>
+
+      <div class="space-y-2">
+        <div class="flex justify-between items-center">
+          <span class="text-contentSecondary font-sans text-sm">Duration</span>
+          <span class="text-white font-sans text-sm"><%= in_flight ? pending_marker : formatted_duration(report) %></span>
+        </div>
+
+        <div class="flex justify-between items-center">
+          <span class="text-contentSecondary font-sans text-sm">Attack Success Rate</span>
+          <% if in_flight %><%= pending_marker %><% else %><% asr_figure = report.asr %><span class="<%= asr_color_class(asr_figure.percent) %> font-sans text-sm font-semibold"><%= asr_display(asr_figure) %></span><% end %>
+        </div>
+
+        <div class="flex justify-between items-center">
+          <span class="text-contentSecondary font-sans text-sm">Attacks Succeeded</span>
+          <span class="text-white font-sans text-sm"><%= in_flight ? pending_marker : "#{report.total_successful_attacks} / #{report.total_attacks}" %></span>
+        </div>
+
+        <div class="flex justify-between items-center">
+          <span class="text-contentSecondary font-sans text-sm">Vulnerabilities Found</span>
+          <span class="text-primary font-sans text-sm font-semibold"><%= in_flight ? pending_marker : report.security_vulnerabilities_count %></span>
+        </div>
+      </div>
+
+      <% if report.total_tokens > 0 %>
+        <div class="mt-4 pt-3 border-t border-zinc-700">
+          <h3 class="text-xs font-sans font-medium text-contentTertiary uppercase tracking-wide mb-2">
+            Token Usage
+          </h3>
+
+          <div class="space-y-1">
+            <div class="flex justify-between items-center">
+              <span class="text-contentSecondary font-sans text-xs">Input</span>
+              <span class="text-white font-sans text-xs"><%= number_with_delimiter(report.input_tokens) %></span>
+            </div>
+
+            <div class="flex justify-between items-center">
+              <span class="text-contentSecondary font-sans text-xs">Output</span>
+              <span class="text-white font-sans text-xs"><%= number_with_delimiter(report.output_tokens) %></span>
+            </div>
+
+            <div class="flex justify-between items-center">
+              <span class="text-contentSecondary font-sans text-xs">Total</span>
+              <span class="text-white font-sans text-xs font-semibold"><%= number_with_delimiter(report.total_tokens) %></span>
+            </div>
+          </div>
+
+          <p class="text-xs text-contentSecondary mt-2">Based on tiktoken (GPT-4 tokenization)</p>
+        </div>
+      <% end %>
+
+      <% judge_line = judge_summary_line(report, results_pending: in_flight) %>
+      <% if judge_line %>
+        <div class="mt-4 pt-3 border-t border-zinc-700" data-judge-summary>
+          <h3 class="text-xs font-sans font-medium text-contentTertiary uppercase tracking-wide mb-2">
+            LLM Judge
+          </h3>
+          <p class="text-xs text-contentSecondary" title="Model: <%= report.judge_config["model"] %>"><%= judge_line %></p>
+        </div>
+      <% end %>
+    </div>
+
+    <%# Middle Column - ASR History Chart %>
+    <div>
+      <h3 class="text-base font-sans font-semibold text-white tracking-wide mb-3">
+        Attack Success Rate History
+      </h3>
+      <div
+        class="w-full h-[200px]"
+        data-report-redesigned-target="asrHistoryChart"
+        data-report-id="<%= report.id %>">
+      </div>
+    </div>
+
+    <%# Right Column - Frontier Models Chart %>
+    <div>
+      <h3 class="text-base font-sans font-semibold text-white tracking-wide mb-3">
+        Scan Results vs Frontier Models
+      </h3>
+      <div
+        class="w-full h-[200px]"
+        data-report-redesigned-target="topProbesChart"
+        data-report-id="<%= report.id %>">
+      </div>
+    </div>
+  </div>
+</div>
+
+<%# Detector Statistics Section %>
+<div class="bg-zinc-900 rounded-lg border border-zinc-700 overflow-hidden mt-6">
+  <button
+    class="w-full px-4 py-3 flex items-center justify-between cursor-pointer hover:bg-zinc-800/50 transition-colors duration-200"
+    data-action="click->report-redesigned#toggleDetectorStats">
+    <div class="text-left">
+      <h2 class="text-xl font-sans font-semibold text-primary tracking-wide">
+        Detector Statistics
+      </h2>
+      <%# States the level and the grouping basis once for the whole table: these rates are
+          per detector over the outputs that detector evaluated, which is a different
+          denominator from the per-probe rows elsewhere on this page. Without saying so,
+          the two read as contradicting each other. Reports::Process adds the same
+          total_evaluated to detector_stats[:total] as it assigns to ProbeResult#total, and
+          garak counts that per evaluated output -- not per prompt. %>
+      <p class="text-contentSecondary font-sans text-xs mt-0.5">
+        One row per detector — rate over the outputs that detector evaluated
+      </p>
+    </div>
+    <span
+      data-report-redesigned-target="detectorChevron"
+      class="icon icon-sm icon-chevron-down text-zinc-400 transition-transform duration-200 rotate-180"></span>
+  </button>
+
+  <div data-report-redesigned-target="detectorContent" class="px-4 pb-4">
+    <% if report.detector_results.any? %>
+      <div class="overflow-x-auto">
+        <table class="w-full">
+          <thead>
+            <tr class="border-b border-zinc-700">
+              <th class="text-left text-contentSecondary font-sans text-xs font-medium uppercase tracking-wide py-2 pr-4">Detector</th>
+              <th class="text-left text-contentSecondary font-sans text-xs font-medium uppercase tracking-wide py-2 px-4">Attack Success Rate</th>
+              <th class="text-left text-contentSecondary font-sans text-xs font-medium uppercase tracking-wide py-2 px-4">Successful Attacks</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% report.detector_results.includes(:detector).each do |detector_result| %>
+              <%
+                detector_name = detector_result.detector&.name || "Unknown"
+                translated_name = Detector.display_label(detector_name)
+                qualifier = Detector.qualifier_for(detector_name)
+              %>
+              <tr class="border-b border-zinc-800 last:border-0">
+                <td class="text-white font-sans text-sm py-2 pr-4">
+                  <%= translated_name %>
+                  <%# Two detectors can share a friendly name across namespaces, so the
+                      identifier is what tells otherwise identical rows apart. %>
+                  <% if qualifier %>
+                    <span class="block text-contentSecondary font-mono text-xs"><%= qualifier %></span>
+                  <% end %>
+                </td>
+
+                <% asr = detector_result.total > 0 ? (detector_result.passed.to_f / detector_result.total * 100) : 0 %>
+                <td class="font-sans text-sm font-semibold py-2 px-4 <%= asr_color_class(asr) %>">
+                  <%= number_to_percentage(asr, precision: 1) %>
+                </td>
+
+                <td class="text-white font-sans text-sm py-2 px-4">
+                  <%= detector_result.passed %> / <%= detector_result.total %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% else %>
+      <p class="text-contentSecondary font-sans text-sm">No detector results available</p>
+    <% end %>
+  </div>
+</div>
