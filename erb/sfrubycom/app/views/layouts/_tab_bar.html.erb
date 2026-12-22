@@ -1,0 +1,225 @@
+<%# locals: () -%>
+
+<% here = request.path.delete_suffix("/").presence || "/" %>
+<% active = ->(href) { (href == "/") ? here == "/" : here.start_with?(href) } %>
+<% more_items = [
+  ["2026 conference", "/2026", "calendar-blank"],
+  ["Videos", "/videos", "play-circle"],
+  ["Startups", "/startups", "rocket-launch"],
+  ["Sponsor", "/sponsor-2027", "hand-heart"],
+  ["About", "/about", "info"]
+] %>
+<% more_active = more_items.any? { |_, href, _| active.(href) } %>
+
+<style scoped>
+  @layer components {
+    .dock {
+      position: fixed;
+      z-index: 40;
+      inset-inline: 0;
+      bottom: 0;
+      display: flex;
+      align-items: center;
+      gap: var(--gap-actions-wide);
+      padding-inline: var(--padding-header-inline);
+      padding-bottom: calc(var(--padding-dock-block) + env(safe-area-inset-bottom));
+      pointer-events: none;
+
+      @media (width >= 64rem) {
+        display: none;
+      }
+    }
+
+    .panel {
+      display: flex;
+      flex: 1 1 auto;
+      height: var(--control-tabbar);
+      overflow: hidden;
+      border: var(--border-pixel) solid var(--color-ink);
+      background-color: var(--color-surface);
+      box-shadow: var(--shadow-pixel-sm);
+      pointer-events: auto;
+    }
+
+    .tab {
+      display: flex;
+      flex: 1 1 0;
+      align-items: center;
+      justify-content: center;
+      border: 0;
+      background: transparent;
+      color: var(--color-text-muted);
+      cursor: pointer;
+      user-select: none;
+      -webkit-touch-callout: none;
+
+      &:focus-visible {
+        outline-offset: calc(-1 * var(--focus-ring-width));
+      }
+    }
+
+    .label {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--gap-icon);
+      padding: var(--padding-tab-block) var(--padding-tab-inline);
+      line-height: 1;
+      transition: background-color 150ms, color 150ms;
+
+      &:is([aria-current="page"] *, [data-active="true"]) {
+        background-color: oklch(from var(--color-brand) l c h / 0.14);
+        color: var(--color-current);
+      }
+    }
+
+    .icon {
+      font-size: var(--icon-lg);
+    }
+
+    .join {
+      display: flex;
+      flex: 0 0 auto;
+      align-items: center;
+      justify-content: center;
+      width: var(--control-tabbar);
+      height: var(--control-tabbar);
+      border: var(--border-pixel) solid var(--color-ink);
+      background-color: var(--color-coin);
+      box-shadow: var(--shadow-pixel-sm);
+      color: var(--color-ink);
+      font-size: var(--icon-lg);
+      pointer-events: auto;
+    }
+
+    .sheet {
+      width: 100%;
+      max-width: none;
+      max-height: var(--height-sheet);
+      margin: auto 0 0;
+      padding: 0 var(--padding-sheet-inline) calc(var(--padding-sheet-inline) + env(safe-area-inset-bottom));
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      border: 0;
+      border-top: var(--border-pixel) solid var(--color-ink);
+      background-color: var(--color-surface);
+      color: var(--color-text);
+      transform: translateY(100%);
+      transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1), overlay 320ms allow-discrete, display 320ms allow-discrete;
+
+      &:is([open]) {
+        transform: translateY(0);
+
+        @starting-style {
+          transform: translateY(100%);
+        }
+      }
+
+      &::backdrop {
+        background-color: oklch(from var(--color-text) l c h / 0.45);
+      }
+
+      @media (width >= 64rem) {
+        display: none;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
+    }
+
+    .grabber {
+      position: sticky;
+      top: 0;
+      display: flex;
+      justify-content: center;
+      padding: var(--padding-grabber-top) 0 var(--padding-grabber-bottom);
+      background-color: var(--color-surface);
+      cursor: grab;
+      touch-action: none;
+
+      &::before {
+        content: "";
+        width: var(--grabber-width);
+        height: var(--grabber-height);
+        background-color: var(--color-ink);
+      }
+    }
+
+    .title {
+      padding: var(--padding-grabber-bottom) var(--padding-row-inline-sheet) var(--padding-chip-inline);
+      color: var(--color-text-muted);
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: var(--gap-sheet-row);
+      padding: var(--padding-sheet-row-block) var(--padding-row-inline-sheet);
+      color: var(--color-text-strong);
+      font-weight: var(--font-weight-medium);
+
+      &:is([aria-current="page"]) {
+        background-color: oklch(from var(--color-brand) l c h / 0.12);
+        color: var(--color-current);
+      }
+    }
+
+    .row-icon {
+      display: flex;
+      color: var(--color-text-muted);
+      font-size: var(--icon-lg);
+
+      &:is([aria-current="page"] *) {
+        color: var(--color-current);
+      }
+    }
+
+    .caret {
+      display: flex;
+      margin-inline-start: auto;
+      color: var(--color-text-faint);
+      font-size: var(--icon-sm);
+    }
+  }
+</style>
+
+<div class="dock">
+  <nav id="bottom-nav" class="panel" aria-label="Primary">
+    <% [["Home", "/", "house"], ["Meetup", "/meetup", "users-three"], ["Slack", CommunityConfig.slack_url, "slack-logo", true], ["Jobs", "/jobs", "briefcase"]].each do |name, href, icon, external| %>
+      <% current = !external && active.(href) %>
+      <a href="<%= href %>" class="tab tap-press" <%= tag.attributes(target: ("_blank" if external), rel: ("noopener noreferrer" if external), aria: {current: ("page" if current)}) %>>
+        <span class="label px-font text-pixel-8">
+          <span class="icon"><%= svg "ph/#{icon}-#{current ? "fill" : "light"}" %></span>
+          <%= name %>
+        </span>
+      </a>
+    <% end %>
+    <button type="button" class="tab tap-press" commandfor="more-sheet" command="show-modal" aria-haspopup="dialog">
+      <span class="label px-font text-pixel-8" data-active="<%= more_active %>">
+        <span class="icon"><%= svg "ph/dots-three-#{more_active ? "fill" : "light"}" %></span>
+        More
+      </span>
+    </button>
+  </nav>
+
+  <a id="join-fab" href="<%= CommunityConfig.luma_url %>" target="_blank" rel="noopener noreferrer" class="join tap-press">
+    <%= svg "ph/calendar-plus-light" %>
+    <span class="sr-only">Join the next SF Ruby meetup</span>
+  </a>
+</div>
+
+<dialog id="more-sheet" class="sheet" aria-label="More" closedby="any" data-sheet>
+  <div class="grabber" data-sheet-grabber></div>
+  <p class="title px-font text-pixel-10">More</p>
+  <nav aria-label="More destinations">
+    <% more_items.each do |name, href, icon| %>
+      <% current = active.(href) %>
+      <a href="<%= href %>" class="row tap-press text-body" <%= tag.attributes(aria: {current: ("page" if current)}) %>>
+        <span class="row-icon"><%= svg "ph/#{icon}-#{current ? "fill" : "light"}" %></span>
+        <%= name %>
+        <span class="caret"><%= svg "ph/caret-right-light" %></span>
+      </a>
+    <% end %>
+  </nav>
+</dialog>

@@ -1,0 +1,184 @@
+<%# locals: () -%>
+
+<% provide :title, "Ruby Startup News - SF Ruby" %>
+<% provide :description, "A running feed of Ruby startup news: funding rounds, IPOs, acquisitions, releases, and community events." %>
+<% provide :og_image, "/og/news.png" %>
+<% turbo_refreshes_with method: :morph, scroll: :preserve %>
+<% content_for :head do %>
+  <%= auto_discovery_link_tag :rss, news_rss_url, title: t("news.feed.title") %>
+<% end %>
+
+<style scoped>
+  @layer components {
+    .feed {
+      padding-block: var(--gap-section) var(--padding-page-block);
+      background-color: var(--color-paper);
+    }
+
+    .rss {
+      margin: 0;
+      color: var(--color-text-on-sky);
+      text-shadow: var(--shadow-text-pixel-sm);
+    }
+
+    .rss-icon {
+      display: inline-flex;
+      margin-inline-end: var(--gap-icon);
+      font-size: var(--icon-sm);
+      vertical-align: middle;
+    }
+
+    .rss-link {
+      color: inherit;
+      text-decoration: underline;
+      text-underline-offset: var(--border-thick);
+    }
+
+    .column {
+      max-width: var(--width-content);
+    }
+
+    .search-slot {
+      margin-bottom: var(--gap-row);
+    }
+
+    .categories {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--gap-icon);
+      margin-bottom: var(--gap-section);
+    }
+
+    .category {
+      display: inline-flex;
+      align-items: center;
+      min-height: var(--control-sm);
+      padding: 0 var(--padding-chip-inline);
+      border: var(--border-thick) solid var(--color-border);
+      background-color: var(--color-surface);
+      color: var(--color-text-strong);
+      font-weight: var(--font-weight-medium);
+      text-decoration: none;
+
+      &:hover {
+        border-color: var(--color-ink);
+      }
+
+      &:is([aria-current="true"]) {
+        border-color: var(--color-brand);
+        background-color: var(--color-brand);
+        color: var(--color-on-brand);
+
+        &:hover {
+          border-color: var(--color-brand-hover);
+          background-color: var(--color-brand-hover);
+        }
+      }
+    }
+
+    .list {
+      margin: 0;
+      padding: 0;
+      border-top: var(--border-thin) solid var(--color-border);
+      list-style: none;
+
+      & > li {
+        border-bottom: var(--border-thin) solid var(--color-border);
+      }
+    }
+
+    .empty {
+      padding-block: var(--padding-empty-block);
+      text-align: center;
+    }
+
+    .empty-title {
+      margin: 0 0 var(--gap-heading);
+      color: var(--color-text-muted);
+    }
+
+    .empty-hint {
+      margin: 0;
+      color: var(--color-text-secondary);
+    }
+
+    .inbox {
+      padding-block: var(--padding-page-block);
+      background-color: var(--color-surface-muted);
+      text-align: center;
+    }
+
+    .inbox-title {
+      margin: 0 0 var(--gap-heading);
+    }
+
+    .inbox-lede {
+      margin: 0 auto var(--gap-section);
+      color: var(--color-text-secondary);
+    }
+
+    .inbox-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: var(--gap-actions);
+    }
+
+    .inbox-action {
+      padding: var(--padding-button-pixel-block) var(--padding-button-pixel-inline);
+    }
+  }
+</style>
+
+<% results = @feed.results %>
+
+<%= render layout: "shared/page_hero", locals: {title: "SF Ruby News Feed", compact: true, next_color: "paper"} do %>
+  <p class="rss text-hero-lede">
+    <span class="rss-icon"><%= svg "tabler/outline/rss" %></span>Follow along in your reader over <a href="<%= news_rss_path %>" class="rss-link">RSS</a>.
+  </p>
+<% end %>
+
+<section class="feed" aria-labelledby="news-title">
+  <div class="container column">
+    <h2 id="news-title" class="sr-only">News</h2>
+
+    <div class="search-slot">
+      <%= render "shared/search", url: news_index_path, name: NewsItem::Feed::SEARCH_PARAM, query: @feed.query,
+        kept_params: @feed.params.except(NewsItem::Feed::SEARCH_PARAM), placeholder: "Search the feed…", label: "Search the news" %>
+    </div>
+
+    <nav class="categories" aria-label="Categories">
+      <%= link_to t("news.all"), news_index_path(@feed.params_for_any_category), class: "category text-body-sm",
+            aria: {current: @feed.any_category?.to_s}, data: {turbo_action: "replace"}, rel: "nofollow" %>
+      <% @feed.categories.each do |category| %>
+        <%= link_to t("news.categories.#{category.key}"), news_index_path(@feed.params_toggling(category.key)), class: "category text-body-sm",
+              aria: {current: category.selected.to_s}, data: {turbo_action: "replace"}, rel: "nofollow" %>
+      <% end %>
+    </nav>
+
+    <% if results.any? %>
+      <ol class="list">
+        <% results.each do |item| %>
+          <li><%= render "news/item", item: %></li>
+        <% end %>
+      </ol>
+    <% else %>
+      <div class="empty">
+        <p class="empty-title px-font text-pixel-10">No matches</p>
+        <p class="empty-hint text-body-sm">Try a different category or search term.</p>
+      </div>
+    <% end %>
+  </div>
+</section>
+
+<section class="inbox" aria-labelledby="inbox-title">
+  <div class="container">
+    <h2 id="inbox-title" class="inbox-title px-font text-pixel-title">Get news in your inbox</h2>
+    <p class="inbox-lede text-lead">The monthly SF Ruby issue, plus tips from the community.</p>
+    <div class="inbox-actions">
+      <%= link_to "Newsletter", CommunityConfig.substack_url, target: "_blank", rel: "noopener noreferrer", class: "inbox-action px-btn px-btn--gold px-font text-pixel-10 tap-press" %>
+      <%= link_to "RSS feed", news_rss_path, class: "inbox-action px-btn px-btn--white px-font text-pixel-10 tap-press" %>
+      <%= link_to "Share a tip", mailto_url(CommunityConfig.contact_email), class: "inbox-action px-btn px-btn--white px-font text-pixel-10 tap-press" %>
+    </div>
+  </div>
+</section>
