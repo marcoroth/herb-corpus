@@ -1,0 +1,61 @@
+<% if @group %>
+  <section class="panel grid gap-3">
+    <%= link_to "← All groups", event_permissions_path(@event, tab: "groups"), class: "text-sm font-bold" %>
+    <h2 class="break-words"><%= @group.name %></h2>
+    <% if @group.description.present? %><p class="break-words"><%= @group.description %></p><% end %>
+    <details>
+      <summary class="font-bold text-cap">Edit group</summary>
+      <%= render "group_form" %>
+      <%= button_to "Delete group", remove_group_event_permissions_path(@event), method: :delete, params: { group_id: @group.id },
+            form: { data: { turbo_confirm: "Delete this group, its memberships and its grants? Other permissions will remain." } },
+            class: "mt-5 font-bold text-scarlet" %>
+    </details>
+  </section>
+  <section class="panel grid gap-4">
+    <h2>Members (<%= @members.size %>)</h2>
+    <details <%= "open" if @members.empty? %>>
+      <summary class="font-bold text-cap">Add staff</summary>
+      <%= render "group_people", people: @candidates, operation: "add" %>
+    </details>
+    <% if @members.any? %>
+      <%= render "group_people", people: @members, operation: "remove" %>
+    <% end %>
+  </section>
+  <section class="panel grid gap-4">
+    <h2>Group permissions (<%= @grants.size %>)</h2>
+    <p class="text-sm">Organization coverage follows each member’s approved positions. Individual-only permissions cannot be granted to groups.</p>
+    <%= form_with url: event_permissions_path(@event), class: "grid gap-3" do |f| %>
+      <%= hidden_field_tag :group_id, @group.id, id: nil %>
+      <%= render "grant_fields", form: f, grant: nil %>
+      <%= f.submit "Assign to group", class: "justify-self-start" %>
+    <% end %>
+    <% if @grants.any? %>
+      <%= form_with url: revoke_event_permissions_path(@event), method: :delete, class: "grid gap-3",
+            data: { turbo_confirm: "Revoke the selected grants for this group?" } do |f| %>
+        <%= hidden_field_tag :group_id, @group.id, id: nil %>
+        <% @grants.each do |grant| %>
+          <label class="flex items-center gap-3 border-t border-mist pt-3">
+            <%= check_box_tag "grant_ids[]", grant.id, false, id: nil, class: "size-4 shrink-0 accent-cap" %>
+            <span><%= grant.label %> · <%= EventPermissionGrant::SCOPES.fetch(grant.coverage) %></span>
+          </label>
+        <% end %>
+        <%= f.button "Revoke selected", class: "justify-self-start font-bold text-scarlet" %>
+      <% end %>
+    <% end %>
+  </section>
+<% else %>
+  <details class="panel" <%= "open" if @groups.empty? %>>
+    <summary class="font-bold text-cap">Create group</summary>
+    <%= render "group_form" %>
+  </details>
+  <section class="panel grid gap-3">
+    <h2>Permission groups</h2>
+    <p class="text-sm">Bring staff from different departments and organizations together. Each member keeps their existing permissions.</p>
+    <% @groups.each do |group| %>
+      <%= link_to event_permissions_path(@event, tab: "groups", group_id: group.id), class: "flex flex-wrap items-center justify-between gap-2 border-t border-mist pt-3" do %>
+        <span class="min-w-0 break-words font-bold underline"><%= group.name %></span>
+        <span class="text-sm"><%= pluralize(@member_counts.fetch(group.id, 0), "member") %> · <%= pluralize(@grant_counts.fetch(group.recipient, 0), "grant") %></span>
+      <% end %>
+    <% end %>
+  </section>
+<% end %>

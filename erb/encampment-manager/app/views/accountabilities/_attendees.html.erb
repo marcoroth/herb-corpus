@@ -1,0 +1,83 @@
+<section class="panel" id="attendee-list">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2>Attendees</h2>
+    <button type="button" class="text-sm font-bold text-cap" data-action="accountability#clear">Clear filters</button>
+  </div>
+  <div class="my-3 grid gap-3 sm:grid-cols-3" data-action="input->accountability#filter">
+    <input type="text" placeholder="Name, CAPID, flight, location" aria-label="Search attendees" data-accountability-target="query" value="<%= @list.query %>" autocomplete="off">
+    <select aria-label="Filter status" data-accountability-target="status">
+      <% statuses = Accountability::AttendeeList::STATUS_FILTERS.invert %>
+      <% statuses["Unconfirmed"] = "pending" if @checking %>
+      <%= options_for_select(statuses, @list.status) %>
+    </select>
+    <select aria-label="Filter attendees" data-accountability-target="group">
+      <%= options_for_select({ "Everyone" => "", "Cadets" => "cadet", "Students" => "student" }.merge(Accountability::Profile::STAFF_FILTERS), @list.group) %>
+    </select>
+    <% if @windows.any? %>
+      <label class="grid gap-1 text-sm">Expected window
+        <select data-accountability-target="windowFilter">
+          <%= options_for_select([ [ "All windows", "all" ], [ "Current window", "current" ], [ "Unassigned", "none" ] ] + @windows.map { |w| [ w.name, w.id ] }, @window_filter) %>
+        </select>
+      </label>
+    <% end %>
+    <label class="grid gap-1 text-sm">Sort by
+      <select data-accountability-target="sort"><%= options_for_select(Accountability::AttendeeList::SORTS, @list.sort) %></select>
+    </label>
+    <label class="grid gap-1 text-sm">Order
+      <select data-accountability-target="direction"><%= options_for_select({ "Ascending" => "asc", "Descending" => "desc" }, @list.direction) %></select>
+    </label>
+    <label class="grid gap-1 text-sm">Per page
+      <select data-accountability-target="limit"><%= options_for_select(Accountability::AttendeeList::LIMITS, @list.pagy.limit) %></select>
+    </label>
+  </div>
+  <div data-accountability-target="results" data-page="<%= @list.pagy.page %>">
+    <%= render "pagination", pagy: @list.pagy, position: "top" %>
+    <ul class="divide-y divide-mist">
+      <% @list.people.each do |person| %>
+        <% profile = @profiles.fetch(person.person_id) %>
+        <% entry = @entries[person.id] %>
+        <li class="grid items-center gap-2 py-4 text-sm sm:grid-cols-3" data-attendee
+            data-tags="<%= [ person.report_status, ("cadet" if profile.cadet?), ("student" if profile.student? || person.student?), *profile.staff_groups, entry&.status == "pending" ? "pending" : nil, ("overdue" if person.overdue?) ].compact.join(" ") %>">
+          <div class="min-w-0 break-words">
+            <%= link_to_if permitted?("details", person), profile.name, event_attendee_path(@event, person), class: "text-base font-bold underline" %>
+            <p><%= [ profile.capid, ("Cadet" if profile.cadet?), profile.assignment ].compact.join(" · ") %></p>
+            <p><%= profile.organization %></p>
+            <% if person.awaiting_sign_in? %>
+              <% if person.arrival_window %><p>Expected · <%= person.arrival_window.name %></p><% end %>
+              <% if person.expected_late? %><p class="font-bold text-scarlet">Expected Late <%= person.late_note %></p><% end %>
+              <% if person.arrived_window_id && person.arrived_window_id != person.arrival_window_id %>
+                <p class="font-bold text-scarlet">Arrived during <%= person.arrived_window.name %> · outside assigned window</p>
+              <% end %>
+            <% end %>
+            <% if profile.warning %><p class="font-bold text-scarlet"><%= profile.warning %></p><% end %>
+          </div>
+          <div>
+            <p class="font-bold"><%= person.status_label %></p>
+            <p class="break-words"><%= person.location %> <%= person.last_seen_at&.strftime("%d %b %H:%M UTC") %></p>
+            <% if person.return_due_at %>
+              <p class="<%= 'font-bold text-scarlet' if person.overdue? %>"><%= person.overdue? ? "OVERDUE" : "Due" %> <%= person.return_due_at.strftime("%d %b %H:%M UTC") %></p>
+            <% end %>
+          </div>
+          <div class="sm:text-right">
+            <% if !@checking && person.sign_in_approved_by_id? && person.sign_in_exception && (permitted?("sign_in", person) || permitted?("override_sign_in", person)) %>
+              <%= link_to "Approved sign-in", event_attendee_path(@event, person), class: "accountability-button inline-block" %>
+            <% elsif !@checking && permitted?("sign_in", person) && person.actions.include?("sign_in") %>
+              <%= link_to "Sign in", event_attendee_path(@event, person), class: "accountability-button inline-block" %>
+            <% end %>
+            <% if entry %>
+              <span class="<%= 'font-bold text-scarlet' if entry.status == 'pending' %>">
+                <%= entry.status == "pending" ? "Unconfirmed" : entry.status.capitalize %>
+                <%= entry.confirmed_at&.strftime("%H:%M UTC") %>
+              </span>
+              <% if !@check.closed_at && entry.status == "pending" && permitted?("confirm", person) %>
+                <button type="submit" form="presence-form" name="attendee_id" value="<%= person.id %>" formnovalidate
+                  class="block font-bold text-cap underline sm:ml-auto">Check in</button>
+              <% end %>
+            <% end %>
+          </div>
+        </li>
+      <% end %>
+    </ul>
+    <%= render "pagination", pagy: @list.pagy, position: "bottom" if @list.pagy.pages > 1 %>
+  </div>
+</section>

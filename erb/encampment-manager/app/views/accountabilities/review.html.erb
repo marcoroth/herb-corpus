@@ -1,0 +1,60 @@
+<% heading = @current_window ? "Close arrival window" : "Close in-processing" %>
+<% content_for :title, heading %>
+<%= event_breadcrumbs ["Accountability", event_accountability_path(@event)] %>
+<h1 class="page-heading"><%= heading %></h1>
+<% if @current_window %>
+  <h2><%= @current_window.name %></h2>
+  <p class="mb-4">Only people expected in this window are listed. Open the next window from Arrival windows.</p>
+<% end %>
+<% if @late.any? %>
+  <section class="panel mb-4">
+    <h2>Expected late (<%= @late.size %>)</h2>
+    <p>Excluded from bulk no-shows.</p>
+    <% @late.each do |person| %>
+      <p><%= [ @profiles.fetch(person.person_id).name, person.late_note ].compact.join(" · ") %></p>
+    <% end %>
+  </section>
+<% end %>
+<p class="mb-4 font-bold"><%= @event.name %> · <%= @people.count(&:signed_in_at) %> signed in · <%= @expected.size %> not arrived · <%= @absent.size %> no-shows</p>
+<% if @arrivals.any? %>
+  <section class="panel mb-4 border-l-4 border-scarlet">
+    <h2>Arrived but not signed in (<%= @arrivals.size %>)</h2>
+    <p>These people remain in your care. They can finish signing in after you close in-processing.</p>
+    <% @arrivals.each do |person| %>
+      <p class="mt-2"><%= link_to @profiles.fetch(person.person_id).name, event_attendee_path(@event, person), class: "font-bold underline" %> · <%= person.location %></p>
+    <% end %>
+  </section>
+<% end %>
+<% if @absent.any? %>
+  <details class="panel mb-4">
+    <summary class="font-bold">Already marked no-show (<%= @absent.size %>)</summary>
+    <% @absent.each do |person| %>
+      <% profile = @profiles.fetch(person.person_id) %>
+      <p class="mt-2"><%= [ profile.name, profile.capid, profile.organization ].compact.join(" · ") %></p>
+    <% end %>
+  </details>
+<% end %>
+<%= form_with url: finish_event_accountability_path(@event), class: "panel", data: { controller: "arrival-review", turbo_confirm: "#{heading} and mark only the selected people as no-shows?" } do |form| %>
+  <%= form.hidden_field :review_revision, value: @event.arrival_revision(@people) %>
+  <h2>Not arrived (<%= @expected.size %>)</h2>
+  <% if @expected.any? && !event_wide?("no_show") %>
+    <p>These attendees will remain on the roster as not yet arrived. Bulk no-shows require event-wide permission.</p>
+  <% elsif @expected.any? %>
+    <p class="my-3 font-bold text-scarlet" role="alert">Check for late arrivals before marking no-shows.</p>
+    <p>Select people to mark as no-shows. Unselected people stay on the roster as not arrived.</p>
+    <label class="my-3 flex gap-2"><input type="checkbox" data-arrival-review-target="all" data-action="arrival-review#toggle"> Select all for no-show</label>
+    <ul class="divide-y divide-mist">
+      <% @expected.each do |person| %>
+        <% profile = @profiles.fetch(person.person_id) %>
+        <li><label class="flex items-center gap-3 py-3">
+          <%= check_box_tag "no_show_ids[]", person.id, false, id: dom_id(person), data: { arrival_review_target: "item", action: "arrival-review#count" } %>
+          <span><%= [ profile.name, profile.capid, profile.assignment, profile.organization ].compact.join(" · ") %></span>
+        </label></li>
+      <% end %>
+    </ul>
+  <% end %>
+  <div class="mt-4 flex flex-wrap items-center gap-4">
+    <%= form.submit heading, data: { arrival_review_target: "submit", heading: heading } %>
+    <%= link_to "Cancel", event_accountability_path(@event), class: "font-bold" %>
+  </div>
+<% end %>

@@ -1,0 +1,44 @@
+<%# locals: (person_id:, inline:) %>
+<%= turbo_frame_tag "member_notes_#{person_id}", class: "block" do %>
+  <% if @notes.any? { |note| note.classification == "privileged" } %>
+    <div class="my-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface p-3 text-sm">
+      <span>Applies to all records this session</span>
+      <%= button_to @redact_privileged ? "Show privileged notes" : "Redact privileged notes",
+            redaction_event_member_notes_path(@event, person_id), method: :patch,
+            params: { show: @redact_privileged ? "1" : "0", source: inline ? "attendee" : "notes" },
+            class: "rounded-md border border-cap bg-white px-3 py-2 font-bold text-cap" %>
+    </div>
+  <% end %>
+  <% if @notes.empty? %>
+    <p class="mt-3 text-sm">No notes to display.</p>
+  <% end %>
+  <% choices = MemberNote::CLASSIFICATIONS.slice(*@classes).invert %>
+  <div class="divide-y divide-mist">
+    <% @notes.each do |note| %>
+      <article class="space-y-2 py-3" id="<%= dom_id(note) %>">
+        <%= content_tag(inline ? :h3 : :h2, MemberNote::CLASSIFICATIONS.fetch(note.classification), class: "font-bold text-cap") %>
+        <% if @redact_privileged && note.classification == "privileged" %>
+          <p class="text-sm"><%= note.created_at.utc.strftime("%d %b %Y %H:%M UTC") %></p>
+          <p class="text-sm italic">Privileged note redacted</p>
+        <% else %>
+          <p class="text-sm"><%= note.author.person&.staff_name || "Operator" %> · <%= note.created_at.utc.strftime("%d %b %Y %H:%M UTC") %></p>
+          <p class="whitespace-pre-wrap break-words"><%= note.note_text %></p>
+          <% if !inline && choices.size > 1 %>
+            <details>
+              <summary class="text-sm font-bold text-cap">Change classification</summary>
+              <%= form_with url: event_member_note_path(@event, person_id, note), method: :patch,
+                    namespace: dom_id(note), class: "mt-3 grid gap-3",
+                    data: { turbo_frame: "_top", turbo_confirm: "Change who can read this note? General notes are visible to everyone with access to this member’s record." } do |form| %>
+                <%= form.hidden_field :revision, value: note.lock_version %>
+                <%= form.label :classification, "New classification" %>
+                <%= form.select :classification, choices.except(MemberNote::CLASSIFICATIONS.fetch(note.classification)),
+                      { prompt: "Choose classification" }, required: true %>
+                <%= form.submit "Save classification", class: "justify-self-start" %>
+              <% end %>
+            </details>
+          <% end %>
+        <% end %>
+      </article>
+    <% end %>
+  </div>
+<% end %>

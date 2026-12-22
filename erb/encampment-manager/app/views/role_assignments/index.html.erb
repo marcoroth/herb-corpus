@@ -1,0 +1,45 @@
+<div class="mx-auto w-full max-w-5xl">
+  <%= content_for :title, 'Manage roles' %>
+  <h1 class="page-heading">Manage roles</h1>
+  <%= form_with scope: :role_assignment, url: role_assignments_path, class: "grid gap-3 panel" do |form| %>
+    <%= form.label :identifier, "CAPID or Person UUID", class: "font-medium" %>
+    <%= form.text_field :identifier, required: true, autocomplete: "off" %>
+    <%= render "shared/searchable_select", form: form, field: :target, label: "Scope",
+      choices: @targets, prompt: "Select a scope" %>
+    <p class="text-sm text-ink">Unit roles include subordinate units and the events they host.</p>
+    <%= form.label :role, class: "font-medium" %>
+    <% roles = policy(RoleAssignment).access.global_admin? ? RoleAssignment::ROLES : RoleAssignment::SCOPED_ROLES %>
+    <%= form.select :role, roles.map { |role| [ role.humanize, role ] },
+      { selected: "viewer" } %>
+    <p class="text-sm text-ink">Admins can assign roles in their scope. Viewers have read access only.</p>
+    <% if roles.include?("sysop") %>
+      <p class="text-sm">Sysop requires Global scope and two-factor authentication. It allows monitoring and managing all background jobs.</p>
+    <% end %>
+    <%= form.submit "Assign role", class: "mt-2 justify-self-start" %>
+  <% end %>
+  <h2 class="mt-8 mb-3">Direct assignments</h2>
+  <ul class="panel divide-y divide-mist">
+    <% @assignments.each do |grant| %>
+      <li class="flex flex-wrap items-center justify-between gap-4 py-4">
+        <div>
+          <strong><%= grant.person.display_name || "Person" %></strong>
+          <span class="text-sm break-all text-ink"><%= grant.person.capid || grant.person.id %></span>
+          <p class="text-sm text-ink">
+            <%= grant.role.humanize %>
+            <% if grant.orgid %>
+              · <%= grant.organization&.display_name || "ORGID #{grant.orgid}" %>
+            <% elsif grant.event_id %>
+              · Event · <%= grant.event.name %> (<%= grant.event_id.first(8) %>)
+            <% else %>
+              · Global
+            <% end %>
+          </p>
+        </div>
+        <% unless grant.scope_type == "global" && grant.role == "admin" && grant.person_id == current_person.id %>
+          <%= button_to "Revoke", role_assignment_path(grant), method: :delete, class: "cursor-pointer text-sm font-semibold text-scarlet",
+            form: { data: { turbo_confirm: "Revoke this role assignment?" } } %>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+</div>

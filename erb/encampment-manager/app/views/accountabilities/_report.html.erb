@@ -1,0 +1,49 @@
+<% if @event.roster_frozen_at.nil? %>
+  <section class="panel">
+    <h2>Prepare the attendee roster</h2>
+    <p class="my-4">Capture the director, staff and eligible students once per person. Future imports will not remove attendees. Add later arrivals explicitly.</p>
+    <% if policy(@event).manage_roster? %>
+      <%= button_to "Create attendee roster", snapshot_event_accountability_path(@event),
+        class: "accountability-button", form: { data: { turbo_confirm: "Capture the current roster for in-processing?" } } %>
+    <% end %>
+    <% if permitted?("windows") %>
+      <%= link_to "Plan arrival windows", event_arrival_windows_path(@event), class: "mt-3 inline-block font-bold underline" %>
+    <% else %>
+      <p>An administrator or the director can create the roster.</p>
+    <% end %>
+  </section>
+<% elsif @checking %>
+  <%= render "checks" %>
+<% else %>
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2><%= Event::ACCOUNTABILITY_PHASES.fetch(@event.accountability_phase) %></h2>
+      <p class="text-sm"><%= @people.size %> attendees · <%= @profiles.values.count(&:cadet?) %> cadets · Roster captured <%= @event.roster_frozen_at.strftime("%d %b %H:%M UTC") %></p>
+    </div>
+    <%= render "phase" if permitted?("windows") %>
+  </div>
+  <% if @current_window %>
+    <% assigned = @people.select { |p| p.arrival_window_id == @current_window.id } %>
+    <section class="panel mb-4">
+      <h2>Current window · <%= @current_window.name %></h2>
+      <p><%= assigned.size %> assigned · <%= assigned.count { |p| p.status == "expected" && !p.expected_late? } %> expected · <%= assigned.count(&:expected_late?) %> expected late · <%= assigned.count(&:signed_in_at) %> signed in</p>
+      <p class="text-sm">Scan any attendee above. The roster defaults to this window.</p>
+    </section>
+  <% end %>
+  <div class="mb-3 flex flex-wrap items-center gap-4 font-bold">
+    <span><%= event_wide?("dashboard") ? "Entire event" : "Your assigned scope" %></span>
+    <% if @overdue.positive? %>
+      <span class="text-scarlet"><%= pluralize(@overdue, "overdue trip") %></span>
+    <% end %>
+  </div>
+  <div class="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
+    <% Accountability::AttendeeList::STATUS_FILTERS.each do |key, label| %>
+      <button class="flex flex-wrap items-center justify-between gap-x-2 rounded-lg border border-mist bg-white p-3 text-left hover:border-cap" type="button"
+        data-action="accountability#select" data-filter="<%= key %>">
+        <span class="text-sm"><%= label %></span>
+        <strong class="text-2xl text-cap"><%= @counts.fetch(key, 0) %></strong>
+      </button>
+    <% end %>
+  </div>
+<% end %>
+<%= render "attendees" if @event.roster_frozen_at && (!@checking || @check) %>

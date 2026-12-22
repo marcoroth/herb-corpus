@@ -1,0 +1,63 @@
+<% content_for :title, "Audit log" %>
+<%= event_breadcrumbs if @event %>
+<h1 class="page-heading">Audit log</h1>
+<p class="mb-4"><%= @event ? @event.name : "Records within your administrative scope" %> · All times UTC</p>
+<%= form_with url: @path, method: :get, class: "panel grid gap-3 sm:grid-cols-2 lg:grid-cols-4" do |f| %>
+  <% if @events %>
+    <label>Event <%= f.select :camp, @events, include_blank: "All managed records", selected: @filters[:camp] %></label>
+  <% end %>
+  <label>Record type <%= f.select :kind, @log.types.map { |type| [type.underscore.humanize, type] }, include_blank: "All types", selected: @filters[:kind] %></label>
+  <label>Action <%= f.select :operation, AuditLog::ACTIONS.invert, include_blank: "All actions", selected: @filters[:operation] %></label>
+  <label>Actor <%= f.select :actor, @log.actors.map { |id, name| [name, id] }.sort, include_blank: "All actors", selected: @filters[:actor] %></label>
+  <label>From <%= f.date_field :from, value: @filters[:from] %></label>
+  <label>Through <%= f.date_field :through, value: @filters[:through] %></label>
+  <label>Record ID <%= f.text_field :record_id, value: @filters[:record_id], placeholder: "Exact ID" %></label>
+  <label>Sort <%= f.select :sort, AuditLog::SORTS, selected: @filters[:sort] %></label>
+  <label>Per page <%= f.select :limit, AuditLog::LIMITS, selected: @log.page.limit %></label>
+  <div class="flex items-end gap-4"><%= f.submit "Apply filters" %><%= link_to "Reset", @path, class: "py-3 underline" %></div>
+<% end %>
+<section class="panel mt-5">
+  <% if @log.error %><p role="alert"><%= @log.error %></p><% end %>
+  <% page = @log.page %>
+  <nav aria-label="Audit pages" class="flex flex-wrap items-center justify-between gap-2 text-sm mb-4">
+    <strong><%= page.from %>–<%= page.to %> of <%= page.count %> changes</strong>
+    <% if page.last > 1 %>
+      <%= form_with url: @path, method: :get, class: "flex flex-wrap items-center gap-2", data: { controller: "pagination" } do %>
+        <% @filters.each do |key, value| %><%= hidden_field_tag key, value, id: nil if value.present? %><% end %>
+        <%= link_to "Previous", url_for(@filters.merge(page: page.previous, only_path: true)), class: "rounded border p-2" if page.previous %>
+        <label>Page <%= select_tag :page, options_for_select((1..page.last).to_a, page.page), class: "w-auto", data: { action: "change->pagination#submit" } %> of <%= page.last %></label>
+        <%= link_to "Next", url_for(@filters.merge(page: page.next, only_path: true)), class: "rounded border p-2" if page.next %>
+      <% end %>
+    <% end %>
+  </nav>
+  <% if @log.rows.empty? %><p>No matching changes.</p><% end %>
+  <% @log.rows.each do |row| %>
+    <article class="grid gap-2 border-t border-mist py-4 text-sm md:grid-cols-3">
+      <div><strong><%= @log.actor_name(row) %></strong><p><%= row.created_at&.utc&.strftime("%d %b %Y %H:%M:%S") %></p></div>
+      <div>
+        <strong><%= AuditLog::ACTIONS.fetch(row.event, "Changed") %> · <%= row.item_type.underscore.humanize %></strong>
+        <% if (identity = @log.attendee_identity(row)) %>
+          <p class="font-bold text-cap"><%= identity %></p>
+        <% elsif (account = @log.account_name(row)) %>
+          <p>Account · <%= account %></p>
+        <% end %>
+        <% if (note = @log.visible_note(row)) %>
+          <p><%= link_to "View member notes", event_member_notes_path(note.event, note.person_id), class: "underline" %></p>
+        <% elsif @event_names && (name = @event_names[@log.event_id(row)]) %>
+          <p><%= name %></p>
+        <% end %>
+        <p class="break-all"><%= link_to row.item_id, url_for(@filters.merge(kind: row.item_type, record_id: row.item_id, only_path: true)), class: "underline" %></p>
+      </div>
+      <div class="break-words">
+        <% changes = @log.changes(row) %>
+        <% if changes.empty? %>No field details available<% end %>
+        <% changes.each do |label, values| %>
+          <p><strong><%= label %></strong>
+          <% if values %>
+            <%= values.map { |value| audit_value(value) }.join(" → ") %>
+          <% end %></p>
+        <% end %>
+      </div>
+    </article>
+  <% end %>
+</section>

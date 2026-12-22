@@ -1,0 +1,89 @@
+<% content_for :title, "Student roster" %>
+<% content_for :head do %><meta name="turbo-cache-control" content="no-cache"><% end %>
+<%= event_breadcrumbs do %>
+  <%= link_to "Flight rosters", event_reports_flight_rosters_path(@event) if policy(@event).flight_rosters? %>
+  <%= link_to "Event organizations", new_event_organization_path(@event) if @manage %>
+<% end %>
+<h1 class="page-heading">Student roster</h1>
+<% if @event.shirt_sizes_locked? || policy(@event).lock_shirt_sizes? %>
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+    <% if @event.shirt_sizes_locked? %>
+      <strong>T-shirt sizes locked</strong>
+      <%= link_to "Correct a size", event_shirt_sizes_path(@event), class: "font-bold underline" if policy(@event).lock_shirt_sizes? %>
+    <% elsif @students.any? %>
+      <%= render "shirt_sizes/lock", event: @event %>
+    <% end %>
+  </div>
+<% end %>
+<% if @manage %>
+  <details class="panel mb-5" <%= "open" if @students.empty? %>>
+    <summary class="font-bold text-cap">Import Registration Zone report</summary>
+    <p class="mt-3 text-sm">Upload the complete student XLSX export. After you confirm, registrations missing from this file will be removed.</p>
+    <%# Preview renders a full HTML page directly from the POST. %>
+    <%= form_with url: preview_event_roster_path(@event), multipart: true, data: { turbo: false },
+      class: "mt-4 flex flex-wrap items-center gap-3" do |form| %>
+      <%= form.file_field :report, accept: ".xlsx", required: true, aria: { label: "Registration Zone XLSX" }, class: "min-w-0 max-w-full file:rounded file:bg-surface file:p-2" %>
+      <%= form.submit "Preview import" %>
+    <% end %>
+  </details>
+<% end %>
+<% if @students.empty? %>
+  <p class="panel">No students to display.</p>
+<% else %>
+  <section class="panel" data-controller="roster">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <h2><%= pluralize(@students.size, "student") %></h2>
+      <% if @slotting %>
+        <p class="text-sm"><%= @students.count(&:eligible?) %> slotted · Only slotted students can be assigned</p>
+      <% end %>
+    </div>
+    <div hidden data-roster-target="filters" class="mt-4 grid gap-3 md:grid-cols-3">
+      <input type="text" aria-label="Search students" placeholder="Search students" data-roster-target="query" data-action="input->roster#filter">
+      <select aria-label="Registration status" data-roster-target="status" data-action="roster#filter">
+        <option value="">All statuses</option>
+        <%= options_for_select(@statuses) %>
+      </select>
+      <select aria-label="Filter organization" data-roster-target="unit" data-action="roster#filter">
+        <option value="">All organizations</option>
+        <% if @manage %><option value="none">Unassigned</option><% end %>
+        <%= options_for_select(@paths.to_a.map(&:reverse)) %>
+      </select>
+    </div>
+    <%= form_with url: assign_event_roster_path(@event), method: :patch do |form| %>
+      <% if @manage %>
+        <div class="mt-4 flex flex-wrap items-center gap-3 rounded-md bg-surface p-3">
+          <%= form.select :organization_id, @assignable.to_a.map(&:reverse) + [ [ "Unassign selected", "none" ] ],
+            { include_blank: "Choose a destination" }, required: true,
+            aria: { label: "Assign selected students to" }, class: "flex-1 basis-48" %>
+          <%= form.submit "Apply to selected", data: { roster_target: "apply" }, class: "disabled:opacity-50" %>
+        </div>
+      <% end %>
+      <p class="mt-3 text-sm" role="status" data-roster-target="count"></p>
+      <ul class="divide-y divide-mist" data-action="change->roster#count">
+        <% @students.each do |student| %>
+          <li id="<%= dom_id(student) %>" class="flex items-center gap-3 py-4" data-roster-target="row"
+              data-status="<%= student.registration_status %>" data-unit="<%= student.event_organization_id || "none" %>">
+            <% if @manage %>
+              <%= check_box_tag "student_ids[]", student.id, false, id: "select_#{student.id}", disabled: !student.eligible?,
+                aria: { label: "Select #{student.display_name}" }, class: "size-5 shrink-0" %>
+            <% end %>
+            <div class="grid min-w-0 flex-1 gap-2 break-words text-sm md:grid-cols-3">
+              <div>
+                <p class="font-bold text-cap"><%= student.display_name %></p>
+                <%= student.person.capid %> · <%= student.home_unit %>
+                <%= link_to "Notes", event_member_notes_path(@event, student.person_id), class: "block font-bold underline" %>
+              </div>
+              <div>
+                <p class="font-bold"><%= @paths[student.event_organization_id] || "Unassigned" %></p>
+                <%= student.registration_status %>
+              </div>
+              <p>T-shirt <strong><%= student.effective_shirt_size || "Unknown" %></strong>
+                <%= "(override)" if !@event.shirt_sizes_locked? && student.shirt_size_override? %></p>
+            </div>
+            <%= link_to "Edit", edit_event_student_path(@event, student), class: "text-sm font-bold" if @manage %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+  </section>
+<% end %>

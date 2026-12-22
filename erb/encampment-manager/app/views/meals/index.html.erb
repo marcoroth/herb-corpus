@@ -1,0 +1,64 @@
+<% content_for :title, "Meals" %>
+<%= event_breadcrumbs %>
+<div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+  <h1 class="page-heading">Meals</h1>
+  <%= link_to "Meal headcount report", event_reports_meal_headcounts_path(@event), class: "font-bold underline" if policy(@event).meal_headcounts? %>
+</div>
+<% manager = policy(@event).manage_meals? %>
+<div class="mb-4 flex flex-wrap items-center gap-4">
+  <% if manager %>
+    <%= link_to "Schedule meal", new_event_scheduled_meal_path(@event), class: "accountability-button" %>
+    <%= link_to "Bulk schedule meals", new_event_scheduled_meal_path(@event, bulk: 1), class: "font-bold underline" %>
+    <%= link_to "Meal settings", edit_event_meal_settings_path(@event), class: "font-bold underline" %>
+  <% end %>
+  <span class="text-sm"><%= @event.meal_time_zone %></span>
+</div>
+<% if @open.any? %>
+  <section class="panel mb-5 divide-y divide-mist" id="open">
+    <h2 class="pb-3">Open meals</h2>
+    <%= render @open %>
+  </section>
+<% end %>
+<% if manager && !@event.accountability_closed? %>
+  <section class="panel mb-5">
+    <h2>Open a meal</h2>
+    <p class="my-3">Currently <strong><%= @present %> signed in and on site</strong>. Opening saves that count plus any guests.</p>
+    <%= form_with scope: :meal, url: event_meals_path(@event), class: "flex flex-wrap gap-4 items-end" do |f| %>
+      <%= render "meals/fields", f: f %>
+      <%= f.submit "Open meal" %>
+    <% end %>
+  </section>
+<% end %>
+<% if @scheduled.any? %>
+  <section class="panel mb-5 divide-y divide-mist" id="scheduled">
+    <%= render "pagination", title: "Scheduled meals", page: @scheduled_page, key: :scheduled_page, anchor: "scheduled" %>
+    <% @scheduled.each do |schedule| %>
+      <div class="flex flex-wrap items-center justify-between gap-3 py-3">
+        <div>
+          <strong><%= schedule.name %> · <%= schedule.location %></strong>
+          <p><%= schedule.window %> · <%= pluralize(schedule.guests, "guest") %></p>
+          <% if schedule.ends_at <= Time.current %><strong class="text-scarlet">Missed window</strong><% end %>
+        </div>
+        <% if manager %>
+          <div class="flex flex-wrap items-center gap-4">
+            <%= link_to "Edit", edit_event_scheduled_meal_path(@event, schedule), class: "font-bold underline" %>
+            <%= button_to "Cancel", event_scheduled_meal_path(@event, schedule), method: :delete,
+                  class: "font-bold text-scarlet", form: { data: { turbo_confirm: "Cancel this scheduled meal?" } } %>
+            <% unless @event.accountability_closed? %>
+              <%= button_to "Open now", open_event_scheduled_meal_path(@event, schedule), class: "accountability-button",
+                    form: { data: { turbo_confirm: "Open this meal now and capture the current headcount?" } } %>
+            <% end %>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
+  </section>
+<% end %>
+<% if @closed.any? %>
+  <section class="panel divide-y divide-mist" id="closed">
+    <%= render "pagination", title: "Closed meals", page: @closed_page, key: :closed_page, anchor: "closed" %>
+    <%= render @closed %>
+  </section>
+<% elsif @scheduled.empty? && @open.empty? %>
+  <p class="panel">No meals yet.</p>
+<% end %>

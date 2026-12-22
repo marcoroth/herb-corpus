@@ -1,0 +1,76 @@
+<% content_for :title, "Arrival windows" %>
+<%= event_breadcrumbs ["Accountability", event_accountability_path(@event)] %>
+<h1 class="page-heading">Arrival windows</h1>
+<section class="panel mb-5">
+  <h2>In-processing schedule</h2>
+  <p class="my-2 text-sm">Include the planned time in each name. Only one window can be open at a time.</p>
+  <% planning = !%w[out_processing closed].include?(@event.accountability_phase) %>
+  <% if planning %>
+    <%= form_with scope: :arrival_window, url: event_arrival_windows_path(@event), class: "flex flex-wrap items-end gap-3" do |form| %>
+      <label class="grid min-w-0 flex-1 basis-56 gap-1">Window name
+        <%= form.text_field :name, required: true, maxlength: 100, placeholder: "Student arrivals · Sunday 0900–1100" %>
+      </label>
+      <%= form.submit "Create window" %>
+    <% end %>
+  <% end %>
+  <ul class="mt-4 divide-y divide-mist">
+    <% @windows.each do |window| %>
+      <% people = @groups.fetch(window.id, []) %>
+      <li class="flex flex-wrap items-center justify-between gap-3 py-3">
+        <div class="min-w-0 break-words">
+          <p class="font-bold"><%= window.name %> · <%= window.open? ? "Open" : (window.closed_at ? "Closed" : "Planned") %></p>
+          <p class="text-sm"><%= people.size %> assigned · <%= people.count { |p| p.status == "expected" && !p.expected_late? } %> expected · <%= people.count(&:expected_late?) %> expected late · <%= people.count(&:signed_in_at) %> signed in</p>
+        </div>
+        <% if window.open? %>
+          <%= link_to "Close window", review_event_accountability_path(@event), class: "accountability-button" %>
+        <% elsif !@current && planning && @event.roster_frozen_at %>
+          <%= button_to (window.closed_at ? "Reopen" : "Open window"), open_event_arrival_window_path(@event, window), class: "accountability-button" %>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+</section>
+<% if !@event.roster_frozen_at %>
+  <p>Create the attendee roster in Accountability to assign people and open a window.</p>
+<% elsif planning && @windows.any? %>
+  <%= form_with url: assign_event_arrival_windows_path(@event), method: :patch, class: "panel", data: { controller: "expectations" } do |form| %>
+    <h2>Set expected arrivals</h2>
+    <p class="my-2 text-sm">Each person can be expected in one window. Reassigning replaces the previous window. Only people who have not arrived are listed.</p>
+    <div class="grid gap-3 sm:grid-cols-3" data-action="input->expectations#filter">
+      <input type="text" placeholder="Name, CAPID, flight, role" aria-label="Search arrivals" data-expectations-target="query">
+      <select aria-label="Group" data-expectations-target="group">
+        <option value="">Everyone</option><option value="student">Students</option>
+        <%= options_for_select(Accountability::Profile::STAFF_FILTERS) %>
+        <option value="late">Expected late</option>
+      </select>
+      <select aria-label="Current assignment" data-expectations-target="source">
+        <option value="">All assignments</option><option value="none">Unassigned</option>
+        <%= options_from_collection_for_select(@windows, :id, :name) %>
+      </select>
+    </div>
+    <div class="my-4 flex flex-wrap items-center gap-3">
+      <label class="flex items-center gap-2"><input type="checkbox" data-expectations-target="all" data-action="expectations#toggle"> Select all matches</label>
+      <span role="status" data-expectations-target="count"></span>
+    </div>
+    <div class="max-h-96 overflow-y-auto divide-y divide-mist">
+      <% @people.select { |person| person.status == "expected" }.each do |person| %>
+        <% profile = @profiles.fetch(person.person_id) %>
+        <div data-expectations-target="row" data-window="<%= person.arrival_window_id || "none" %>"
+          data-groups="<%= [ ("student" if profile.student?), *profile.staff_groups, ("late" if person.expected_late?) ].compact.join(" ") %>">
+          <label class="flex items-center gap-3 py-3">
+            <%= check_box_tag "selected[]", "#{person.id}:#{person.lock_version}", false, id: dom_id(person), data: { action: "expectations#update" } %>
+            <span class="min-w-0 break-words"><%= [ profile.name, profile.capid, profile.assignment, profile.organization ].compact.join(" · ") %>
+              <span class="block font-normal"><%= person.arrival_window&.name || "Unassigned" %><%= " · Expected late" if person.expected_late? %></span>
+            </span>
+          </label>
+        </div>
+      <% end %>
+    </div>
+    <div class="mt-4 flex flex-wrap items-end gap-3">
+      <label class="grid min-w-0 flex-1 basis-52 gap-1">Expected window
+        <%= form.select :window_id, @windows.map { |w| [ w.name, w.id ] } + [ [ "Remove assignment", "none" ] ], { prompt: "Choose a window" }, required: true %>
+      </label>
+      <%= form.submit "Apply to selected", data: { expectations_target: "submit" } %>
+    </div>
+  <% end %>
+<% end %>

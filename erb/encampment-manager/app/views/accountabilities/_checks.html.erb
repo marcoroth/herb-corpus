@@ -1,0 +1,64 @@
+<section class="panel mb-5">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2><%= @check || @event.accountability_closed? || !permitted?("checks") ? "Check history" : "Start an attendance check" %></h2>
+    <% if @checks.any? %>
+      <select aria-label="Check history" class="min-w-0 max-w-full sm:max-w-xs" data-action="change->accountability#history">
+        <%= options_for_select(@checks.map { |c| [ "#{c.name} · #{c.created_at.strftime('%d %b %H:%M UTC')}", checks_event_accountability_path(@event, check_id: c.id) ] }, checks_event_accountability_path(@event, check_id: @check.id)) %>
+      </select>
+    <% end %>
+  </div>
+  <% if @check %>
+    <div class="my-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <p class="font-bold"><%= @check.name %> · <%= @check.closed_at ? "Closed" : "Open" %></p>
+        <% counts = @entries.values.map(&:status).tally %>
+        <p class="text-sm">
+          <%= @entries.values.count(&:confirmed_at) %> confirmed · <%= counts.fetch("away", 0) %> away · <%= counts.fetch("departed", 0) %> departed
+          <% if counts["absent"] %> · <%= pluralize(counts["absent"], "no-show") %><% end %>
+        </p>
+      </div>
+      <button type="button" class="font-bold underline <%= 'text-scarlet' if @pending.positive? %>" data-filter="pending" data-action="accountability#select">
+        <%= @pending %> unconfirmed
+      </button>
+    </div>
+  <% end %>
+  <% if @check && !@check.closed_at %>
+    <% if permitted?("confirm") %>
+    <%= form_with url: confirm_event_accountability_path(@event), id: "presence-form", class: "capid-scanner" do |f| %>
+      <%= f.hidden_field :check_id, value: @check.id %>
+      <%= f.hidden_field :location, value: @check.name %>
+      <%= f.label :scan_code, "Check in by CAPID", for: "attendance-scan" %>
+      <%= render "accountabilities/camera" %>
+      <%= f.text_field :scan_code, id: "attendance-scan", placeholder: "CAPID", inputmode: "numeric", required: true,
+        autocomplete: "off", autofocus: true %>
+      <%= f.submit "Check in" %>
+    <% end %>
+    <% end %>
+    <%= button_to "Close check", close_event_accountability_path(@event), params: { check_id: @check.id },
+      class: "mt-4 font-bold text-cap", form: { data: { turbo_confirm: "Close with #{@pending} unconfirmed? The results will remain in history." } } if permitted?("checks") %>
+  <% elsif @checks.first && !@checks.first.closed_at %>
+    <%= link_to "Return to open check", checks_event_accountability_path(@event), class: "font-bold" %>
+  <% elsif !@event.accountability_closed? && permitted?("checks") %>
+    <%= form_with url: check_event_accountability_path(@event), class: "mt-3 flex flex-wrap items-end gap-3" do |f| %>
+      <div class="grid flex-1 basis-48 gap-1">
+        <%= f.label :name, "Check name and location" %>
+        <%= f.text_field :name, placeholder: "Dinner · Dining hall", required: true, maxlength: 120 %>
+      </div>
+      <%= f.submit "Start check" %>
+    <% end %>
+    <p class="mt-2 text-sm">Includes attendees at drop-off and those signed in. Temporary departures are listed separately.</p>
+  <% end %>
+  <% if !@check && !permitted?("checks") %>
+    <p class="mt-3">No attendance checks yet.</p>
+  <% end %>
+  <% if @check %>
+    <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-mist pt-4 text-sm font-bold">
+      <%= link_to "Download check CSV", report_event_accountability_path(@event, check_id: @check.id), data: { turbo: false } if permitted?("export") %>
+      <% if permitted?("delete_checks") %>
+        <%= button_to "Delete check", delete_check_event_accountability_path(@event), method: :delete,
+          params: { check_id: @check.id }, class: "text-scarlet",
+          form: { data: { turbo_confirm: "Delete “#{@check.name}” and its attendance results? Individual check-ins stay in location history. This cannot be undone." } } %>
+      <% end %>
+    </div>
+  <% end %>
+</section>

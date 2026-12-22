@@ -1,0 +1,54 @@
+<% pagy = @summary.pagy %>
+<% if @summary.privileged? %>
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md bg-surface p-3 text-sm">
+    <p>Applies to all records this session. Redacted text and author names are excluded from searches.</p>
+    <button form="note-filters" name="show_privileged" value="<%= @redact_privileged ? "1" : "0" %>"
+            class="rounded-md border border-cap bg-white px-3 py-2 font-bold text-cap">
+      <%= @redact_privileged ? "Show privileged notes" : "Redact privileged notes" %>
+    </button>
+  </div>
+<% end %>
+<% if @summary.error %>
+  <p role="alert" class="font-bold text-scarlet"><%= @summary.error %></p>
+<% end %>
+<nav aria-label="Notes pages" class="flex flex-wrap items-center justify-between gap-3 text-sm">
+  <span role="status"><%= pagy.count.zero? ? "No matching notes" : "#{pagy.from}–#{pagy.to} of #{pagy.count}" %></span>
+  <div class="flex flex-wrap items-center gap-2">
+    <label class="flex items-center gap-2 whitespace-nowrap">Per page
+      <%= select_tag :limit, options_for_select([ 25, 50, 100 ], pagy.limit), form: "note-filters", data: { action: "change->notes-summary#search" } %>
+    </label>
+    <% if pagy.last > 1 %>
+      <% button = "rounded-md border border-mist p-2 font-bold disabled:opacity-50" %>
+      <%= button_tag "Previous", form: "note-filters", name: "page", value: pagy.previous, disabled: !pagy.previous, class: button %>
+      <%= label_tag :jump, "Page", class: "sr-only" %>
+      <%= select_tag :jump, options_for_select(1..pagy.last, pagy.page), aria: { label: "Page" }, class: "w-auto!", data: { action: "change->notes-summary#page" } %>
+      <button hidden form="note-filters" data-page-jump name="page"></button>
+      <span>of <%= pagy.last %></span>
+      <%= button_tag "Next", form: "note-filters", name: "page", value: pagy.next, disabled: !pagy.next, class: button %>
+    <% end %>
+  </div>
+</nav>
+<div class="mt-4 divide-y divide-mist">
+  <% @summary.notes.each do |note| %>
+    <article class="space-y-2 py-4" id="<%= dom_id(note) %>">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="break-words text-xl">
+          <%= link_to @summary.members.fetch(note.person_id), event_member_notes_path(@event, note.person_id, anchor: dom_id(note)), data: { turbo_frame: "_top" }, class: "underline" %>
+        </h2>
+        <div class="flex flex-wrap items-center gap-3 text-sm font-bold">
+          <% if (attendee = @attendees[note.person_id]) %>
+            <%= link_to "Attendee record", event_attendee_path(@event, attendee), data: { turbo_frame: "_top" }, class: "underline" %>
+          <% end %>
+          <span class="rounded-md bg-surface px-2 py-1"><%= MemberNote::CLASSIFICATIONS.fetch(note.classification) %></span>
+        </div>
+      </div>
+      <% if @redact_privileged && note.classification == "privileged" %>
+        <p class="text-sm"><%= note.created_at.utc.strftime("%d %b %Y %H:%M UTC") %></p>
+        <p class="text-sm italic">Privileged note redacted</p>
+      <% else %>
+        <p class="text-sm"><%= note.author.person&.staff_name || "Operator" %> · <%= note.created_at.utc.strftime("%d %b %Y %H:%M UTC") %></p>
+        <p class="whitespace-pre-wrap break-words"><%= note.note_text %></p>
+      <% end %>
+    </article>
+  <% end %>
+</div>

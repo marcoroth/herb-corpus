@@ -1,0 +1,60 @@
+<section class="panel mb-5 space-y-3">
+  <h2>Planned contact hours</h2>
+  <p>Graduation requires <strong><%= @edition.graduation_hours %> hours</strong> of active participation per student. This review measures scheduled time only.</p>
+  <p class="text-sm"><%= @review.mode == "all" ? "One schedule for all students." : "Each group inherits parent and event-wide sessions." %> Conflicting sessions receive no credit until resolved. Hours shown as hours and minutes.</p>
+  <div class="overflow-x-auto">
+    <table class="w-full text-left text-sm tabular-nums">
+      <thead>
+        <tr>
+          <th class="pr-4">Student group</th>
+          <% TrainingEdition::BLOCKS.merge("total" => "Total").each do |key, label| %>
+            <th class="pr-4"><%= label %><br><%= training_hours(@edition.minimums.fetch(key)) %> required</th>
+          <% end %>
+          <th>Review</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @review.results.each_value do |result| %>
+          <tr class="border-t border-mist">
+            <th class="py-3 pr-4"><%= result.label %></th>
+            <% (TrainingEdition::BLOCKS.keys + [ "total" ]).each do |key| %>
+              <td class="pr-4 <%= 'font-bold text-scarlet' if result.minutes[key] < @edition.minimums.fetch(key).to_i %>"><%= training_hours(result.minutes[key]) %></td>
+            <% end %>
+            <td><%= result.issues? ? "Review needed" : "Targets met" %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <details>
+    <summary class="font-bold text-cap">Review codes, daily minimums and conflicts</summary>
+    <% if @edition.name == TrainingEdition::BASELINE %>
+      <%= link_to "CAPP 60-70 · Chapter 2", "https://www.gocivilairpatrol.com/media/cms/Encampment_Guide_2023_Cropped_78f7fe8d71ec8.pdf#page=8", target: "_blank", rel: "noopener noreferrer", class: "underline" %>
+    <% end %>
+    <p class="my-3 text-sm">Student daily checks use reception (X1) and dismissal (X19) when scheduled. Missing routines outside that window are skipped using typical start times. Overnight sleep counts on its starting day. Staff checks use the full event dates. Estimates are advisory.</p>
+    <% @review.results.each_value do |result| %>
+      <details class="border-t border-mist py-2 text-sm">
+        <summary class="font-bold"><%= result.label %> · <%= result.gaps.size %> gaps · <%= result.conflicts.size %> conflicting sessions</summary>
+        <ul class="my-2 list-disc pl-5">
+          <% result.conflicts.each do |row| %><li class="text-scarlet">Conflict · <%= row.starts_at.strftime("%d %b %H:%M") %> · <%= row.codes.join(" / ") %> · <%= row.title %></li><% end %>
+          <% result.gaps.each do |gap| %><li><%= gap %></li><% end %>
+          <% result.estimates.each do |estimate| %><li>Below estimate · <%= estimate %></li><% end %>
+        </ul>
+        <details>
+          <summary>Minutes by code</summary>
+          <p>Shared activities appear under each applicable code. Block and total hours count the time once.</p>
+          <% @edition.catalog.each do |code, lesson| %>
+            <p><strong><%= code %></strong> · <%= lesson["title"] %> · <%= result.by_code[code] %> min · <%= TrainingEdition::RULES.fetch(lesson["rule"]) %></p>
+          <% end %>
+        </details>
+      </details>
+    <% end %>
+  </details>
+  <% if @draft && @editor && @review.sessions.any? %>
+    <%= form_with url: publish_event_training_schedule_path(@event), class: "flex flex-wrap items-center gap-4" do |f| %>
+      <%= f.hidden_field :revision, value: @review.revision %>
+      <% if @review.issues? %><label><%= f.check_box :acknowledge, required: true %> I reviewed the gaps and conflicts and want to publish with warnings.</label><% end %>
+      <%= f.submit "Publish schedule", data: { turbo_confirm: "Publish the entire draft to all event viewers?" } %>
+    <% end %>
+  <% end %>
+</section>

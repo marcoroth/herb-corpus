@@ -1,0 +1,119 @@
+<% content_for :title, "Attendee" %>
+<%= event_breadcrumbs ["Accountability", event_accountability_path(@event)] %>
+<div class="panel px-3 py-3 sm:px-5">
+  <%= render "accountabilities/scanner" %>
+</div>
+<div class="mt-5 grid gap-5 lg:grid-cols-2">
+  <div class="min-w-0 space-y-5">
+    <section class="panel border-t-4 border-cap" data-controller="attendee-profile"
+      data-attendee-profile-url-value="<%= event_attendee_path(@event, @attendee.id, details: 1) %>"
+      data-action="visibilitychange@document->attendee-profile#refresh focus@window->attendee-profile#refresh">
+      <div data-attendee-profile-target="details"><%= render "profile" %></div>
+      <p data-attendee-profile-target="notice" role="status" class="font-bold text-scarlet"></p>
+      <div class="mt-4 break-words rounded-md bg-surface p-4">
+        <p class="font-bold"><%= @attendee.status_label %></p>
+        <p><%= @attendee.location %> <%= @attendee.last_seen_at&.strftime("%d %b %H:%M UTC") %></p>
+        <% if @attendee.return_due_at %>
+          <p class="font-bold text-scarlet">Return due <%= @attendee.return_due_at.strftime("%d %b %H:%M UTC") %></p>
+        <% end %>
+      </div>
+      <% if @attendee.actions.include?("drop_off") && permitted?("drop_off", @attendee) %>
+        <%= form_with url: move_event_attendee_path(@event, @attendee.id), class: "mt-4 grid gap-2", id: "drop-off" do |f| %>
+          <%= f.hidden_field :movement, value: "drop_off", id: nil %>
+          <%= f.hidden_field :revision, value: @attendee.lock_version, id: nil %>
+          <%= f.submit AttendeeMovement::LABELS.fetch("drop_off"), class: "accountability-button" %>
+          <details>
+            <summary class="text-sm font-bold text-cap">Drop-off location (optional)</summary>
+            <%= f.text_field :location, id: "drop-off-location", maxlength: 150, class: "mt-2", aria: { label: "Drop-off location" } %>
+          </details>
+        <% end %>
+      <% end %>
+      <%= render "sign_in" %>
+      <% if permitted?("late", @attendee) && @attendee.status == "expected" && !@event.accountability_closed? %>
+        <details class="mt-4">
+          <summary class="font-bold text-cap"><%= @attendee.expected_late? ? "Update late arrival" : "Mark expected late" %></summary>
+          <%= form_with url: late_event_attendee_path(@event, @attendee.id), method: :patch, class: "mt-3 grid gap-3" do |f| %>
+            <%= f.hidden_field :revision, value: @attendee.lock_version, id: nil %>
+            <label>Expected arrival time or note (optional)
+              <%= f.text_field :late_note, value: @attendee.late_note, maxlength: 120, placeholder: "Sunday around 1400" %>
+            </label>
+            <div class="flex flex-wrap items-center gap-3">
+              <%= f.button "Save expected late", name: "expected_late", value: "1", class: "accountability-button" %>
+              <% if @attendee.expected_late? %>
+                <%= f.button "Clear late flag", name: "expected_late", value: "0", class: "font-bold text-cap" %>
+              <% end %>
+            </div>
+          <% end %>
+        </details>
+      <% end %>
+      <% if permitted?("confirm", @attendee) && @entry&.status == "pending" %>
+        <%= button_to "Check in · #{@check.name}", confirm_event_accountability_path(@event),
+          params: { check_id: @check.id, attendee_id: @attendee.id, location: @check.name }, class: "accountability-button mt-4" %>
+      <% end %>
+    </section>
+    <% actions = @attendee.actions.excluding("sign_in", "drop_off").select { |action| permitted?(action, @attendee) } %>
+    <% if actions.any? || @attendee.status == "departed" %>
+    <section class="panel">
+      <h2>Movement</h2>
+      <% if @attendee.status == "departed" %><p>Final sign-out recorded.</p><% end %>
+      <% actions.each do |action| %>
+        <details class="border-b border-mist py-3" <%= "open" if action == "return" %>>
+          <summary class="font-bold text-cap"><%= AttendeeMovement::LABELS.fetch(action) %></summary>
+          <%= form_with url: move_event_attendee_path(@event, @attendee.id), class: "mt-3 grid gap-3" do |f| %>
+            <%= f.hidden_field :movement, value: action, id: nil %>
+            <%= f.hidden_field :revision, value: @attendee.lock_version, id: nil %>
+            <% unless action == "no_show" %>
+              <% optional_location = action == "sign_out" %>
+              <label><%= %w[leave sign_out].include?(action) ? "Destination or route" : "Current location" %><%= " (optional)" if optional_location %>
+                <%= f.text_field :location, id: nil, required: !optional_location, maxlength: 150 %>
+              </label>
+            <% end %>
+            <% if %w[leave sign_out].include?(action) %>
+              <label><%= action == "sign_out" ? "Released to" : "Responsible escort or driver" %>
+                <%= f.text_field :responsible_party, id: nil, required: true, maxlength: 150 %>
+              </label>
+            <% end %>
+            <% if action == "leave" %>
+              <label>Expected duration in minutes
+                <%= f.number_field :minutes, min: 1, max: 10080, required: true, class: "block w-full rounded border p-2" %>
+              </label>
+            <% end %>
+            <%= f.submit AttendeeMovement::LABELS.fetch(action) %>
+          <% end %>
+        </details>
+      <% end %>
+    </section>
+    <% end %>
+  </div>
+  <div class="min-w-0 space-y-5">
+    <% if permitted?("print", @attendee) %>
+    <div class="panel flex flex-wrap gap-3" data-controller="label-print">
+      <%= link_to "Print Sign-In Checklist", label_event_attendee_path(@event, @attendee, kind: "checklist"),
+        target: "_blank", rel: "noopener", data: { action: "label-print#open" }, class: "accountability-button grow text-center" %>
+      <%= link_to "Print Luggage Tags", label_event_attendee_path(@event, @attendee, kind: "luggage"),
+        target: "_blank", rel: "noopener", data: { action: "label-print#open" }, class: "accountability-button grow text-center" %>
+    </div>
+    <% end %>
+    <section class="panel">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2>Member notes</h2>
+        <%= link_to "Add or manage notes", event_member_notes_path(@event, @attendee.person_id), class: "text-sm font-bold underline" %>
+      </div>
+      <%= render "member_notes/history", person_id: @attendee.person_id, inline: true %>
+    </section>
+    <section class="panel">
+      <h2>Location history</h2>
+      <ol class="divide-y divide-mist">
+        <% @history.each do |movement| %>
+          <li class="break-words py-3">
+            <p class="font-bold"><%= AttendeeMovement::LABELS.fetch(movement.action) %> · <%= movement.location %></p>
+            <% if movement.arrival_note %><p class="font-bold"><%= movement.arrival_note %></p><% end %>
+            <% if movement.responsible_party %><p>With <%= movement.responsible_party %></p><% end %>
+            <% if movement.return_due_at %><p>Due <%= movement.return_due_at.strftime("%d %b %H:%M UTC") %></p><% end %>
+            <p class="text-sm"><%= movement.created_at.strftime("%d %b %H:%M UTC") %> · <%= movement.user.person&.staff_name || "Operator" %></p>
+          </li>
+        <% end %>
+      </ol>
+    </section>
+  </div>
+</div>

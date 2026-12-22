@@ -1,0 +1,59 @@
+<% content_for :title, "Apparel plan" %>
+<%= event_breadcrumbs %>
+<h1 class="page-heading">Apparel plan</h1>
+<%= form_with url: event_apparel_plan_path(@event), method: :patch, class: "grid gap-5" do %>
+  <% @plan.errors.full_messages.uniq.each do |message| %>
+    <p role="alert" class="font-bold text-red-800"><%= message %></p>
+  <% end %>
+  <section class="panel">
+    <div class="flex flex-wrap justify-between gap-3">
+      <h2>Items per person</h2>
+      <%= link_to "Preview coyote, Skittles and hoodie preset", edit_event_apparel_plan_path(@event, preset: "flight"), class: "font-bold underline" %>
+    </div>
+    <p class="my-3">All items use the person’s T-shirt size. Use zero to skip a group. Clear an item name to remove it. Saving updates both reports for this event.</p>
+    <% (@items + [{}, {}]).each_with_index do |item, i| %>
+      <div class="grid gap-2 border-t border-mist py-3 sm:grid-cols-5">
+        <%= hidden_field_tag "plan[items][#{i}][key]", item["key"] if item["key"] %>
+        <label class="grid gap-1 sm:col-span-2">Item
+          <%= text_field_tag "plan[items][#{i}][name]", item["name"], maxlength: 60, placeholder: "Add an item" %>
+        </label>
+        <% { students: "Students", flight_staff: "Flight staff", staff: "Other staff" }.each do |key, label| %>
+          <label class="grid gap-1"><%= label %>
+            <%= number_field_tag "plan[items][#{i}][#{key}]", item.fetch(key.to_s, 0), min: 0, max: 99, required: true %>
+          </label>
+        <% end %>
+        <label class="flex items-center gap-2 sm:col-span-5"><%= check_box_tag "plan[items][#{i}][by_color]", "1", item["by_color"] == "1" %> Use flight color</label>
+      </div>
+    <% end %>
+  </section>
+  <section class="panel">
+    <h2>Flight colors</h2>
+    <p class="my-3">Students follow their assigned unit. Missing colors are flagged and excluded from order quantities.</p>
+    <div class="grid gap-3 sm:grid-cols-2">
+      <% @plan.flights.each do |id, path| %>
+        <label class="grid gap-1"><%= path %><%= text_field_tag "plan[colors][#{id}]", @plan.colors[id], maxlength: 60 %></label>
+      <% end %>
+      <% if @plan.flights.empty? %><p>Create a student-assignable organization to use flight colors.</p><% end %>
+    </div>
+  </section>
+  <section class="panel" data-controller="apparel">
+    <h2>Flight staff</h2>
+    <p class="my-3">Select a flight for each person who receives its kit. This only affects apparel. Everyone else receives the other staff kit.</p>
+    <label class="grid gap-1 mb-3">Find staff by name or CAPID
+      <input type="search" data-action="input->apparel#filter">
+    </label>
+    <div class="max-h-96 overflow-auto">
+      <% @plan.staff.each do |id, person| %>
+        <% name = [person.staff_name, person.capid].compact.join(" · ") %>
+        <label class="grid items-center gap-2 border-t border-mist py-2 sm:grid-cols-2" data-apparel-target="row" data-name="<%= name %>">
+          <%= name %>
+          <%= select_tag "plan[assignments][#{id}]", options_for_select(@plan.flights.map { |key, path| [path, key] }, @plan.assignments[id]), include_blank: "Other staff" %>
+        </label>
+      <% end %>
+    </div>
+  </section>
+  <div class="flex items-center gap-4">
+    <%= submit_tag "Save apparel plan", class: "rounded-md bg-cap px-4 py-3 font-bold text-white" %>
+    <%= link_to "Cancel", event_path(@event) %>
+  </div>
+<% end %>

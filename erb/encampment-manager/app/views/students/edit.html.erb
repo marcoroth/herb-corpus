@@ -1,0 +1,48 @@
+<% content_for :title, "Edit student" %>
+<% content_for :head do %><meta name="turbo-cache-control" content="no-cache"><% end %>
+<article class="mx-auto max-w-2xl">
+  <%= event_breadcrumbs ["Student roster", event_roster_path(@event)] %>
+  <h1 class="page-heading"><%= @student.display_name %></h1>
+  <%= form_with model: [ @event, @student ], class: "panel grid gap-4" do |form| %>
+    <% if @student.errors.any? %>
+      <p role="alert" class="text-scarlet"><%= @student.errors.full_messages.to_sentence %></p>
+    <% end %>
+    <p><%= @student.person.capid %> · <%= @student.registration_status %></p>
+    <div class="grid gap-2">
+      <% if @event.shirt_sizes_locked? %>
+        <p class="font-bold">Ordered T-shirt size · <%= @student.effective_shirt_size || "Unknown" %></p>
+        <%= link_to "Correct ordered size", event_shirt_sizes_path(@event, student_id: @student.id), class: "underline" if policy(@event).lock_shirt_sizes? %>
+      <% else %>
+        <%= form.label :shirt_size_override, "T-shirt size override" %>
+        <%= form.select :shirt_size_override, Student::SHIRT_SIZES,
+          { include_blank: "Use Registration Zone size", selected: Student.standard_shirt_size(@student.shirt_size_override) } %>
+      <% end %>
+      <% if !@event.shirt_sizes_locked? || policy(@event).lock_shirt_sizes? %>
+        <%= link_to "Apparel order · mark items NONE", edit_event_apparel_exclusion_path(@event, @student.person_id), class: "underline" %>
+      <% end %>
+      <p class="text-sm">Registration Zone size: <%= Student.standard_shirt_size(@student.shirt_size) || "Unknown" %></p>
+    </div>
+    <% if @student.eligible? %>
+      <div class="grid min-w-0 gap-2">
+        <%= form.label :event_organization_id, "Event organization" %>
+        <%= form.select :event_organization_id, @organizations.to_a.map(&:reverse), include_blank: "Unassigned" %>
+      </div>
+    <% else %>
+      <p>Organization assignment is available once the student is slotted.</p>
+    <% end %>
+    <div class="flex items-center gap-4">
+      <%= form.submit "Save changes" if @student.eligible? || !@event.shirt_sizes_locked? %>
+      <%= link_to "Cancel", event_roster_path(@event) %>
+    </div>
+  <% end %>
+  <details class="panel mt-5">
+    <summary class="font-bold text-cap">Registration Zone details</summary>
+    <dl class="mt-4 divide-y divide-mist text-sm">
+      <% @student.registration_fields.each do |field, value| %>
+        <div class="grid gap-1 break-words py-2 sm:grid-cols-2">
+          <dt class="font-bold"><%= field %></dt><dd><%= value.presence || "—" %></dd>
+        </div>
+      <% end %>
+    </dl>
+  </details>
+</article>

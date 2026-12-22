@@ -1,0 +1,45 @@
+<% content_for :title, @meal.name %>
+<% content_for :head do %><meta name="turbo-cache-control" content="no-cache"><% end %>
+<article class="mx-auto max-w-3xl" data-controller="meal" data-meal-url-value="<%= live_event_meal_path(@event, @meal) %>">
+  <%= event_breadcrumbs(["Meals", event_meals_path(@event)]) %>
+  <h1 class="page-heading"><%= @meal.name %></h1>
+  <p class="mb-4"><%= @meal.location %> · Opened <%= @meal.created_at.in_time_zone(@event.meal_time_zone).strftime("%d %b %H:%M %Z") %></p>
+  <% if @meal.scheduled_meal %><p class="mb-4">Planned · <%= @meal.scheduled_meal.window %></p><% end %>
+  <section class="panel" data-meal-target="counts"><%= render "counts" %></section>
+  <% unless @meal.closed_at? %>
+    <div data-meal-target="controls">
+      <p role="status" class="my-3 min-h-6 font-bold" data-meal-target="message"></p>
+      <button hidden type="button" class="mb-3 font-bold underline" data-meal-target="retry" data-action="meal#retry">Retry pending count</button>
+      <% options = { url: record_event_meal_path(@event, @meal), data: { action: "submit->meal#count", turbo: false } } %>
+      <section class="panel grid gap-4">
+        <%= form_with **options, class: "capid-scanner" do |f| %>
+          <%= f.label :scan_code, "Scan or enter CAPID" %>
+          <%= render "accountabilities/camera" %>
+          <%= f.text_field :scan_code, required: true, autocomplete: "off", inputmode: "numeric", autofocus: true,
+                placeholder: "CAPID", data: { meal_target: "code" } %>
+          <%= f.submit "Count" %>
+          <%= hidden_field_tag :token, SecureRandom.uuid, id: nil %>
+        <% end %>
+        <p class="text-sm">Counts once per meal and updates the attendee’s location to <%= @meal.location %>.</p>
+      </section>
+      <section class="panel mt-4 grid gap-4">
+        <h2>Count without CAPID</h2>
+        <%= form_with **options do |f| %>
+          <%= hidden_field_tag :token, SecureRandom.uuid, id: nil %>
+          <%= hidden_field_tag :quantity, 1, id: nil %>
+          <button class="w-full rounded-lg bg-cap py-5 text-3xl font-bold text-white active:bg-blue-800" type="submit">+1 person</button>
+        <% end %>
+        <%= form_with **options, class: "flex items-end gap-3" do |f| %>
+          <%= hidden_field_tag :token, SecureRandom.uuid, id: nil %>
+          <label class="min-w-0 flex-1 grid gap-1">Group size<%= f.number_field :quantity, min: 1, max: 9999, required: true %></label>
+          <%= f.submit "Add group" %>
+        <% end %>
+        <p class="text-sm">Use one method per person. Manual counts cannot detect duplicates or update locations.</p>
+      </section>
+      <% if policy(@event).manage_meals? %>
+        <%= button_to "Close meal", close_event_meal_path(@event, @meal), method: :patch, class: "mt-6 text-scarlet underline font-bold",
+              form: { data: { turbo_confirm: "Close this meal for all entrances?" } } %>
+      <% end %>
+    </div>
+  <% end %>
+</article>

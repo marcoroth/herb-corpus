@@ -1,0 +1,75 @@
+<% content_for :title, "Master training schedule" %>
+<%= event_breadcrumbs %>
+<div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+  <h1 class="page-heading mb-0!">Master training schedule</h1>
+  <% if @edition && @editor %>
+    <%= link_to "Add session", new_event_training_session_path(@event, unit: @unit), class: "accountability-button" %>
+  <% end %>
+</div>
+<% if !@edition && @editor %>
+  <section class="panel space-y-3">
+    <h2>Choose a curriculum</h2>
+    <p>This selection stays with the event when new editions are released.</p>
+    <%= form_with url: configure_event_training_schedule_path(@event), class: "flex flex-wrap items-end gap-3" do |f| %>
+      <label>Edition <%= f.collection_select :edition_id, @editions, :id, :name %></label>
+      <label>Scheduling mode <%= f.select :training_mode, Event::TRAINING_MODES.invert, selected: @event.training_mode %></label>
+      <%= f.submit "Start draft", data: { turbo_confirm: "Pin this edition to the event?" } %>
+    <% end %>
+  </section>
+<% elsif !@review %>
+  <p class="panel">The schedule has not been published yet.</p>
+<% else %>
+  <section class="panel mb-5 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2><%= @draft ? "Staff draft" : "Published" %> · <%= @edition.name %></h2>
+      <% if @can_preview && @event.training_published_at %>
+        <%= link_to @draft ? "View published schedule" : "View staff draft", event_training_schedule_path(@event, draft: @draft ? 0 : 1), class: "font-bold underline" %>
+      <% end %>
+    </div>
+    <p class="text-sm"><strong><%= Event::TRAINING_MODES.fetch(@review.mode) %></strong> · <%= @event.meal_time_zone %> · <%= @event.name %>
+      <% if @event.training_published_at %> · Last published <%= @event.training_published_at.strftime("%d %b %H:%M %Z") %><% end %>
+    </p>
+    <%= form_with url: event_training_schedule_path(@event), method: :get, class: "flex flex-wrap items-end gap-3" do |f| %>
+      <%= f.hidden_field :draft, value: @draft ? 1 : 0 %>
+      <% if @review.mode == "organization" %>
+        <label class="min-w-0">Organization <%= f.select :unit, @review.paths.invert, include_blank: "All organizations", selected: @unit %></label>
+      <% end %>
+      <label>Date <%= f.select :day, @dates.map { |d| [ d.strftime("%a %d %b"), d.iso8601 ] }, include_blank: "All days", selected: params[:day] %></label>
+      <%= f.submit "Apply" %>
+    <% end %>
+  </section>
+  <%= render "settings" if @editor && @draft %>
+  <%= render "review" if @can_preview %>
+  <% conflicts = @review.results.values.flat_map { |result| result.conflicts.to_a }.to_set if @can_preview %>
+  <% if @rows.empty? %><p class="panel">No sessions to display.</p><% end %>
+  <% @rows.group_by { |row| row.starts_at.to_date }.each do |day, rows| %>
+    <section class="panel mb-5">
+      <h2 class="mb-3"><%= day.strftime("%A, %d %B %Y") %></h2>
+      <% rows.each do |row| %>
+        <% lessons = @edition.catalog.values_at(*row.codes) %>
+        <article id="<%= dom_id(row) %>" class="grid gap-2 border-t border-mist py-4 text-sm md:grid-cols-[9rem_1fr_1fr_auto]">
+          <div>
+            <strong><%= row.starts_at.strftime("%H:%M") %>–<%= row.ends_at.strftime("%H:%M") %><%= " +1" if row.ends_at.to_date != day %></strong>
+            <p><%= @review.credit(row) %> planned contact min</p>
+            <% if conflicts&.include?(row) %><strong class="text-scarlet">Audience conflict</strong><% end %>
+          </div>
+          <div class="min-w-0 break-words">
+            <strong class="text-base text-cap"><%= row.codes.join(" / ") %> · <%= row.title %></strong>
+            <p><%= lessons.pluck("category").uniq.join(" / ") %> · <%= @review.paths[row.event_organization_id] || "Event-wide" %><%= " · Staff only" if row.staff_activity? %></p>
+          </div>
+          <div class="min-w-0 break-words">
+            <%= row.location %>
+            <% if row.uniform.present? %><p>Uniform · <%= row.uniform %></p><% end %>
+            <% if row.instructor.present? %><p>Lead · <%= row.instructor %></p><% end %>
+          </div>
+          <% if @editor && @draft %>
+            <div class="flex gap-3 font-bold">
+              <%= link_to "Edit", edit_event_training_session_path(@event, row) %>
+              <%= button_to "Remove", event_training_session_path(@event, row), method: :delete, params: { lock_version: row.lock_version }, class: "text-scarlet", form: { data: { turbo_confirm: "Remove this draft session?" } } %>
+            </div>
+          <% end %>
+        </article>
+      <% end %>
+    </section>
+  <% end %>
+<% end %>

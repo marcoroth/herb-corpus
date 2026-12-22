@@ -1,0 +1,54 @@
+<% can_override = permitted?("override_sign_in", @attendee) %>
+<% can_sign_in = permitted?("sign_in", @attendee) %>
+<% exception = @attendee.sign_in_exception %>
+<% approved = @attendee.sign_in_approved_by_id? %>
+<% if approved && (can_sign_in || can_override) %>
+  <div class="mt-4 rounded-md bg-surface p-3">
+    <p class="font-bold">One-time sign-in approved</p>
+    <p class="break-words"><%= @attendee.sign_in_approval_reason %></p>
+    <% if can_override %>
+      <%= button_to "Revoke approval", sign_in_approval_event_attendee_path(@event, @attendee.id),
+            method: :patch, params: { decision: "revoke", revision: @attendee.lock_version }, class: "font-bold underline" %>
+    <% end %>
+  </div>
+<% end %>
+
+<% if (can_sign_in && @attendee.actions.include?("sign_in")) || (exception && (can_override || (approved && can_sign_in))) %>
+  <%= form_with url: move_event_attendee_path(@event, @attendee.id), class: "mt-4 grid gap-3", id: "sign-in" do |f| %>
+    <%= f.hidden_field :movement, value: "sign_in" %>
+    <%= f.hidden_field :profile_revision, value: @profile.revision %>
+    <%= f.hidden_field :revision, value: @attendee.lock_version %>
+    <% if exception %>
+      <p class="font-bold text-scarlet"><%= exception %></p>
+      <%= f.hidden_field :exception, value: approved ? "approved" : "override" %>
+      <% unless approved %>
+        <label>Override reason (recorded in location history)
+          <%= f.text_field :reason, required: true, maxlength: 150, id: "override-reason" %>
+        </label>
+      <% end %>
+    <% end %>
+    <label>Current location
+      <%= f.text_field :location, required: true, maxlength: 150, value: exception ? nil : "In-processing" %>
+    </label>
+    <label><%= f.check_box :verified, required: true %> I verified identity, assignment and registration details.</label>
+    <%= f.submit exception ? (approved ? "Use approval and sign in" : "Override and sign in") : "Sign in", class: "accountability-button" %>
+  <% end %>
+<% elsif can_sign_in && exception %>
+  <p class="mt-4 font-bold"><%= exception %> requires a one-time approval.</p>
+<% elsif can_sign_in && @attendee.awaiting_sign_in? %>
+  <p class="mt-4 font-bold">Sign-in is unavailable outside in-processing.</p>
+<% end %>
+
+<% if can_override && !approved && @attendee.can_preapprove_sign_in? %>
+  <details class="mt-4">
+    <summary class="font-bold text-cap">Preapprove one sign-in</summary>
+    <%= form_with url: sign_in_approval_event_attendee_path(@event, @attendee.id), method: :patch, class: "mt-3 grid gap-3" do |f| %>
+      <p class="text-sm">A sign-in operator can admit this attendee outside a window or after final sign-out. Approval expires at the next sign-in.</p>
+      <%= f.hidden_field :revision, value: @attendee.lock_version, id: nil %>
+      <label>Approval reason (recorded at sign-in)
+        <%= f.text_field :reason, required: true, maxlength: 150, id: "approval-reason" %>
+      </label>
+      <%= f.button "Approve one sign-in", name: "decision", value: "approve", class: "accountability-button" %>
+    <% end %>
+  </details>
+<% end %>

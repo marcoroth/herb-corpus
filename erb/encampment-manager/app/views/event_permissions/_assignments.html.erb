@@ -1,0 +1,74 @@
+<% if @pending.any? %>
+  <section class="panel border-l-4 border-sun">
+    <h2>Pending staff access</h2>
+    <p class="my-3 text-sm">Managers added these positions. Review inherited permissions before approving access.</p>
+    <%= form_with url: approve_event_permissions_path(@event), method: :patch, class: "grid gap-3" do |f| %>
+      <% @pending.each do |row| %>
+        <label><%= check_box_tag "positions[]", row.position.id, false, id: nil %> <%= row.label %></label>
+      <% end %>
+      <%= f.submit "Approve selected positions", class: "justify-self-start" %>
+    <% end %>
+  </section>
+<% end %>
+<details class="panel">
+  <summary class="font-bold">Assign permissions</summary>
+  <%= form_with url: event_permissions_path(@event), class: "mt-5 grid gap-4", data: { controller: "permission-picker" } do |f| %>
+    <label>Find recipients
+      <input type="search" placeholder="Group, department, organization, branch, name or CAPID" data-action="input->permission-picker#filter">
+    </label>
+    <fieldset class="max-h-64 overflow-y-auto rounded-md border border-mist p-3">
+      <legend class="sr-only">Recipients</legend>
+      <% @targets.each do |value, label| %>
+        <label class="flex items-center gap-3 py-2" data-permission-picker-target="row">
+          <%= check_box_tag "recipients[]", value, false, id: nil, class: "size-4 shrink-0 accent-cap", data: { action: "permission-picker#count" } %>
+          <%= label %>
+        </label>
+      <% end %>
+    </fieldset>
+    <span class="text-sm" aria-live="polite" data-permission-picker-target="count">0 selected</span>
+    <p class="text-sm">Departments include inherited positions. A branch includes its leader and reports at every level. Organization recipients match directly assigned staff. Coverage limits the people each recipient can act on, based on their matching positions.</p>
+    <%= render "grant_fields", form: f, grant: nil %>
+    <p class="text-sm">Restricted note permissions require existing member access. Health Services can be scoped to organizations. The activity director can access Privileged notes automatically. Everyone else needs an individual grant with Entire event coverage. Health Services always requires a grant.</p>
+    <p class="text-sm">Logistics normally covers event participants only. Full person directory requires an individual recipient and Entire event coverage. It allows searching outside the event. Issue and return permissions are separate.</p>
+    <p class="text-sm">Narrow grants cannot override broader ones. Revoke or limit the all-staff grant to restrict visibility. Operational actions include the views needed to use them. Managing checks and arrival windows requires entire-event coverage. Assign up to 100 recipients at once.</p>
+    <%= f.submit "Assign", class: "justify-self-start" %>
+  <% end %>
+</details>
+<section class="panel" data-controller="permission-picker">
+  <%= form_with url: event_permissions_path(@event), method: :get, data: { turbo_frame: "assignments", action: "input->permission-picker#search" } do |f| %>
+    <label>Search assignments
+      <%= f.search_field :permission_search, value: params[:permission_search], placeholder: "Recipient, permission, set or coverage", class: "mt-1 font-normal" %>
+    </label>
+    <noscript><%= f.submit "Search" %></noscript>
+  <% end %>
+  <%= turbo_frame_tag "assignments" do %>
+    <nav aria-label="Assignment pages" class="my-4 flex flex-wrap items-center gap-4 text-sm">
+      <span aria-live="polite"><%= @pagy.from %>–<%= @pagy.to %> of <%= @pagy.count %> assignments</span>
+      <% { "Previous" => @pagy.previous, "Next" => @pagy.next }.each do |label, page| %>
+        <%= link_to label, event_permissions_path(@event, permission_search: params[:permission_search], page: page), class: "font-bold underline" if page %>
+      <% end %>
+    </nav>
+    <% @grants.each do |grant| %>
+      <div class="flex items-start gap-3 border-t border-mist py-4">
+        <% target = @targets.fetch(grant.recipient, "Former assignment") %>
+        <%= check_box_tag "grant_ids[]", grant.id, false, form: "revoke-grants", id: nil, aria: { label: "Revoke #{target} · #{grant.label}" }, class: "mt-1 size-4 shrink-0 accent-cap" %>
+        <details class="min-w-0 grow">
+          <summary class="font-bold">
+            <%= target %>
+            <span class="mt-1 block text-sm font-normal text-ink"><%= grant.label %> · <%= EventPermissionGrant::SCOPES[grant.coverage] %></span>
+          </summary>
+          <%= form_with url: event_permission_path(@event, grant), method: :patch, namespace: dom_id(grant), class: "mt-4 grid gap-3", data: { turbo_frame: "_top" } do |f| %>
+            <%= render "grant_fields", form: f, grant: grant %>
+            <%= f.submit "Update assignment", class: "justify-self-start" %>
+          <% end %>
+        </details>
+      </div>
+    <% end %>
+    <% if @grants.any? %>
+      <%= form_with url: revoke_event_permissions_path(@event), method: :delete, id: "revoke-grants",
+            data: { turbo_frame: "_top", turbo_confirm: "Revoke the selected assignments? Other matching grants will remain active." } do |f| %>
+        <%= f.button "Revoke selected", class: "font-bold text-scarlet" %>
+      <% end %>
+    <% end %>
+  <% end %>
+</section>

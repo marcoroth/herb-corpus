@@ -1,0 +1,60 @@
+<%= form_with url: save_person_event_permissions_path(@event), method: :patch, class: "grid gap-4" do |form| %>
+  <%= form.hidden_field :person_id, value: @person.id, id: nil %>
+  <%= form.hidden_field :revision, value: @editor.revision %>
+  <%= hidden_field_tag "choices[]", "none", id: nil %>
+  <section class="panel grid gap-3">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2><%= @person.staff_name %></h2>
+      <%= link_to "View effective access", event_permissions_path(@event, tab: "effective", person_id: @person.id), class: "font-bold underline" %>
+    </div>
+    <% if @login %><p class="font-bold text-scarlet"><%= @login %></p><% end %>
+    <% if @rows.any? { |row| row.position.person_id == @person.id && !row.position.access_approved? } %>
+      <p>Pending positions must be approved before they provide access.</p>
+    <% end %>
+    <p class="text-sm">Check boxes to add direct grants. Clear them to remove direct grants. Access from roles, groups and permission sets still applies.</p>
+    <p class="text-sm">Units means the person’s assigned event organizations. Units + below includes their subordinate organizations. The broadest grant wins.</p>
+    <% inherited = @access.sources.values.flatten.map(&:grant).uniq.reject { |grant| grant.recipient == @editor.recipient } %>
+    <% if @authority || inherited.any? %>
+      <details class="text-sm">
+        <summary class="font-bold">Inherited access</summary>
+        <% if @authority %><p><%= @authority %> · Full operational access</p><% end %>
+        <% inherited.each do |grant| %>
+          <p class="mt-2"><%= @targets[grant.recipient] %> · <%= grant.label %> · <%= EventPermissionGrant::SCOPES.fetch(grant.coverage) %></p>
+        <% end %>
+      </details>
+    <% end %>
+  </section>
+  <% @editor.sections.each do |section, entries| %>
+    <section class="panel">
+      <h2 class="mb-2"><%= section %></h2>
+      <% entries.each do |key, (label, options, capabilities)| %>
+        <fieldset class="grid min-w-0 gap-2 border-t border-mist py-3 sm:grid-cols-2">
+          <legend class="sr-only"><%= label %></legend>
+          <div>
+            <p class="font-bold"><%= label %></p>
+            <% if key.start_with?("set:") %>
+              <p class="mt-1 text-sm"><%= capabilities.map { |cap| EventPermissionGrant::CAPABILITIES.fetch(cap) }.join(" · ") %></p>
+            <% elsif key == "equipment_directory" %>
+              <p class="text-sm">Allows searching people outside this event.</p>
+            <% elsif capabilities.intersect?(EventPermissionGrant::EXPLICIT) %>
+              <p class="text-sm">Requires access to the member’s record.</p>
+            <% end %>
+          </div>
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            <% options.each do |scope, value| %>
+              <label class="flex min-h-11 items-center gap-2">
+                <%= check_box_tag "choices[]", value, @editor.checked?(value), id: nil, class: "size-4 accent-cap",
+                    aria: { label: "#{label} · #{EventPermissionGrant::SCOPES.fetch(scope)}" } %>
+                <%= { "event" => "Entire event", "unit" => "Units", "tree" => "Units + below" }.fetch(scope) %>
+              </label>
+            <% end %>
+          </div>
+        </fieldset>
+      <% end %>
+    </section>
+  <% end %>
+  <div class="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 border-t border-mist bg-white p-3">
+    <span class="text-sm font-bold"><%= @person.staff_name %></span>
+    <%= form.submit "Save permissions" %>
+  </div>
+<% end %>

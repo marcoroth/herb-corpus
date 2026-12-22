@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="turbo-visit-control" content="reload">
+  <title><%= @checklist ? "Sign-in checklist" : "Luggage tag" %></title>
+  <style>
+    @page { size: 100mm 150mm; margin: 0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: black; background: #ddd; font: 9pt/1.2 Arial, sans-serif; }
+    article { width: 100mm; height: 150mm; margin: auto; background: white; padding: 9mm 12mm 6mm;
+      text-align: center; font-weight: bold; overflow-wrap: anywhere; }
+    header { font-size: 1.05em; }
+    h1 { font-size: .9em; letter-spacing: .09em; margin: .3em 0 .6em; }
+    strong, b { display: block; font-family: "Arial Black", Arial, sans-serif; font-weight: 1000;
+      letter-spacing: .09em; line-height: 1.08; -webkit-text-stroke: .035em; }
+    strong { font-size: 2.2em; }
+    b { font-size: 1.65em; }
+    section { border-block: .4mm solid; margin: .55em 0; padding: .45em 0; }
+    .name { font-size: 1.28em; }
+    .title { margin-top: .25em; }
+    .details { display: grid; grid-template-columns: 1fr 1fr; text-align: left; gap: .35em; }
+    .roommate { grid-column: span 2; font-weight: normal; }
+    .shirt { border: .4mm solid; margin: .3em 0 .5em; display: flex; align-items: center;
+      justify-content: center; gap: .6em; font-size: 1.25em; }
+    .apparel { border: .4mm solid; margin: 1mm 0; padding: .5mm 1mm; }
+    .apparel .shirt { border: none; margin: 0; font-size: 1em; justify-content: space-between; }
+    .apparel b { white-space: nowrap; font-size: 1.15em; }
+    ul { list-style: none; margin: 0; padding: 0; font-size: 1.1em; font-weight: normal; text-align: left; }
+    li { line-height: 6mm; }
+    li svg { width: 13mm; height: .5mm; margin-right: 2.5mm; vertical-align: baseline; }
+    .luggage h1 { margin: 1.4em 0 .8em; font-size: 1.22em; }
+    .luggage strong { font-size: 2.65em; }
+    .luggage b { font-size: 2em; }
+    .luggage section { font-size: 1.25em; margin: 1em 0; }
+    .organization { margin-bottom: .45em; font-size: 1.1em; }
+    .luggage .organization { font-size: 1.7em; }
+    .housing { font-size: 1.55em; margin: 1.45em 0 .8em; }
+    footer { display: flex; align-items: center; justify-content: center; flex-direction: column;
+      gap: 1mm; margin-top: 3mm; font-size: .85em; letter-spacing: .13em; }
+    canvas { display: block; width: 44mm; height: 9mm; image-rendering: pixelated; }
+    .matrix { flex-direction: row; gap: 4mm; margin-top: 4mm; }
+    .matrix canvas { width: 13mm; height: 13mm; }
+    .luggage footer { margin-top: 7mm; font-size: 1em; }
+    @media print { body { background: white; } }
+  </style>
+</head>
+<body>
+  <article class="<%= @checklist ? 'checklist' : 'luggage' %>">
+    <header><%= @event.name %></header>
+    <h1><%= @checklist ? "SIGN-IN CHECKLIST" : "LUGGAGE TAG" %></h1>
+    <% group, role = @label.category %>
+    <strong><%= group %></strong>
+    <b><%= role %></b>
+    <section>
+      <div class="name"><%= @label.name %></div>
+      <% if @label.title.present? %><div class="title"><%= @label.title %></div><% end %>
+      <% if @profile.warning %><div><%= @profile.warning %></div><% end %>
+    </section>
+    <% @label.organization_paths.each do |path| %>
+      <div class="organization"><%= path %></div>
+    <% end %>
+    <% if @checklist %>
+      <div class="details">
+        <div>Dorm: <%= @profile.building_name || "TBD" %></div><div>Room: <%= @profile.room_name || "TBD" %></div>
+        <div class="roommate">Roommate: <%= @profile.roommates.join(", ") %></div>
+      </div>
+      <% if @profile.apparel_labels.any? %>
+        <div class="apparel">
+          <% @profile.apparel_labels.each do |item, label| %>
+            <div class="shirt"><%= item %> <b><%= label %></b></div>
+          <% end %>
+        </div>
+      <% else %>
+        <div class="shirt">T-SHIRT: <b><%= @profile.shirt_size.presence || "____" %></b></div>
+      <% end %>
+      <ul>
+        <% Accountability::Label::STATIONS.each do |station| %>
+          <li>
+            <svg aria-hidden="true" shape-rendering="crispEdges">
+              <rect width="100%" height="100%" fill="black" />
+            </svg><%= station %>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <div class="housing">Dorm: <%= @profile.building_name || "TBD" %> / Room: <%= @profile.room_name || "TBD" %></div>
+      <div class="roommate">Roommate: <%= @profile.roommates.join(", ") %></div>
+      <div>Return to encampment staff if found</div>
+    <% end %>
+    <% if @profile.capid.present? %>
+      <footer class="<%= 'matrix' if %w[datamatrix qrcode].include?(@barcode_type) %>">
+        <canvas data-format="<%= @barcode_type %>" data-capid="<%= @profile.capid %>" aria-hidden="true"></canvas>
+        CAPID <%= @profile.capid %>
+      </footer>
+    <% end %>
+  </article>
+  <%= javascript_include_tag "label_barcodes" if @profile.capid.present? %>
+  <script>
+    function warnOperator(message) {
+      const warning = document.createElement("p")
+      warning.setAttribute("role", "alert")
+      warning.textContent = message
+      document.body.prepend(warning)
+    }
+
+    function printLabel() {
+      const canvas = document.querySelector("canvas")
+      if (canvas) {
+        try {
+          const { format, capid } = canvas.dataset
+          const options = { text: capid, scale: 6, backgroundcolor: "FFFFFF" }
+          // Code 93 scanners require the C and K check characters.
+          if (format === "code93") options.includecheck = true
+          LabelBarcodes[format](canvas, options)
+        } catch {
+          warnOperator("Barcode unavailable. Reload before printing.")
+          return
+        }
+      }
+      const label = document.querySelector("article")
+      let size = parseFloat(getComputedStyle(label).fontSize)
+      while (label.scrollHeight > label.clientHeight && size > 9) {
+        label.style.fontSize = --size + "px"
+      }
+      if (label.scrollHeight > label.clientHeight || label.scrollWidth > label.clientWidth) {
+        warnOperator("Label too long. Review the assignment before printing.")
+        return
+      }
+      // Let the browser finish dismissing print preview before closing the tab.
+      const closeAfterPrint = () => setTimeout(() => window.close(), 0)
+      window.addEventListener("afterprint", closeAfterPrint, { once: true })
+      window.matchMedia("print").addEventListener("change", event => {
+        if (!event.matches) closeAfterPrint()
+      })
+      window.print()
+    }
+
+    printLabel()
+  </script>
+</body>
+</html>
