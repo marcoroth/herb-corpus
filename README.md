@@ -9,8 +9,8 @@ Every application is pinned to an exact commit, so results are reproducible acro
 
 | Corpus | |
 | --- | --- |
-| Applications and engines | **418** |
-| `.erb`, `.rhtml` and `.herb` files in `erb/` | **48,163** from 340 apps |
+| Applications and engines | **419** |
+| `.erb`, `.rhtml` and `.herb` files in `erb/` | **48,172** from 341 apps |
 | Size of `erb/` | ~74 MB |
 | Excluded pending license review | 78 apps |
 
@@ -222,7 +222,7 @@ cannot make a comparison silently measure the same Herb twice.
 
 ### Herb
 
-**180 of 418** applications use Herb: `herb` 124, `@herb-tools/linter` 73, `@herb-tools/formatter` 41, `@herb-tools/language-server` 3, `.herb.yml` 134, `.herb/` 6.
+**181 of 419** applications use Herb: `herb` 125, `@herb-tools/linter` 73, `@herb-tools/formatter` 41, `@herb-tools/language-server` 3, `.herb.yml` 135, `.herb/` 6.
 
 | App | Component | Version | Dependency | Adopted |
 | --- | --- | --- | --- | --- |
@@ -653,6 +653,9 @@ cannot make a comparison silently measure the same Herb twice.
 |  | formatter | ^0.9.0 | explicit | [2026-03-14](https://github.com/jonaskay/rocket/commit/05a02967a0bd326118c5a0b9b480e08a5e5cc4f3 "first seen in package.json") |
 |  | .herb.yml | 0.9.0 | – | [2026-03-14](https://github.com/jonaskay/rocket/commit/05a02967a0bd326118c5a0b9b480e08a5e5cc4f3 "first seen in .herb.yml") |
 |  |  |  |  |  |
+| [rodauth-select-account](https://github.com/HoneyryderChuck/rodauth-select-account/tree/9dd64155442fc56177f4e5a766d2ff1cb2043fa9) | herb | present | explicit | [2026-12-24](https://github.com/HoneyryderChuck/rodauth-select-account/commit/1310585f606cafecdb5985a1430dbcdf4dce355a "first seen in Gemfile") |
+|  | .herb.yml | present | – | [2026-12-24](https://github.com/HoneyryderChuck/rodauth-select-account/commit/1310585f606cafecdb5985a1430dbcdf4dce355a "first seen in .herb.yml") |
+|  |  |  |  |  |
 | [rsync-ui](https://github.com/floriandejonckheere/rsync-ui/tree/fd300aeea7c4d85ca56fef6013bd1d7387c7d943) | herb | 0.11.3 | explicit | [2026-04-17](https://github.com/floriandejonckheere/rsync-ui/commit/e95c5297ad67d98a457466e242ff1faedbc1d5ab "first seen in Gemfile") |
 |  | linter | ^0.11.3 | explicit | [2026-04-17](https://github.com/floriandejonckheere/rsync-ui/commit/e95c5297ad67d98a457466e242ff1faedbc1d5ab "first seen in package.json") |
 |  | formatter | ^0.11.3 | explicit | [2026-04-17](https://github.com/floriandejonckheere/rsync-ui/commit/e95c5297ad67d98a457466e242ff1faedbc1d5ab "first seen in package.json") |
@@ -789,7 +792,7 @@ cannot make a comparison silently measure the same Herb twice.
 
 ### ReActionView
 
-**32 of 418** applications use ReActionView: `reactionview` 32.
+**32 of 419** applications use ReActionView: `reactionview` 32.
 
 | App | Component | Version | Dependency | Adopted |
 | --- | --- | --- | --- | --- |
@@ -863,12 +866,12 @@ cannot make a comparison silently measure the same Herb twice.
 xychart
   title "Cumulative adoption, by project"
   x-axis ["2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]
-  y-axis "Apps" 0 --> 181
-  line [3, 9, 17, 25, 38, 51, 59, 70, 86, 97, 110, 118, 132, 140, 146, 159, 166, 180]
+  y-axis "Apps" 0 --> 182
+  line [3, 9, 17, 25, 38, 51, 59, 70, 86, 97, 110, 118, 132, 140, 146, 159, 166, 181]
   line [0, 0, 6, 10, 17, 17, 18, 19, 21, 22, 22, 24, 25, 27, 28, 29, 31, 32]
 ```
 
-Herb 180 · ReActionView 32
+Herb 181 · ReActionView 32
 
 ### Herb releases in use
 
@@ -891,7 +894,7 @@ pie showData
 
 ### How the config is used
 
-Of the 127 Herb configs, the sections people set are `linter` (121), `formatter` (109), `version` (99), `files` (45), `framework` (39), `template_engine` (8), `engine` (6).
+Of the 128 Herb configs, the sections people set are `linter` (122), `formatter` (110), `version` (99), `files` (45), `framework` (40), `template_engine` (8), `engine` (6).
 
 `formatter.maxLineLength`: **80** (71), **120** (21), **100** (3), **110** (1), **400** (1)
 `formatter.indentWidth`: **2** (97)
@@ -927,7 +930,7 @@ the commit that removed it.
 
 ### erb_lint
 
-**54 of 418** applications use `erb_lint` directly. 10 dropped it and now use Herb, and 31 run both.
+**54 of 419** applications use `erb_lint` directly. 10 dropped it and now use Herb, and 31 run both.
 
 > History could not be searched in 105 repositories, so the dropped and migrated counts are lower bounds.
 
@@ -1070,7 +1073,7 @@ the commit that removed it.
 
 ### better_html
 
-**8 of 418** applications use `better_html` directly. 4 dropped it and now use Herb, and 5 run both.
+**8 of 419** applications use `better_html` directly. 4 dropped it and now use Herb, and 5 run both.
 
 > History could not be searched in 108 repositories, so the dropped and migrated counts are lower bounds.
 
@@ -1109,7 +1112,7 @@ the commit that removed it.
 
 ### erb-formatter
 
-**4 of 418** applications use `erb-formatter` directly. 7 dropped it and now use Herb, and 3 run both.
+**4 of 419** applications use `erb-formatter` directly. 7 dropped it and now use Herb, and 3 run both.
 
 > History could not be searched in 104 repositories, so the dropped and migrated counts are lower bounds.
 
