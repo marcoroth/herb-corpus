@@ -9,8 +9,8 @@ Every application is pinned to an exact commit, so results are reproducible acro
 
 | Corpus | |
 | --- | --- |
-| Applications and engines | **433** |
-| `.erb`, `.rhtml` and `.herb` files in `erb/` | **52,530** from 354 apps |
+| Applications and engines | **434** |
+| `.erb`, `.rhtml` and `.herb` files in `erb/` | **52,615** from 355 apps |
 | Size of `erb/` | ~82 MB |
 | Excluded pending license review | 79 apps |
 
@@ -222,7 +222,7 @@ cannot make a comparison silently measure the same Herb twice.
 
 ### Herb
 
-**181 of 433** applications use Herb: `herb` 125, `@herb-tools/linter` 73, `@herb-tools/formatter` 41, `@herb-tools/language-server` 3, `.herb.yml` 135, `.herb/` 6.
+**181 of 434** applications use Herb: `herb` 125, `@herb-tools/linter` 73, `@herb-tools/formatter` 41, `@herb-tools/language-server` 3, `.herb.yml` 135, `.herb/` 6.
 
 | App | Component | Version | Dependency | Adopted |
 | --- | --- | --- | --- | --- |
@@ -792,7 +792,7 @@ cannot make a comparison silently measure the same Herb twice.
 
 ### ReActionView
 
-**32 of 433** applications use ReActionView: `reactionview` 32.
+**32 of 434** applications use ReActionView: `reactionview` 32.
 
 | App | Component | Version | Dependency | Adopted |
 | --- | --- | --- | --- | --- |
@@ -930,9 +930,9 @@ the commit that removed it.
 
 ### erb_lint
 
-**61 of 433** applications use `erb_lint` directly. 10 dropped it and now use Herb, and 31 run both.
+**62 of 434** applications use `erb_lint` directly. 10 dropped it and now use Herb, and 31 run both.
 
-> History could not be searched in 109 repositories, so the dropped and migrated counts are lower bounds.
+> History could not be searched in 110 repositories, so the dropped and migrated counts are lower bounds.
 
 **Migrated to Herb** (10)
 
@@ -1022,7 +1022,7 @@ the commit that removed it.
 - [neighbourly](https://github.com/sofiabesenski4/neighbourly/tree/0c80db180adc24c5ea107d377d2b99da82a08e01): Adopted `erb_lint` in 2026, still using it 2 months later, started Herb in 2026.
   [2026-09-30](https://github.com/sofiabesenski4/neighbourly/commit/81ee758b5b96d8dee2c45df1e8f537b24bfb5ccd "added Gemfile") · gem `0.9.0` · [herb 2026-09-30](https://github.com/sofiabesenski4/neighbourly/commit/81ee758b5b96d8dee2c45df1e8f537b24bfb5ccd "first seen in Gemfile")
 
-**Still on erb_lint** (30)
+**Still on erb_lint** (31)
 
 - [publify](https://github.com/publify/publify/tree/aea9fdbbcb40cf67574d6cac71d1d04b39095998): Adopted `erb_lint` in 2018, still using it 7 years later.
   [2018-12-30](https://github.com/publify/publify/commit/12cb58660970a90f74b7f8e8a9ba8ce74b10583f "added .erb-lint.yml") · `.erb-lint.yml`
@@ -1062,10 +1062,10 @@ the commit that removed it.
   [2024-03-06](https://github.com/alphagov/imminence/commit/2e1c88e18bc0ecc13551453b8af54e88353dad3d "added .erb-lint.yml") · gem `0.9.0` · `.erb_lint.yml`
 - [publisher](https://github.com/alphagov/publisher/tree/4488c15fa51df19f49d8c75ade6547b93f5d4706): Adopted `erb_lint` in 2024, still using it 2 years later.
   [2024-08-06](https://github.com/alphagov/publisher/commit/30d391adda31b441a5c67d4ca51438f5a5976476 "added .erb-lint.yml") · gem `0.9.0` · `.erb-lint.yml`
-- [preservation_catalog](https://github.com/sul-dlss/preservation_catalog/tree/3f20853c2bc7d0fa6c0076b419d8618381f8d832): Adopted `erb_lint` in 2024, still using it 2 years later.
-  [2024-08-08](https://github.com/sul-dlss/preservation_catalog/commit/4fc56efc6b3159e67975f6bea4619a190b6fbba0 "added .erb-lint.yml") · gem `0.9.0` · `.erb_lint.yml`
 - [pre-assembly](https://github.com/sul-dlss/pre-assembly/tree/cba52aa9402ecb9bace6c3bbf0e9ddeb8458580e): Adopted `erb_lint` in 2024, still using it 2 years later.
   [2024-08-08](https://github.com/sul-dlss/pre-assembly/commit/297504b89c54641705548f26e895f5699f2802f3 "added .erb-lint.yml") · gem `0.9.0` · `.erb-lint.yml`
+- [preservation_catalog](https://github.com/sul-dlss/preservation_catalog/tree/3f20853c2bc7d0fa6c0076b419d8618381f8d832): Adopted `erb_lint` in 2024, still using it 2 years later.
+  [2024-08-08](https://github.com/sul-dlss/preservation_catalog/commit/4fc56efc6b3159e67975f6bea4619a190b6fbba0 "added .erb-lint.yml") · gem `0.9.0` · `.erb_lint.yml`
 - [was-registrar-app](https://github.com/sul-dlss/was-registrar-app/tree/d10fbec2276162caa6a90a7f2b7d22f5c1f46e80): Adopted `erb_lint` in 2024, still using it 2 years later.
   [2024-08-08](https://github.com/sul-dlss/was-registrar-app/commit/1ac8dcb4f839cc149717e3863921c26ee38628c4 "added .erb-lint.yml") · gem `0.9.0` · `.erb_lint.yml`
 - [frontend](https://github.com/alphagov/frontend/tree/a5566229cb5d7d3faec99f9b57255a7a36dc3a38): Adopted `erb_lint` in 2025, still using it 22 months later.
@@ -1082,14 +1082,16 @@ the commit that removed it.
   [2025-11-29](https://github.com/annict/annict/commit/1afb57063803b033eb77d0a5c47efa333cc95f8a "added Gemfile") · gem `0.8.0` · `.erb_lint.yml`
 - [lalabase](https://github.com/lalabase/lalabase/tree/9ce71ef5745babd23e9358a6aef78955099c0136): Adopted `erb_lint` in 2026, still using it 1 month later.
   [2026-10-12](https://github.com/lalabase/lalabase/commit/c8f6e4acf5deca9444ea3b87c75251c9246e8ec4 "added Gemfile") · gem `0.9.0` · `.erb-lint.yml`
+- [find-placement-schools](https://github.com/DFE-Digital/find-placement-schools/tree/2791c3ca1947666ce42e2415aa3aec60bcdec402): Uses `erb_lint`.
+  gem `0.9.0`
 - [website](https://github.com/crimethinc/website/tree/73ea97f6b9aab2673257b55f814dc7c84a5d8610): Uses `erb_lint`.
   gem `0.9.0`
 
 ### better_html
 
-**10 of 433** applications use `better_html` directly. 4 dropped it and now use Herb, and 5 run both.
+**10 of 434** applications use `better_html` directly. 4 dropped it and now use Herb, and 5 run both.
 
-> History could not be searched in 112 repositories, so the dropped and migrated counts are lower bounds.
+> History could not be searched in 113 repositories, so the dropped and migrated counts are lower bounds.
 
 **Migrated to Herb** (4)
 
@@ -1130,9 +1132,9 @@ the commit that removed it.
 
 ### erb-formatter
 
-**4 of 433** applications use `erb-formatter` directly. 7 dropped it and now use Herb, and 3 run both.
+**4 of 434** applications use `erb-formatter` directly. 7 dropped it and now use Herb, and 3 run both.
 
-> History could not be searched in 108 repositories, so the dropped and migrated counts are lower bounds.
+> History could not be searched in 109 repositories, so the dropped and migrated counts are lower bounds.
 
 **Migrated to Herb** (7)
 
