@@ -1,0 +1,71 @@
+<%= render 'support_interface/settings/settings_navigation', title: t('.page_title') %>
+<div class="govuk-grid-row">
+  <div class="govuk-grid-column-two-thirds">
+    <% if @timetable_to_review.present? && Time.zone.now.month == 7 %>
+      <%= govuk_notification_banner(title_text: 'Important') do |notification_banner| %>
+        <% notification_banner.with_heading(
+          text: t('.review_cycle_dates', cycle_range: @timetable_to_review.cycle_range_name),
+        ) %>
+        <p class="govuk-body">
+          <%= t(
+            '.review_cycle_body_html',
+            link: govuk_link_to(t('.review_cycle_link'),
+            support_interface_show_recruitment_cycle_timetable_path(recruitment_cycle_year: @timetable_to_review.recruitment_cycle_year)),
+          ) %>
+        </p>
+      <% end %>
+    <% end %>
+
+    <span class="govuk-caption-xl">
+      <%= t('.today_is', date: Time.zone.now.to_fs(:govuk_date)) %>
+    </span>
+    <h1 class="govuk-heading-l">
+      <%= t(".#{@timetable_presenter.cycle_state}", year: @current_timetable.recruitment_cycle_year) %>
+    </h1>
+
+    <p class="govuk-body">
+      <%= t(".current_state_description.#{@timetable_presenter.cycle_state}") %>
+    </p>
+
+    <% unless HostingEnvironment.production? || !SupportInterface::RecruitmentCyclePolicy.new(current_support_user, nil).edit? %>
+      <h2 class='govuk-heading-m'>
+        <%= t('.you_can_edit') %>
+      </h2>
+
+      <%= govuk_list(
+            [
+              govuk_link_to(@current_timetable.recruitment_cycle_year, support_interface_edit_recruitment_cycle_timetable_path(recruitment_cycle_year: @current_timetable.recruitment_cycle_year)),
+              govuk_link_to(@current_timetable.relative_next_year, support_interface_edit_recruitment_cycle_timetable_path(recruitment_cycle_year: @current_timetable.relative_next_year)),
+            ],
+          ) %>
+
+      <%= form_for :resetting_timetables, url: support_interface_sync_cycle_with_production_path, method: :post do |form| %>
+        <%= form.govuk_submit t('.sync_with_production') %>
+      <% end %>
+
+    <% end %>
+
+    <h2 class="govuk-heading-m">
+      <%= t('.cycle_years') %>
+    </h2>
+
+    <%= render SummaryListComponent.new(rows: {
+      'Previous cycle year' => @current_timetable.relative_previous_year,
+      'Current cycle year' => @current_timetable.recruitment_cycle_year,
+      'Next cycle year' => @current_timetable.relative_next_year,
+      'Years visible to providers' => [@current_timetable.recruitment_cycle_year, @current_timetable.relative_next_year].to_sentence,
+      'Current cycle week' => RecruitmentCycleTimetable.current_cycle_week,
+    }) %>
+
+    <h2 class="govuk-heading-m">
+      <%= t('.deadlines') %>
+    </h2>
+
+    <% @timetable_presenter.timetables.each do |timetable| %>
+      <%= render Publications::RecruitmentCycleTimetableCard.new(
+        timetable,
+        logged_in: respond_to?(:current_support_user) && current_support_user,
+      ) %>
+    <% end %>
+  </div>
+</div>

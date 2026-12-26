@@ -1,0 +1,89 @@
+<% content_for :browser_title, title_with_error_prefix(t('.title'), @filter.errors.any?) %>
+<%= render ServiceInformationBanner.new(interface: :manage) %>
+
+<%= render 'provider_interface/candidate_pool/shared/find_candidates_heading', selected_tab: :not_seen %>
+
+<%= render ProviderInterface::FindCandidates::FiltersComponent.new(params:, filter: @filter) do %>
+  <nav class="app-tab-navigation govuk-!-margin-bottom-0 govuk-!-margin-top-6" aria-label="sub menu" data-qa="sub-navigation">
+    <ul class="app-tab-navigation__list govuk-!-display-none-print">
+      <% @filter.locations&.each do |location| %>
+        <li class="app-tab-navigation__item">
+          <%= govuk_link_to(
+            location,
+            provider_interface_candidate_pool_root_path(
+              @filter.filters.merge({ 'location' => location, 'apply_filters' => true }),
+            ),
+            class: 'app-tab-navigation__link',
+            aria: { current: @filter.location_tab == location ? 'page' : '' },
+          ) %>
+        </li>
+      <% end %>
+    </ul>
+  </nav>
+  <% if @application_forms.present? %>
+    <h2 class="govuk-heading-l govuk-!-margin-top-4 govuk-!-margin-bottom-3">
+      <% if @filter.location_tab.present? %>
+        <%= t('.candidates_found_location', count: @pagy.count, location: @filter.location_tab) %>
+      <% else %>
+        <%= t('.candidates_found', count: @pagy.count) %>
+      <% end %>
+    </h2>
+
+    <p class="govuk-body">
+      <%= t('.results_are_based_on_past_applications') %>
+    </p>
+
+    <p class="govuk-body govuk-hint"><%= t('.hint') %></p>
+
+    <%= govuk_table do |table| %>
+      <%= table.with_head do |head| %>
+        <%= table.with_caption(text: t('.table_caption'), html_attributes: { class: 'govuk-visually-hidden' }) %>
+        <%= head.with_row do |row| %>
+          <%= row.with_cell(text: t('.candidate')) %>
+          <% if @filter.applied_location_search? %>
+            <%= row.with_cell(text: t('.distance')) %>
+          <% end %>
+        <% end %>
+      <% end %>
+
+      <%= table.with_body do |body| %>
+        <% @application_forms.each do |application_form| %>
+          <%= body.with_row(html_attributes: { id: "candidate_#{application_form.candidate_id}" }) do |row| %>
+            <%= row.with_cell do %>
+              <%= govuk_link_to(
+                application_form.redacted_full_name,
+                provider_interface_candidate_pool_candidate_path(application_form.candidate, return_to: 'not_seen'),
+              ) %>
+              <span class="govuk-body govuk-hint">(<%= application_form.candidate_id %>)</span>
+              <% if application_form.degree_qualifications_order_award_year_desc.present? %>
+                <% application_form.degree_qualifications_order_award_year_desc.each do |degree| %>
+                  <% decorated_degree = ApplicationQualificationDecorator.new(degree) %>
+                  <p class="govuk-body app-qualification__value--caption govuk-!-margin-bottom-1">
+                    <%= decorated_degree.formatted_degree_and_grade %>
+                  </p>
+                <% end %>
+              <% else %>
+                <p class="govuk-body app-qualification__value--caption govuk-!-margin-bottom-1"><%= t('.no_degree') %></p>
+              <% end %>
+            <% end %>
+            <%= row.with_cell do %>
+              <% if @filter.applied_location_search? %>
+                <% if application_form.site_distance == -1 %>
+                  <%= t('.no_preferences') %>
+                <% else %>
+                  <%= t('.miles', count: application_form.site_distance.round(1)) %>
+                <% end %>
+              <% end %>
+            <% end %>
+          <% end %>
+        <% end %>
+      <% end %>
+    <% end %>
+
+    <%= govuk_pagination(pagy: @pagy) %>
+  <% else %>
+    <p class="govuk-body govuk-!-margin-top-4 govuk-!-margin-bottom-3">
+      <%= @filter.no_results_message %>
+    </p>
+  <% end %>
+<% end %>
