@@ -1,0 +1,75 @@
+<% content_for :page_title, title_with_error_prefix(t(".heading"), error: @form.errors.any?) %>
+<% content_for :back_link_url, assessor_interface_application_form_path(@application_form) %>
+
+<% preliminary_decline = @assessment.unknown? && @assessment.any_preliminary_section_failed? %>
+
+<%= form_with model: @form, url: [:assessor_interface, @application_form, @assessment, :assessment_recommendation_decline], method: :put do |f| %>
+  <%= f.govuk_error_summary %>
+
+  <h1 class="govuk-heading-xl"><%= t(".heading") %></h1>
+
+  <p class="govuk-body-l">You’re about to decline this QTS application from <%= application_form_full_name(@application_form) %> for the following reasons:</p>
+
+  <% if preliminary_decline %>
+    <h2 class="govuk-heading-l">Your decline reasons</h2>
+  <% else %>
+    <h2 class="govuk-heading-l">Your decline reasons and notes</h2>
+  <% end %>
+
+  <% if @assessment.unknown? %>
+    <% @assessment.sections.preliminary.each do |section| %>
+      <% if (selected_failure_reasons = section.selected_failure_reasons).present? %>
+        <ul class="govuk-list govuk-list--bullet">
+          <% selected_failure_reasons.each do |failure_reason| %>
+            <li class="govuk-!-font-weight-bold">
+              <%= t(failure_reason.key, scope: %i[assessor_interface assessment_sections failure_reasons as_statement]) %>
+            </li>
+          <% end %>
+        </ul>
+      <% end %>
+    <% end %>
+
+    <% @assessment.sections.not_preliminary.each do |section| %>
+      <% if (selected_failure_reasons = section.selected_failure_reasons).present? %>
+        <h3 class="govuk-heading-m"><%= t(".assessment_section.#{section.key}") %></h3>
+        <ul class="govuk-list govuk-list--bullet">
+          <% selected_failure_reasons.each do |failure_reason| %>
+            <li>
+              <h4 class="govuk-heading-s">
+                <%= t(failure_reason.key, scope: %i[assessor_interface assessment_sections failure_reasons as_statement]) %>
+              </h4>
+
+              <% if (assessor_feedback = failure_reason.assessor_feedback).present? %>
+                <p class="govuk-body govuk-!-margin-bottom-2">Your note to the applicant:</p>
+                <%= govuk_inset_text { simple_format assessor_feedback } %>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <% unless preliminary_decline %>
+    <%= f.govuk_text_area :recommendation_assessor_note,
+                          label: { text: @assessment.unknown? ? "Notes to applicant (optional)" : "Use this space to tell the applicant why they’ve been declined." },
+                          hint: { text: @assessment.unknown? ? "Only use this box if you <strong class=\"govuk-!-font-weight-bold\">HAVE NOT</strong> already added notes to explain the decline reason".html_safe : "This is the last communication they’ll receive about this application so make sure your comments are clear." } %>
+  <% end %>
+
+  <hr class="govuk-section-break govuk-section-break--m govuk-section-break--visible" />
+
+  <p class="govuk-body">If you’re happy to proceed, read the declaration and if you want to decline, select ‘Accept and decline QTS’.</p>
+  <p class="govuk-body"><%= t("assessor_interface.assessment_recommendation.back_instruction") %></p>
+
+  <%= f.govuk_check_boxes_fieldset :declaration, multiple: false, small: true do %>
+    <%= f.govuk_check_box :declaration,
+                          true,
+                          false,
+                          link_errors: true,
+                          label: { text: "I’ve reviewed this QTS application and the applicant does not meet all the requirements. I understand that by continuing, this application for qualified teacher status will be declined." } %>
+  <% end %>
+
+  <%= f.govuk_submit "Accept and decline QTS" do %>
+    <%= render "shared/assessor_interface/cancel_link" %>
+  <% end %>
+<% end %>

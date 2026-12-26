@@ -1,0 +1,71 @@
+<% content_for :page_title, title_with_error_prefix(@view_object.title, error: @form.errors.any?) %>
+<% content_for :back_link_url, assessor_interface_application_form_path(@application_form) %>
+
+<%= form_with model: @form, url: [:assessor_interface, @view_object.application_form, @view_object.assessment, @view_object.further_information_request], method: :put do |f| %>
+  <%= f.govuk_error_summary %>
+
+  <h1 class="govuk-heading-xl">
+    <%= @view_object.title %>
+  </h1>
+
+  <% @view_object.grouped_review_items_by_assessment_section.each do |assessment_section_group| %>
+    <div class="govuk-!-margin-bottom-7 govuk-!-margin-top-9">
+      <h2 class="govuk-heading-l govuk-!-margin-bottom-3"><%= assessment_section_group.fetch(:heading) %></h2>
+      <%= govuk_link_to assessment_section_group.fetch(:section_link_text),
+                        assessor_interface_application_form_assessment_assessment_section_path(@application_form.reference, @application_form.assessment, assessment_section_group.fetch(:section_id)),
+                        new_tab: true %>
+    </div>
+
+    <% assessment_section_group.fetch(:review_items).each do |item| %>
+      <%= govuk_summary_card(title: item.fetch(:heading), html_attributes: { id: item.fetch(:id) }) do |card| %>
+        <h3 class="govuk-heading-s govuk-!-margin-bottom-2">Applicant's latest response</h3>
+        <p class="govuk-hint govuk-!-margin-bottom-2"><%= item.fetch(:recieved_date) %></p>
+
+        <% if item[:applicant_text_response] %>
+          <p class="govuk-body govuk-!-margin-bottom-2"><%= sanitize(item.fetch(:applicant_text_response)) %></p>
+        <% end %>
+
+        <% if item[:applicant_contact_response] %>
+          <% if item[:contact_email_domain_has_eligibility_concern] %>
+            <div class="govuk-form-group govuk-form-group--error govuk-!-padding-top-2 govuk-!-padding-bottom-1">
+              <%= govuk_list item.fetch(:applicant_contact_response) %>
+              <p class="govuk-error-message">This email domain has been flagged with eligibility concerns</p>
+            </div>
+          <% else %>
+            <%= govuk_inset_text(classes: "govuk-!-margin-top-0") do %>
+              <%= govuk_list item.fetch(:applicant_contact_response) %>
+            <% end %>
+          <% end %>
+        <% end %>
+
+        <% if item[:applicant_upload_response] %>
+          <% applicant_upload_response = item.fetch(:applicant_upload_response) %>
+          <h3 class="govuk-heading-s govuk-!-margin-bottom-2">Applicant's document</h3>
+          <%= document_link_to(applicant_upload_response) %>
+          <% if applicant_upload_response.translated_uploads.any? %>
+            <h3 class="govuk-heading-s govuk-!-margin-bottom-2">Document translation</h3>
+            <%= document_link_to(applicant_upload_response, translated: true) %>
+          <% end %>
+        <% end %>
+
+        <hr class="govuk-section-break govuk-section-break--m govuk-section-break--visible" />
+
+        <h3 class="govuk-heading-s govuk-!-margin-bottom-2">Further information request</h3>
+        <p class="govuk-hint govuk-!-margin-bottom-2"><%= item.fetch(:requested_date) %></p>
+        <p class="govuk-body"><%= item.fetch(:assessor_request) %></p>
+
+        <hr class="govuk-section-break govuk-section-break--m govuk-section-break--visible" />
+
+        <%= f.govuk_radio_buttons_fieldset :"#{item.fetch(:id)}_decision", legend: { text: "How would you like to respond?", size: "s" } do %>
+          <%= f.govuk_radio_button :"#{item.fetch(:id)}_decision", :accept, label: { text: "Yes, accept information" }, disabled: !policy([:assessor_interface, @view_object.further_information_request]).update? || !@view_object.can_update? %>
+          <%= f.govuk_radio_button :"#{item.fetch(:id)}_decision", :further_information, label: { text: "No, request further information" }, disabled: !policy([:assessor_interface, @view_object.further_information_request]).update? || !@view_object.can_update? unless @view_object.further_information_request.third_request? %>
+          <%= f.govuk_radio_button :"#{item.fetch(:id)}_decision", :decline, label: { text: "No, decline application" }, disabled: !policy([:assessor_interface, @view_object.further_information_request]).update? || !@view_object.can_update? %>
+        <% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <% if policy([:assessor_interface, @view_object.further_information_request]).update? && @view_object.can_update? %>
+    <%= render "shared/assessor_interface/continue_cancel_button", f: %>
+  <% end %>
+<% end %>

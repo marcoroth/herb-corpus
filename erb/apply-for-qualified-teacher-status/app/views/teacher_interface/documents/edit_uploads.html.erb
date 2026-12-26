@@ -1,0 +1,64 @@
+<% title = if @document.allow_multiple_uploads?
+             "Check your uploaded files – #{t("document.document_type.#{@document.document_type}")} document"
+           else
+             "Check your uploaded file"
+           end %>
+
+<% content_for :page_title, title_with_error_prefix(title, error: @form.errors.any?) %>
+<% content_for :back_link_url, back_history_path(default: teacher_interface_application_form_path) %>
+
+<%= form_with model: @form, url: [:teacher_interface, :application_form, @document], method: :patch do |f| %>
+  <%= f.govuk_error_summary %>
+
+  <span class="govuk-caption-l"><%= @view_object.section_caption %></span>
+
+  <h1 class="govuk-heading-xl"><%= title %></h1>
+
+  <% if @document.for_consent_request? %>
+    <h2 class="govuk-heading-m"><%= qualification_title(@document.documentable.qualification) %></h2>
+  <% end %>
+
+  <% if @document.allow_multiple_uploads? %>
+    <h2 class="govuk-heading-m">Files added</h2>
+  <% end %>
+
+  <%= govuk_summary_list(html_attributes: { id: "teacher-interface-add-another-upload-form-uploads-field-error" }) do |summary_list|
+    @document.uploads.order(:created_at).each_with_index do |upload, index|
+      summary_list.with_row do |row|
+        if @document.allow_multiple_uploads?
+          row.with_key(text: "File #{index + 1}")
+        end
+
+        row.with_value { upload_link_to(upload) }
+
+        if @document.allow_multiple_uploads?
+          row.with_action(
+            text: "Delete",
+            href: delete_teacher_interface_application_form_document_upload_path(@document, upload),
+            visually_hidden_text: upload.filename
+          )
+        else
+          row.with_action(
+            text: "Change",
+            href: new_teacher_interface_application_form_document_upload_path(@document),
+            visually_hidden_text: upload.filename
+          )
+        end
+      end
+    end
+  end %>
+
+  <% if @document.allow_multiple_uploads? %>
+    <%= f.govuk_collection_radio_buttons :add_another, %i[true false], :itself %>
+  <% else %>
+    <%= f.hidden_field :add_another, value: "false" %>
+  <% end %>
+
+  <%= f.govuk_submit name: "button", value: "save_and_continue" do %>
+    <% if @document.decision_review_evidence? %>
+      <%= govuk_link_to "Cancel", teacher_interface_application_form_path %>
+    <% else %>
+      <%= f.govuk_submit "Save and come back later", name: "button", value: "save_and_return", secondary: true %>
+    <% end %>
+  <% end %>
+<% end %>
