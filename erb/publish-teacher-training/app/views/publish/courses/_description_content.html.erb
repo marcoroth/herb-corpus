@@ -1,0 +1,148 @@
+<h2 class="govuk-heading-m">
+  <%= t("publish.providers.courses.description_content.course_length_and_fees_heading") %>
+</h2>
+
+<%= govuk_summary_list do |summary_list| %>
+  <% if course.has_fees? %>
+    <% enrichment_summary(
+      summary_list,
+      :course,
+      t("publish.providers.courses.description_content.course_length_label"),
+      course.length,
+      %w[course_length],
+      action_path: course.cannot_change_course_length? ? nil : length_publish_provider_recruitment_cycle_course_path(@provider.provider_code, course.recruitment_cycle_year, course.course_code),
+      prompt: t("publish.providers.courses.description_content.enter_course_length"),
+    ) %>
+  <% else %>
+    <% enrichment_summary(
+         summary_list,
+         :course,
+         t("publish.providers.courses.description_content.course_length_label"),
+         course.length,
+         %w[course_length],
+         action_path: course.cannot_change_course_length? ? nil : length_publish_provider_recruitment_cycle_course_path(@provider.provider_code, course.recruitment_cycle_year, course.course_code),
+         action_visually_hidden_text: t("publish.providers.courses.description_content.course_length_hidden_text"),
+         prompt: t("publish.providers.courses.description_content.enter_course_length"),
+       ) %>
+  <% end %>
+
+  <% if course.fee_based? %>
+    <%= render partial: "publish/courses/fees_and_financial_support", locals: { course: course, summary_list: summary_list } %>
+  <% else %>
+    <% if course.recruitment_cycle_after?(2026) %>
+      <% enrichment_summary(
+      summary_list,
+      :course,
+      t("publish.providers.courses.description_content.salary_fee_details_label"),
+      markdown(course.salary_fee_details),
+      %w[salary_fee_details],
+      action_path: salary_fees_publish_provider_recruitment_cycle_course_path(@provider.provider_code, @provider.recruitment_cycle_year, course.course_code),
+      prompt: t("publish.providers.courses.description_content.enter_salary_fee_details"),
+    ) %>
+    <% else %>
+      <% enrichment_summary(
+      summary_list,
+      :course,
+      t("publish.providers.courses.description_content.salary_details_label"),
+      course.salary_details,
+      %w[salary_details],
+      action_path: salary_publish_provider_recruitment_cycle_course_path(@provider.provider_code, @provider.recruitment_cycle_year, course.course_code),
+    ) %>
+    <% end %>
+  <% end %>
+<% end %>
+
+<h2 class="govuk-heading-m">
+  <%= t("publish.providers.courses.description_content.course_requirements_heading") %>
+</h2>
+
+<%= govuk_summary_list do |summary_list| %>
+
+  <% if course.recruitment_cycle_after?(2026) %>
+    <% if course.salaried? %>
+      <% school_experience_path = publish_provider_recruitment_cycle_course_school_experience_required_path(@provider.provider_code, course.recruitment_cycle_year, course.course_code) %>
+      <% summary_list.with_row do |row|
+        row.with_key { t("publish.providers.courses.description_content.experience_required_key") }
+
+        if course.school_experience_required.nil?
+          # Nothing answered yet, so the prompt takes the place of the change action.
+          row.with_value(classes: %w[govuk-summary-list__value]) {
+            value_prompt(t("publish.providers.courses.description_content.enter_school_experience"), school_experience_path)
+          }
+          row.with_action
+        else
+          row.with_value(classes: %w[govuk-summary-list__value]) {
+            if course.school_experience_required
+              tag.div(t("publish.providers.courses.description_content.experience_required"), class: "govuk-body")
+                .concat(markdown(course.school_experience_required_content))
+            else
+              t("publish.providers.courses.description_content.experience_not_required")
+            end
+          }
+          row.with_action(text: t("change"), href: school_experience_path)
+        end %>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <% if course.show_degree_requirements_row? %>
+    <% enrichment_summary(
+      summary_list,
+      :course,
+      t("publish.providers.courses.description_content.degree_label"),
+      render(DegreeRowContent.new(course:, errors: @errors)),
+      %w[degree_grade degree_subject_requirements],
+      action_path: !course.is_withdrawn? && course.degree_section_complete? ? degrees_start_publish_provider_recruitment_cycle_course_path(@provider.provider_code, @provider.recruitment_cycle_year, course.course_code) : nil,
+    ) %>
+  <% end %>
+
+  <% if course.teacher_degree_apprenticeship? %>
+    <% enrichment_summary(
+      summary_list,
+      :course,
+      t("publish.providers.courses.description_content.a_levels_label"),
+      render(ALevelRowComponent.new(course:, errors: @errors)),
+      %w[a_level_subject_requirements accept_pending_a_level accept_a_level_equivalency],
+      action_path: course.a_level_subject_requirements.any? && course.a_level_change_path,
+      action_visually_hidden_text: "A levels",
+      render_errors: false,
+    ) %>
+  <% end %>
+
+  <% enrichment_summary(
+    summary_list,
+    :course,
+    t("publish.providers.courses.description_content.gcse_label"),
+    render(GcseRowContent.new(course:, errors: @errors)),
+    %w[accept_pending_gcse accept_gcse_equivalency accept_english_gcse_equivalency accept_maths_gcse_equivalency accept_science_gcse_equivalency additional_gcse_equivalencies],
+    action_path: !course.is_withdrawn? && course.gcse_section_complete? ? gcses_pending_or_equivalency_tests_publish_provider_recruitment_cycle_course_path(@provider.provider_code, @provider.recruitment_cycle_year, course.course_code) : nil,
+  ) %>
+<% end %>
+
+<h2 class="govuk-heading-m">
+  <%= t("publish.providers.courses.description_content.course_about_heading") %>
+</h2>
+
+<%= govuk_summary_list do |summary_list| %>
+  <%= render "publish/courses/where_you_will_train", course:, summary_list: summary_list %>
+  <% enrichment_summary(
+    summary_list,
+    :course,
+    t("publish.providers.courses.description_content.school_placement_label"),
+    markdown([
+      course.placement_school_activities,
+      course.support_and_mentorship,
+    ].compact_blank.join("\n\n")),
+    %w[placement_school_activities],
+    action_path: course.is_withdrawn? ? nil : fields_school_placement_publish_provider_recruitment_cycle_course_path(@provider.provider_code, course.recruitment_cycle_year, course.course_code),
+    action_visually_hidden_text: t("publish.providers.courses.description_content.school_placement_hidden_text"),
+    prompt: t("publish.providers.courses.description_content.enter_school_placement"),
+  ) %>
+  <%= render("publish/courses/what_you_will_study", course: course, summary_list: summary_list) %>
+<% end %>
+
+<h2 class="govuk-heading-m"><%= t("publish.providers.courses.description_content.course_interview_process_heading") %></h2>
+
+<%= govuk_summary_list do |summary_list| %>
+  <%= render partial: "publish/courses/interview_process", locals: { course: course, summary_list: summary_list } %>
+<% end %>

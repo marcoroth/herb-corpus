@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en" class="govuk-template--rebranded">
+  <head>
+    <meta charset="UTF-8">
+
+    <title><%= content_for(:page_title) || I18n.t([params[:controller].gsub("/", "."), params[:action], "page_title"].join(".")) %> - Publish teacher training courses - GOV.UK</title>
+
+    <%= csrf_meta_tags %>
+    <%= csp_meta_tag %>
+
+    <% canonical_url = "#{request.base_url}#{request.path.chomp('/')}/" %>
+
+    <%= tag.link(href: canonical_url, rel: "canonical") %>
+    <%= tag.meta(property: "og:url", content: canonical_url) %>
+
+    <%= tag.meta(name: "viewport", content: "width=device-width, initial-scale=1") %>
+    <%= tag.meta(property: "og:image", content: image_path("govuk-opengraph-image.png")) %>
+    <%= tag.meta(name: "theme-color", content: "#0b0c0c") %>
+    <%= tag.meta(name: "robots", content: "noindex, nofollow") %>
+    <%= tag.meta(name: "format-detection", content: "telephone=no") %>
+
+    <%= favicon_link_tag image_path("favicon.ico"), type: nil, sizes: "48x48" %>
+    <%= favicon_link_tag image_path("favicon.svg"), type: "image/svg+xml", sizes: "any" %>
+    <%= favicon_link_tag image_path("govuk-icon-mask.svg"), rel: "mask-icon", color: "#0b0c0c", type: nil %>
+    <%= favicon_link_tag image_path("govuk-icon-180.png"), rel: "apple-touch-icon", type: nil %>
+
+    <%= stylesheet_link_tag "publish/application" %>
+    <%= javascript_include_tag "publish/application", "data-turbo-track": "reload", defer: true %>
+  </head>
+
+  <body class="govuk-template__body <%= yield :body_class %>">
+    <%= govuk_skip_link %>
+
+    <%= render "layouts/add_js_enabled_class_to_body" %>
+
+    <%= render HeaderComponent.new(
+      service_name: I18n.t("service_name.publish"),
+      service_url: publish_root_path,
+      current_user:,
+    ) do |header| %>
+      <% if render_navigation_bar?(@provider) %>
+        <% navigation_items(@provider).each do |item| %>
+          <% header.with_navigation_item(
+               item[:name],
+               item[:url],
+               active_when: [item[:url], item[:additional_url]].compact,
+             ) %>
+        <% end %>
+      <% end %>
+
+      <% if Settings.environment.name == "sandbox" %>
+        <% header.with_phase_banner_text "This is a test version of Publish for providers and software vendors" %>
+      <% end %>
+
+      <% if current_user.present? %>
+        <% header.with_account_options do %>
+          <% if current_user.admin? %>
+            <%= govuk_link_to(support_root_path, inverse: true, no_underline: true) { "Support console" } %>
+            <%= govuk_link_to(sign_out_path, inverse: true, no_underline: true) { "Sign out" } %>
+          <% else %>
+            <% if current_user.associated_with_accredited_provider? %>
+              <%= govuk_link_to(publish_notifications_path, inverse: true, no_underline: true) { "Notifications" } %>
+            <% end %>
+            <%= govuk_link_to(sign_out_path, inverse: true, no_underline: true) { "Sign out" } %>
+            <%= govuk_link_to(Settings.dfe_signin.profile, inverse: true, no_underline: true) { "(#{current_user.first_name} #{current_user.last_name})" } %>
+          <% end %>
+        <% end %>
+      <% end %>
+    <% end %>
+
+    <div class="govuk-width-container">
+      <% if content_for?(:breadcrumbs) %>
+        <nav aria-label="Breadcrumb">
+          <%= yield :breadcrumbs %>
+        </nav>
+      <% end %>
+
+      <% if current_user && @provider %>
+        <% if render_title_bar?(current_user: current_user, provider: @provider) && !request.path.end_with?(@provider.provider_code.to_s) %>
+          <%= render TitleBar.new(title: @provider.provider_name, provider: @provider.provider_code, current_user:) %>
+        <% end %>
+      <% end %>
+    </div>
+
+    <div class="govuk-width-container">
+      <% if content_for?(:before_content) %>
+        <nav aria-label="Back navigation">
+          <%= yield :before_content %>
+        </nav>
+      <% end %>
+
+      <main class="govuk-main-wrapper " id="main-content" role="main">
+        <%= render ActiveBannersComponent.new(interface: :publish) %>
+        <%= render(FlashBanner.new(flash:)) %>
+
+        <%= yield %>
+      </main>
+    </div>
+    <%= render partial: "layouts/footer" %>
+    <%= yield(:before_body_close) %>
+  </body>
+</html>
