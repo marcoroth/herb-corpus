@@ -1,0 +1,160 @@
+<%= govuk_back_link href: cohort_admin_course_cohorts_path(@course_cohort.cohort) %>
+
+<% content_for :side_navigation do %>
+  <%= render RegistrationPeriodsComponent.new(
+    request.path,
+    base_path: :admin_course_cohort_path,
+    resource: @course_cohort.course,
+  ) %>
+<% end %>
+
+<h1 class="govuk-heading-l"><%= @course_cohort.course.name %></h1>
+
+<%=
+govuk_summary_list do |summary_list|
+  summary_list.with_row do |row|
+    row.with_key(text: "Registration period")
+    row.with_value(text: @course_cohort.cohort.registration_period)
+  end
+
+  summary_list.with_row do |row|
+    row.with_key(text: "Registration open")
+    row.with_value(text: boolean_red_green_tag(@course_cohort.cohort.registration_open?))
+  end
+
+  summary_list.with_row do |row|
+    row.with_key(text: "Registration period description")
+    row.with_value(text: @course_cohort.cohort.description)
+  end
+
+  summary_list.with_row do |row|
+    row.with_key(text: "Identifier")
+    row.with_value(text: @course_cohort.course.identifier)
+  end
+
+  summary_list.with_row do |row|
+    row.with_key(text: "Term")
+    row.with_value(text: @course_cohort.term_identifier)
+  end
+
+  summary_list.with_row do |row|
+    row.with_key(text: "Group")
+    row.with_value(text: @course_cohort.course.course_group)
+  end
+
+  summary_list.with_row do |row|
+    row.with_key(text: "Description")
+    row.with_value(text: @course_cohort.course.description)
+  end
+
+  summary_list.with_row do |row|
+    row.with_key(text: "Uplift incentive")
+    row.with_value(text: @uplift_institutions.any? ? "Yes" : "No")
+  end
+end
+%>
+
+<h2 class="govuk-heading-m">Milestones</h2>
+
+<% if @course_cohort.milestones.any? %>
+  <%=
+    govuk_table do |table|
+      table.with_head do |head|
+        head.with_row do |row|
+          row.with_cell(text: "Declaration type")
+          row.with_cell(text: "Acceptance window start")
+          row.with_cell(text: "Acceptance window end")
+          row.with_cell(text: "Payment percentage")
+        end
+      end
+
+      table.with_body do |body|
+        @course_cohort.milestones.each do |milestone|
+          acceptance_window_start_date = milestone.acceptance_window_start_date_for(training_starts_at: @course_cohort.training_starts_at)
+          acceptance_window_end_date = milestone.acceptance_window_end_date_for(training_starts_at: @course_cohort.training_starts_at)
+
+          body.with_row do |row|
+            row.with_cell(text: milestone.declaration_type)
+            row.with_cell(text: acceptance_window_start_date&.to_fs(:govuk) || "-")
+            row.with_cell(text: acceptance_window_end_date&.to_fs(:govuk) || "-")
+            row.with_cell(text: milestone.payment_percentage ? number_to_percentage(milestone.payment_percentage * 100, precision: 2, strip_insignificant_zeros: true) : "-")
+          end
+        end
+      end
+    end
+  %>
+<% else %>
+  <p class="govuk-body">No milestones have been added.</p>
+<% end %>
+
+<%= govuk_details(summary_text: "Provider course profiles", id: "provider-course-profiles") do
+  govuk_table do |table|
+    table.with_head do |head|
+      head.with_row do |row|
+        row.with_cell(text: "Lead provider")
+        row.with_cell(text: "Course URL")
+        row.with_cell(text: "Email")
+      end
+    end
+
+    table.with_body do |body|
+      @contract_years.each do |contract_year|
+        body.with_row do |row|
+          row.with_cell(text: contract_year.lead_provider.name)
+          row.with_cell do
+            if contract_year.course_url.present?
+              govuk_link_to(contract_year.course_url, contract_year.course_url)
+            else
+              "-"
+            end
+          end
+          row.with_cell(text: contract_year.email.presence || "-")
+        end
+      end
+    end
+  end
+end %>
+
+<h2 class="govuk-heading-m">Providers</h2>
+
+<% if current_admin.super_admin? %>
+  <%= govuk_button_link_to("Add/Remove providers", admin_course_cohort_provider_path(@course_cohort)) %>
+<% end %>
+
+<%=
+govuk_table do |table|
+  table.with_head do |head|
+    head.with_row do |row|
+      row.with_cell(text: "Provider")
+      row.with_cell(text: "Recruitment target")
+      row.with_cell(text: "Teacher funding")
+      row.with_cell(text: "Uplift percentage")
+      row.with_cell(text: "Delivery partners")
+    end
+  end
+
+  table.with_body do |body|
+    @course_cohort.course_cohort_providers.each do |ccp|
+      uplift_percentage = @generic_contracts_by_lead_provider_id[ccp.lead_provider_id]&.uplift_percentage
+
+      body.with_row do |row|
+        row.with_cell(text: govuk_link_to(ccp.lead_provider.name, cohort_admin_lead_provider_path(ccp.lead_provider, @course_cohort.cohort)))
+        row.with_cell(text: ccp.recruitment_target)
+        row.with_cell(text: number_to_currency(ccp.teacher_funding, unit: "£"))
+        row.with_cell(text: uplift_percentage ? number_to_percentage(uplift_percentage * 100, precision: 2, strip_insignificant_zeros: true) : "-")
+        row.with_cell(text: pluralize(@delivery_partner_counts.fetch(ccp.lead_provider_id, 0), "delivery partner"))
+      end
+    end
+  end
+end
+%>
+
+<% if @uplift_institutions.any? %>
+  <%= govuk_details(summary_text: "Uplift institutions", id: "uplift-institutions") do %>
+    <ul class="govuk-list govuk-list--bullet">
+      <% @uplift_institutions.each do |institution| %>
+        <li><%= institution.name_with_address %></li>
+      <% end %>
+    </ul>
+  <% end %>
+<% end %>

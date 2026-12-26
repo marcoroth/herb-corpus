@@ -1,0 +1,87 @@
+<% content_for :side_navigation do %>
+  <%= render StatementSubNavComponent.new(statement: @statement, current: "summary") %>
+<% end %>
+
+
+<div class="govuk-grid-row">
+  <%= statement_heading(@statement) %>
+  <p class="govuk-body govuk-!-margin-bottom-2">
+      <strong>Output payment date:</strong>
+      <%= @statement.payment_date.to_fs(:govuk) %>
+      &nbsp;<%= govuk_link_to "Change", admin_finance_statements_change_payment_date_path(@statement) %>
+    </p>
+    <p class="govuk-body govuk-!-margin-bottom-2">
+      <strong>Payment status:</strong>
+      <%= @statement.state.humanize %>
+    </p>
+    <p class="govuk-body govuk-!-margin-bottom-2">
+      <strong>Group:</strong>
+      <%= @statement.course_group %>
+    </p>
+    <p class="govuk-body govuk-!-margin-bottom-2">
+      <strong>Payment run:</strong>
+      <%= boolean_red_green_tag(@statement.output_fee) %>
+    </p>
+    <p class="govuk-body govuk-!-margin-bottom-2">
+      <strong>Milestones:</strong>
+      <%= @statement.declarations.map(&:declaration_type).uniq.join(", ") %>
+    </p>
+    <%= govuk_details(summary_text: "Statement ID", id: "statement-id") do
+          @statement.ecf_id
+        end %>
+
+    <% if @statement.marked_as_paid_with_date? %>
+      <p class="govuk-!-margin-bottom-2">
+        <strong class="govuk-tag govuk-tag--green">Authorised for payment at <%= @statement.marked_as_paid_at.in_time_zone("London").strftime("%-I:%M%P on %-e %b %Y") %></strong>
+      </p>
+    <% end %>
+
+    <div class="govuk-inset-text">
+      Calculations may have minor rounding discrepancies. Contact your contract manager for clarification.
+    </div>
+
+    <%= render Admin::StatementSummaryComponent.new(statement: @statement, calculator: @calculator) %>
+
+    <div class="govuk-inset-text noprint">
+      <p> Save a copy of this statement for: </p>
+      <%= govuk_list(
+        [
+          govuk_link_to("Providers", "#", onclick: "window.formattedPrint(this)", data: { path: print_provider_admin_finance_statement_path(@statement) }),
+          govuk_link_to("DfE users", "#", onclick: "window.formattedPrint(this)", data: { path: print_dfe_user_admin_finance_statement_path(@statement) }),
+        ],
+        type: :bullet) %>
+
+    </div>
+
+    <div class="govuk-grid-row">
+      <div class="govuk-grid-column-full">
+        <% if @statement.allow_marking_as_paid? %>
+          <%= govuk_button_link_to t("admin.finance.statements.payment_authorisations.new.button"), new_admin_finance_payment_authorisation_path(@statement) %>
+        <% end %>
+      </div>
+    </div>
+
+    <h2 class="govuk-heading-l govuk-!-margin-bottom-5">Manual adjustments</h2>
+    <h3 class="govuk-heading-m">Additional adjustments</h3>
+
+    <%= render Admin::AdjustmentsTableComponent.new(adjustments: @statement.adjustments, show_total: true) %>
+
+    <% unless @statement.paid? %>
+      <div class="govuk-button-group">
+        <%= govuk_button_link_to "Make adjustment", new_admin_finance_statement_adjustment_path(@statement) %>
+        <% if @statement.adjustments.any? %>
+          <%= govuk_link_to "Change or remove", admin_finance_statement_adjustments_path(@statement, show_all_adjustments: true) %>
+        <% end %>
+      </div>
+    <% end %>
+
+    <h2 class="govuk-heading-l govuk-!-margin-bottom-5">Course finance details</h2>
+    <% @calculator.course_cohorts.each do |calculator| %>
+      <%= govuk_accordion do |accordion|
+        accordion.with_section(heading_text: calculator.course_name, expanded: true) do
+          render "course_cohort_summary", calculator:
+        end
+      end%>
+    <% end %>
+
+</div>

@@ -1,0 +1,136 @@
+<% content_for(:page_title) { @wizard.step_title } %>
+<% state_store = @wizard.state_store %>
+
+<%= govuk_back_link href: @wizard.previous_step_path(fallback: admin_path) %>
+
+<h1 class="govuk-heading-l">Check course configuration</h1>
+
+<%= govuk_table do |table| %>
+  <% table.with_head do |head| %>
+    <% head.with_row do |row| %>
+      <% row.with_cell(text: "Section") %>
+      <% row.with_cell(text: "Details") %>
+      <% row.with_cell(text: "Action") %>
+    <% end %>
+  <% end %>
+
+  <% table.with_body do |body| %>
+    <% body.with_row do |row| %>
+      <% row.with_cell(text: "Course details") %>
+      <% row.with_cell do %>
+        <%= simple_format(
+              [
+                "Name: #{state_store.course_details.name}",
+                "Identifier: #{state_store.course_details.identifier}",
+                "Short code: #{state_store.course_details.short_code}",
+                "Description: #{state_store.course_details.description}",
+              ].compact_blank.join("\n"),
+              {},
+              wrapper_tag: "div",
+            ) %>
+      <% end %>
+      <% row.with_cell do %>
+        <%= govuk_link_to "Change", @wizard.resolve_step_path(:course_details) %>
+      <% end %>
+    <% end %>
+
+    <% body.with_row do |row| %>
+      <% row.with_cell(text: "Milestones") %>
+      <% row.with_cell do %>
+        <%= state_store.milestone_types.map(&:humanize).to_sentence.presence || "None selected" %>
+      <% end %>
+      <% row.with_cell do %>
+        <%= govuk_link_to "Change", @wizard.resolve_step_path(:milestones) %>
+      <% end %>
+    <% end %>
+
+    <% body.with_row do |row| %>
+      <% row.with_cell(text: "Lead providers") %>
+      <% row.with_cell do %>
+        <% if state_store.selected_lead_providers.any? %>
+          <% state_store.selected_lead_providers.each do |selected_provider| %>
+            <p class="govuk-body">
+              <%= selected_provider.lead_provider.name %><br>
+              URL: <%= selected_provider.url.presence || "Not set" %><br>
+              Email: <%= selected_provider.email.presence || "Not set" %>
+            </p>
+          <% end %>
+        <% else %>
+          None selected
+        <% end %>
+      <% end %>
+      <% row.with_cell do %>
+        <%= govuk_link_to "Change", @wizard.resolve_step_path(:lead_providers) %>
+      <% end %>
+    <% end %>
+
+    <% body.with_row do |row| %>
+      <% row.with_cell(text: "Contract financials") %>
+      <% row.with_cell do %>
+        <% if state_store.selected_contract_financials.any? %>
+          <% state_store.selected_contract_financials.group_by(&:academic_year).each do |academic_year, contract_financials| %>
+            <h3 class="govuk-heading-s"><%= academic_year.presence || "Generic" %></h3>
+            <% contract_financials.each do |contract_financial| %>
+              <p class="govuk-body">
+                <%= contract_financial.lead_provider.name %><br>
+                Teacher funding: <%= contract_financial.teacher_funding.presence || "Not set" %><br>
+                Recruitment target: <%= contract_financial.recruitment_target.presence || "Not set" %>
+              </p>
+            <% end %>
+          <% end %>
+        <% else %>
+          None selected
+        <% end %>
+      <% end %>
+      <% row.with_cell do %>
+        <%= govuk_link_to "Change", @wizard.resolve_step_path(:contract_financials) %>
+      <% end %>
+    <% end %>
+
+    <% body.with_row do |row| %>
+      <% row.with_cell(text: "Delivery partners") %>
+      <% row.with_cell do %>
+        <% delivery_partnerships = state_store.selected_delivery_partnerships %>
+        <% if delivery_partnerships.any? %>
+          <% delivery_partnerships.group_by(&:lead_provider).sort_by { |lead_provider, _partnerships| lead_provider.name }.each do |lead_provider, partnerships| %>
+            <p class="govuk-body">
+              <%= lead_provider.name %><br>
+              <%= partnerships.map { _1.delivery_partner.name }.sort.join(", ") %>
+            </p>
+          <% end %>
+        <% else %>
+          None selected
+        <% end %>
+      <% end %>
+      <% row.with_cell do %>
+        <%= govuk_link_to "Change <span class=\"govuk-visually-hidden\"> delivery partners</span>".html_safe, @wizard.resolve_step_path(:delivery_partners) %>
+      <% end %>
+    <% end %>
+
+    <% body.with_row do |row| %>
+      <% row.with_cell(text: "Uplift incentive") %>
+      <% row.with_cell do %>
+        <% if state_store.uplift_incentive? %>
+          <p class="govuk-body">
+            Uplift percentage: <%= number_to_percentage(state_store.uplift_percentage, precision: 2, strip_insignificant_zeros: true) %>
+          </p>
+          <ul class="govuk-list govuk-list--bullet">
+            <% state_store.selected_uplift_institutions.each do |institution| %>
+              <li><%= institution.name %></li>
+            <% end %>
+          </ul>
+        <% else %>
+          None
+        <% end %>
+      <% end %>
+      <% row.with_cell do %>
+        <%= govuk_link_to "Change", @wizard.resolve_step_path(:uplift_incentive), visually_hidden_suffix: "uplift incentive" %>
+      <% end %>
+    <% end %>
+  <% end %>
+<% end %>
+
+<%= form_with model: @wizard.current_step, scope: @wizard.current_step_name, url: admin_settings_courses_builder_index_path do |f| %>
+  <%= f.govuk_error_summary %>
+  <%= f.govuk_submit "Create course" %>
+<% end %>
