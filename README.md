@@ -9,8 +9,8 @@ Every application is pinned to an exact commit, so results are reproducible acro
 
 | Corpus | |
 | --- | --- |
-| Applications and engines | **421** |
-| `.erb`, `.rhtml` and `.herb` files in `erb/` | **49,711** from 343 apps |
+| Applications and engines | **422** |
+| `.erb`, `.rhtml` and `.herb` files in `erb/` | **50,012** from 344 apps |
 | Size of `erb/` | ~78 MB |
 | Excluded pending license review | 78 apps |
 
@@ -222,7 +222,7 @@ cannot make a comparison silently measure the same Herb twice.
 
 ### Herb
 
-**181 of 421** applications use Herb: `herb` 125, `@herb-tools/linter` 73, `@herb-tools/formatter` 41, `@herb-tools/language-server` 3, `.herb.yml` 135, `.herb/` 6.
+**181 of 422** applications use Herb: `herb` 125, `@herb-tools/linter` 73, `@herb-tools/formatter` 41, `@herb-tools/language-server` 3, `.herb.yml` 135, `.herb/` 6.
 
 | App | Component | Version | Dependency | Adopted |
 | --- | --- | --- | --- | --- |
@@ -792,7 +792,7 @@ cannot make a comparison silently measure the same Herb twice.
 
 ### ReActionView
 
-**32 of 421** applications use ReActionView: `reactionview` 32.
+**32 of 422** applications use ReActionView: `reactionview` 32.
 
 | App | Component | Version | Dependency | Adopted |
 | --- | --- | --- | --- | --- |
@@ -930,7 +930,7 @@ the commit that removed it.
 
 ### erb_lint
 
-**56 of 421** applications use `erb_lint` directly. 10 dropped it and now use Herb, and 31 run both.
+**57 of 422** applications use `erb_lint` directly. 10 dropped it and now use Herb, and 31 run both.
 
 > History could not be searched in 105 repositories, so the dropped and migrated counts are lower bounds.
 
@@ -1022,7 +1022,7 @@ the commit that removed it.
 - [neighbourly](https://github.com/sofiabesenski4/neighbourly/tree/0c80db180adc24c5ea107d377d2b99da82a08e01): Adopted `erb_lint` in 2026, still using it 2 months later, started Herb in 2026.
   [2026-09-30](https://github.com/sofiabesenski4/neighbourly/commit/81ee758b5b96d8dee2c45df1e8f537b24bfb5ccd "added Gemfile") · gem `0.9.0` · [herb 2026-09-30](https://github.com/sofiabesenski4/neighbourly/commit/81ee758b5b96d8dee2c45df1e8f537b24bfb5ccd "first seen in Gemfile")
 
-**Still on erb_lint** (25)
+**Still on erb_lint** (26)
 
 - [publify](https://github.com/publify/publify/tree/aea9fdbbcb40cf67574d6cac71d1d04b39095998): Adopted `erb_lint` in 2018, still using it 7 years later.
   [2018-12-30](https://github.com/publify/publify/commit/12cb58660970a90f74b7f8e8a9ba8ce74b10583f "added .erb-lint.yml") · `.erb-lint.yml`
@@ -1044,6 +1044,8 @@ the commit that removed it.
   [2021-03-11](https://github.com/DFE-Digital/register-trainee-teachers/commit/5f67b6bfe452b77214db1189060381ad78ae8d93 "added Gemfile") · gem `0.9.0` · `.erb_lint.yml`
 - [theodinproject](https://github.com/TheOdinProject/theodinproject/tree/9ca041a841396542448061b6afe13e588e9d46ff): Adopted `erb_lint` in 2022, still using it 4 years later.
   [2022-01-24](https://github.com/TheOdinProject/theodinproject/commit/c5d40a6b83553bb4fd77caffe450d8a859c39497 "added .erb-lint.yml") · gem `0.9.0` · `.erb_lint.yml`
+- [dfe-complete-conversions-transfers-and-changes](https://github.com/DFE-Digital/dfe-complete-conversions-transfers-and-changes/tree/d061a96d73970fabaa9840948dfe919222865783): Adopted `erb_lint` in 2022, still using it 4 years later.
+  [2022-09-09](https://github.com/DFE-Digital/dfe-complete-conversions-transfers-and-changes/commit/e806180a79015fd8be3d389db9f4b28d2354f650 "added Gemfile") · gem `0.9.0` · `.erb_lint.yml`
 - [planningalerts](https://github.com/openaustralia/planningalerts/tree/f6233251d8964b36271d7b1b0ebe3bb420464d61): Adopted `erb_lint` in 2022, still using it 4 years later.
   [2022-11-14](https://github.com/openaustralia/planningalerts/commit/9db078df7466374a7a335a80823c3e3cf5bf393d "added .erb-lint.yml") · gem `0.9.0` · `.erb_lint.yml`
 - [whitehall](https://github.com/alphagov/whitehall/tree/0991449a6fafbea9cd5efc0f6f1dcf55b219c9cd): Adopted `erb_lint` in 2023, still using it 3 years later.
@@ -1077,7 +1079,7 @@ the commit that removed it.
 
 ### better_html
 
-**8 of 421** applications use `better_html` directly. 4 dropped it and now use Herb, and 5 run both.
+**8 of 422** applications use `better_html` directly. 4 dropped it and now use Herb, and 5 run both.
 
 > History could not be searched in 108 repositories, so the dropped and migrated counts are lower bounds.
 
@@ -1116,7 +1118,7 @@ the commit that removed it.
 
 ### erb-formatter
 
-**4 of 421** applications use `erb-formatter` directly. 7 dropped it and now use Herb, and 3 run both.
+**4 of 422** applications use `erb-formatter` directly. 7 dropped it and now use Herb, and 3 run both.
 
 > History could not be searched in 104 repositories, so the dropped and migrated counts are lower bounds.
 
