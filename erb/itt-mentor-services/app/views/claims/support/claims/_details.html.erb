@@ -1,0 +1,243 @@
+<h2 class="govuk-heading-m"><%= t(".support_details") %></h2>
+<%= govuk_summary_list(actions: claim.zendesk_url.present? || claim.support_user.present?) do |summary_list| %>
+  <% summary_list.with_row do |row| %>
+    <% row.with_key(text: t(".support_ticket")) %>
+    <% if claim.zendesk_url.present? %>
+      <% row.with_value(text: govuk_link_to(t(".zendesk_support_ticket"), claim.zendesk_url, new_tab: true)) %>
+      <% row.with_action(
+        text: t("change"),
+        visually_hidden_text: t(".support_ticket"),
+        href: new_support_details_claims_support_claim_path(step: :zendesk),
+      ) %>
+    <% else %>
+      <% row.with_value(text: govuk_link_to(t(".add_zendesk_link"), new_support_details_claims_support_claim_path(step: :zendesk))) %>
+    <% end %>
+  <% end %>
+
+  <% summary_list.with_row do |row| %>
+    <% row.with_key(text: t(".assigned_user")) %>
+    <% if claim.support_user.present? %>
+      <% row.with_value(text: claim.support_user.full_name) %>
+      <% row.with_action(
+        text: t("change"),
+        visually_hidden_text: t(".assigned_user"),
+        href: new_support_details_claims_support_claim_path(step: :support_user),
+      ) %>
+    <% else %>
+      <% row.with_value(text: govuk_link_to(t(".assign_support_user"), new_support_details_claims_support_claim_path(step: :support_user))) %>
+    <% end %>
+  <% end %>
+<% end %>
+
+<% can_change_provider = Claims::Support::ClaimPolicy.new(current_user, claim).change_provider? %>
+<h2 class="govuk-heading-m"><%= t(".claim_details") %></h2>
+<%= govuk_summary_list(actions: policy(claim).edit? || can_change_provider) do |summary_list| %>
+  <% summary_list.with_row do |row| %>
+    <% row.with_key(text: Claims::Claim.human_attribute_name(:school)) %>
+    <% row.with_value(text: claim.school_name) %>
+  <% end %>
+
+  <% summary_list.with_row do |row| %>
+    <% row.with_key(text: Claims::Claim.human_attribute_name(:academic_year)) %>
+    <% row.with_value(text: claim.academic_year_name) %>
+  <% end %>
+
+  <% if claim.provider %>
+    <% summary_list.with_row do |row| %>
+      <% row.with_key(text: Claims::Claim.human_attribute_name(:accredited_provider)) %>
+      <% row.with_value(text: claim.provider_name) %>
+        <% if policy(claim).edit? %>
+          <% row.with_action(text: t("change"),
+                             href: edit_attribute_path(:provider),
+                             visually_hidden_text: Claims::Claim.human_attribute_name(:accredited_provider),
+                             html_attributes: {
+                           class: "govuk-link--no-visited-state",
+                           }) %>
+        <% elsif can_change_provider %>
+          <% row.with_action(text: t("change"),
+                             href: new_change_provider_claims_support_claim_path(claim),
+                             visually_hidden_text: Claims::Claim.human_attribute_name(:accredited_provider),
+                             html_attributes: {
+                               class: "govuk-link--no-visited-state",
+                             }) %>
+      <% end %>
+    <% end %>
+  <% else %>
+    <% summary_list.with_row do |row| %>
+      <% row.with_key(text: Claims::Claim.human_attribute_name(:accredited_provider)) %>
+      <% row.with_value(text: t("none")) %>
+    <% end %>
+  <% end %>
+
+  <% summary_list.with_row do |row| %>
+    <% row.with_key(text: t(".mentors")) %>
+    <% row.with_value do %>
+      <ul class="govuk-list">
+        <% claim.mentors.order_by_full_name.each do |mentor| %>
+          <li><%= mentor.full_name %></li>
+        <% end %>
+      </ul>
+    <% end %>
+    <% if policy(claim).edit? %>
+      <% row.with_action(text: t("change"),
+                         href: edit_attribute_path(:mentor),
+                         visually_hidden_text: Claims::Claim.human_attribute_name(:mentors),
+                         html_attributes: {
+                           class: "govuk-link--no-visited-state",
+                         }) %>
+    <% end %>
+  <% end %>
+<% end %>
+
+<% if claim.paid? %>
+  <h2 class="govuk-heading-m"><%= t(".payment_details") %></h2>
+  <%= govuk_summary_list(actions: false) do |summary_list| %>
+    <% summary_list.with_row do |row| %>
+      <% row.with_key(text: Claims::Claim.human_attribute_name(:date_paid)) %>
+      <% row.with_value(text: claim.date_paid ? l(claim.date_paid.to_date, format: :long) : t("none")) %>
+    <% end %>
+
+    <% summary_list.with_row do |row| %>
+      <% row.with_key(text: Claims::Claim.human_attribute_name(:paid_to_la)) %>
+      <% if claim.paid_to_la.nil? %>
+        <% row.with_value(text: t("none")) %>
+      <% else %>
+        <% row.with_value(text: claim.paid_to_la ? t(".paid_to.local_authority") : t(".paid_to.academy")) %>
+      <% end %>
+    <% end %>
+  <% end %>
+<% end %>
+
+<h2 class="govuk-heading-m"><%= t(".hours_of_training") %></h2>
+  <% if claim.in_clawback? %>
+    <% claim.mentor_trainings.not_assured.order_by_mentor_full_name.each do |mentor_training| %>
+      <div id="mentor-training-<%= mentor_training.id %>">
+        <%= govuk_summary_card(title: t(".mentor_training_title", mentor_name: mentor_training.mentor.full_name, count: mentor_training.hours_clawed_back)) do |card| %>
+          <% card.with_summary_list do |summary_list| %>
+            <% summary_list.with_row do |row| %>
+              <% row.with_key(text: t(".original")) %>
+              <% row.with_value(text: pluralize(mentor_training.hours_completed, t(".hour"))) %>
+            <% end %>
+
+            <% summary_list.with_row do |row| %>
+              <% row.with_key(text: t(".mentor_worked_hours")) %>
+              <% row.with_value(text: pluralize(mentor_training.corrected_hours_completed, t(".hour"))) %>
+              <% if policy(claim).edit? || claim.clawback_requires_approval? %>
+                <% row.with_action(text: t("change"),
+                                   visually_hidden_text: "#{mentor_training.mentor.full_name} #{t(".mentor_worked_hours")}",
+                                   href: new_edit_request_clawback_claims_support_claims_clawback_path(
+                                     claim_id: claim.id,
+                                     mentor_training_id: mentor_training.id,
+                                   ),
+                                   html_attributes: {
+                                     class: "govuk-link--no-visited-state",
+                                   }) %>
+                <% end %>
+            <% end %>
+
+            <% summary_list.with_row do |row| %>
+              <% row.with_key(text: t(".hours_clawed_back")) %>
+              <% row.with_value(text: pluralize(mentor_training.hours_clawed_back, t(".hour"))) %>
+            <% end %>
+
+            <% summary_list.with_row do |row| %>
+              <% row.with_key(text: t(".rate")) %>
+              <% row.with_value(text: humanized_money_with_symbol(mentor_training.region_funding_available_per_hour)) %>
+            <% end %>
+
+            <% summary_list.with_row do |row| %>
+              <% row.with_key(text: t(".clawback_amount")) %>
+              <% row.with_value(text: humanized_money_with_symbol(mentor_training.clawback_amount)) %>
+            <% end %>
+
+            <% summary_list.with_row do |row| %>
+              <% row.with_key(text: t(".reason_clawed_back")) %>
+              <% row.with_value(text: mentor_training.reason_clawed_back) %>
+              <% if policy(claim).edit? || claim.clawback_requires_approval? %>
+                <% row.with_action(text: t("change"),
+                                   visually_hidden_text: "#{mentor_training.mentor.full_name} #{t(".reason_clawed_back")}",
+                                   href: new_edit_request_clawback_claims_support_claims_clawback_path(
+                                     claim_id: claim.id,
+                                     mentor_training_id: mentor_training.id,
+                                   ),
+                                   html_attributes: {
+                                     class: "govuk-link--no-visited-state",
+                                   }) %>
+              <% end %>
+            <% end %>
+            <% unless mentor_training.hours_clawed_back.positive? %>
+              <% summary_list.with_row do |row| %>
+                <% row.with_key(text: t(".notice")) %>
+                <% row.with_value do %>
+                  <%= govuk_warning_text text: t(".no_hours_clawed_back") %>
+                <% end %>
+              <% end %>
+            <% end %>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+  <% else %>
+    <%= govuk_summary_list(actions: policy(claim).edit?) do |summary_list| %>
+      <%= claim.mentor_trainings.order_by_mentor_full_name.each do |mentor_training| %>
+      <% summary_list.with_row do |row| %>
+        <% row.with_key(text: mentor_training.mentor.full_name) %>
+        <% row.with_value(text: pluralize(mentor_training.hours_completed, t(".hour"))) %>
+        <% if policy(claim).edit? %>
+          <% row.with_action(text: t("change"),
+                             href: edit_attribute_path("mentor_training_#{mentor_training.mentor_id}".to_sym),
+                             visually_hidden_text: "Hours of training for #{mentor_training.mentor.full_name}",
+                             html_attributes: {
+                              class: "govuk-link--no-visited-state",
+                             }) %>
+          <% end %>
+        <% end %>
+      <% end %>
+  <% end %>
+<% end %>
+
+<div id="grant_funding">
+  <h2 class="govuk-heading-m"><%= t(".grant_funding") %></h2>
+  <% if claim.in_clawback? || claim.sampling_provider_not_approved? %>
+    <%= govuk_summary_list(actions: false) do |summary_list| %>
+      <% summary_list.with_row do |row| %>
+        <% row.with_key(text: t(".original_amount")) %>
+        <% row.with_value(text: humanized_money_with_symbol(claim.amount)) %>
+      <% end %>
+
+      <% unless claim.sampling_provider_not_approved? %>
+        <% summary_list.with_row do |row| %>
+          <% row.with_key(text: t(".hours_clawed_back")) %>
+          <% row.with_value(text: pluralize(claim.mentor_trainings.sum(:hours_clawed_back), t(".hour"))) %>
+        <% end %>
+      <% end %>
+
+      <% summary_list.with_row do |row| %>
+        <% row.with_key(text: claim.sampling_provider_not_approved? ? t(".funding_reduction") : t(".clawback_amount")) %>
+        <% row.with_value(text: humanized_money_with_symbol(claim.total_clawback_amount)) %>
+      <% end %>
+
+      <% summary_list.with_row do |row| %>
+        <% row.with_key(text: claim.sampling_provider_not_approved? ? t(".amended_total") : t(".adjusted_total")) %>
+        <% row.with_value(text: humanized_money_with_symbol(claim.amount_after_clawback)) %>
+      <% end %>
+    <% end %>
+  <% else %>
+    <%= govuk_summary_list(actions: false) do |summary_list| %>
+      <% summary_list.with_row do |row| %>
+        <% row.with_key(text: t(".total_hours")) %>
+        <% row.with_value(text: pluralize(claim.mentor_trainings.sum(:hours_completed), t(".hour"))) %>
+      <% end %>
+
+      <% summary_list.with_row do |row| %>
+        <% row.with_key(text: t(".hourly_rate")) %>
+        <% row.with_value(text: humanized_money_with_symbol(claim.school.region.funding_available_per_hour)) %>
+      <% end %>
+
+      <% summary_list.with_row do |row| %>
+        <% row.with_key(text: Claims::Claim.human_attribute_name(:claim_amount)) %>
+        <% row.with_value(text: humanized_money_with_symbol(claim.amount)) %>
+      <% end %>
+    <% end %>
+  <% end %>
+</div>

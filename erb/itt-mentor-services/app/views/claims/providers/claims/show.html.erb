@@ -1,0 +1,137 @@
+<% content_for :page_title, t(".page_title", reference: @claim.reference) %>
+<%= render "claims/providers/primary_navigation", provider: @provider, current: :claims %>
+
+<% content_for(:before_content) do %>
+  <%= govuk_back_link(href: claims_provider_claims_path(@provider)) %>
+<% end %>
+
+<div class="govuk-width-container">
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <p class="govuk-caption-l"><%= @claim.school_name %></p>
+      <h1 class="govuk-heading-l"><%= t(".claim_reference", reference: @claim.reference) %></h1>
+
+      <% if @claim.sampling_in_progress? && policy(@claim).own_claim? %>
+        <%= govuk_warning_text(text: t(".own_claim_warning")) %>
+      <% elsif policy(@claim).approve? %>
+        <div class="govuk-button-group">
+          <%= govuk_button_link_to(
+            t(".approve_claim"),
+            new_approve_claims_provider_claim_path(@provider, @claim),
+          ) %>
+          <%= govuk_button_link_to(
+            t(".amend_claim"),
+            new_reject_claims_provider_claim_path(@provider, @claim),
+            class: "govuk-button govuk-button--warning",
+          ) %>
+        </div>
+      <% end %>
+
+      <%= govuk_summary_list(actions: false) do |summary_list| %>
+        <% summary_list.with_row do |row| %>
+          <% row.with_key(text: t(".academic_year")) %>
+          <% row.with_value(text: @claim.academic_year_name) %>
+        <% end %>
+
+        <% summary_list.with_row do |row| %>
+          <% row.with_key(text: t(".status")) %>
+          <% row.with_value do %>
+            <%= render Claim::ProviderStatusTagComponent.new(claim: @claim) %>
+          <% end %>
+        <% end %>
+
+        <% summary_list.with_row do |row| %>
+          <% row.with_key(text: t(".amount")) %>
+          <% row.with_value(text: humanized_money_with_symbol(@claim.amount)) %>
+        <% end %>
+
+        <% summary_list.with_row do |row| %>
+          <% row.with_key(text: t(".submitted")) %>
+          <% row.with_value(text: l(@claim.submitted_on, format: :long)) %>
+        <% end %>
+      <% end %>
+
+      <% if @claim.sampling_provider_not_approved? %>
+        <h2 class="govuk-heading-m"><%= t(".mentors_with_amended_hours") %></h2>
+        <% not_assured_trainings = @claim.mentor_trainings.order_by_mentor_full_name.select(&:not_assured?) %>
+        <% assured_trainings = @claim.mentor_trainings.order_by_mentor_full_name.reject(&:not_assured?) %>
+
+        <% not_assured_trainings.each do |mentor_training| %>
+          <% original_hours = mentor_training.hours_completed.to_i %>
+          <% hours_clawed_back = mentor_training.hours_clawed_back.to_i %>
+          <% completed_hours = original_hours - hours_clawed_back %>
+          <% amount = original_hours * mentor_training.region_funding_available_per_hour %>
+          <%= govuk_summary_card(title: mentor_training.mentor.full_name) do |card| %>
+            <% card.with_summary_list do |summary_list| %>
+              <% summary_list.with_row do |row| %>
+                <% row.with_key(text: t(".hours_originally_claimed")) %>
+                <% row.with_value(text: pluralize(original_hours, "hour")) %>
+              <% end %>
+              <% summary_list.with_row do |row| %>
+                <% row.with_key(text: t(".training_hours_completed")) %>
+                <% row.with_value(text: pluralize(completed_hours, "hour")) %>
+              <% end %>
+              <% summary_list.with_row do |row| %>
+                <% row.with_key(text: t(".hours_removed_from_claim")) %>
+                <% row.with_value(text: pluralize(hours_clawed_back, "hour")) %>
+              <% end %>
+              <% summary_list.with_row do |row| %>
+                <% row.with_key(text: t(".amount_claimed")) %>
+                <% row.with_value(text: humanized_money_with_symbol(amount)) %>
+              <% end %>
+              <% if mentor_training.reason_not_assured.present? %>
+                <% summary_list.with_row do |row| %>
+                  <% row.with_key(text: t(".reason_for_amendment")) %>
+                  <% row.with_value(text: mentor_training.reason_not_assured) %>
+                <% end %>
+              <% end %>
+            <% end %>
+          <% end %>
+        <% end %>
+
+        <% if assured_trainings.any? %>
+          <h2 class="govuk-heading-m"><%= t(".mentors") %></h2>
+          <%= govuk_table do |table| %>
+            <% table.with_head do |head| %>
+              <% head.with_row do |head_row| %>
+                <% head_row.with_cell(text: t(".mentor_name")) %>
+                <% head_row.with_cell(text: t(".hours_claimed")) %>
+                <% head_row.with_cell(text: t(".amount_claimed")) %>
+              <% end %>
+            <% end %>
+            <% table.with_body do |body| %>
+              <% assured_trainings.each do |mentor_training| %>
+                <% body.with_row do |table_row| %>
+                  <% table_row.with_cell(text: mentor_training.mentor.full_name) %>
+                  <% table_row.with_cell(text: pluralize(mentor_training.hours_completed, "hour")) %>
+                  <% table_row.with_cell(text: humanized_money_with_symbol(mentor_training.hours_completed.to_i * mentor_training.region_funding_available_per_hour)) %>
+                <% end %>
+              <% end %>
+            <% end %>
+          <% end %>
+        <% end %>
+      <% else %>
+        <h2 class="govuk-heading-m"><%= t(".mentors") %></h2>
+        <%= govuk_table do |table| %>
+          <% table.with_head do |head| %>
+            <% head.with_row do |head_row| %>
+              <% head_row.with_cell(text: t(".mentor_name")) %>
+              <% head_row.with_cell(text: t(".hours_claimed")) %>
+              <% head_row.with_cell(text: t(".amount")) %>
+            <% end %>
+          <% end %>
+
+          <% table.with_body do |body| %>
+            <% @claim.mentor_trainings.order_by_mentor_full_name.each do |mentor_training| %>
+              <% body.with_row do |table_row| %>
+                <% table_row.with_cell(text: mentor_training.mentor.full_name) %>
+                <% table_row.with_cell(text: pluralize(mentor_training.hours_completed, "hour")) %>
+                <% table_row.with_cell(text: humanized_money_with_symbol(mentor_training.hours_completed.to_i * mentor_training.region_funding_available_per_hour)) %>
+              <% end %>
+            <% end %>
+          <% end %>
+        <% end %>
+      <% end %>
+    </div>
+  </div>
+</div>
