@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title><%= yield :page_title %></title>
+    <%= csrf_meta_tags %>
+    <%= csp_meta_tag %>
+
+    <%= tag.meta(name: "viewport", content: "width=device-width, initial-scale=1") %>
+    <%= tag.meta(property: "og:image", content: image_path("govuk-opengraph-image.png")) %>
+    <%= tag.meta(name: "theme-color", content: "#0b0c0c") %>
+    <%= tag.meta(name: "format-detection", content: "telephone=no") %>
+
+    <% unless Rails.env.production? %>
+      <%= tag.meta(name: "robots", content: "noindex, nofollow") %>
+    <% end %>
+
+    <%= favicon_link_tag image_path("favicon.ico"), type: nil, sizes: "48x48" %>
+    <%= favicon_link_tag image_path("favicon.svg"), type: "image/svg+xml", sizes: "any" %>
+    <%= favicon_link_tag image_path("govuk-icon-mask.svg"), rel: "mask-icon", color: "#0b0c0c", type: nil %>
+    <%= favicon_link_tag image_path("govuk-icon-180.png"), rel: "apple-touch-icon", type: nil %>
+
+    <%= stylesheet_link_tag "accessible-autocomplete/dist/accessible-autocomplete.min" %>
+    <%= stylesheet_link_tag "application", "data-turbo-track": "reload" %>
+
+    <% if google_analytics_allowed? %>
+      <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+      new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+      j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+      'https://www.googletagmanager.com/gtm.js?id='+i+dl+ '&gtm_auth=<%= Settings.google_tag_manager.auth_id %>&gtm_preview=env-<%= Settings.google_tag_manager.env_id %>&gtm_cookies_win=x';f.parentNode.insertBefore(j,f);
+      })(window,document,'script','dataLayer','<%= Settings.google_tag_manager.tracking_id %>');</script>
+    <% end %>
+
+    <%= javascript_include_tag "application", "data-turbo-track": "reload", defer: true %>
+  </head>
+
+  <body class="govuk-template__body <%= yield :body_class %>">
+    <% if google_analytics_allowed? %>
+      <noscript>
+        <iframe title="Google Tag Manager" src="https://www.googletagmanager.com/ns.html?id=<%= Settings.google_tag_manager.tracking_id %>&<%= Settings.google_tag_manager.auth_id %>&gtm_preview=env-<%= Settings.google_tag_manager.env_id %>&gtm_cookies_win=x" height="0" width="0" style="display:none;visibility:hidden"></iframe>
+      </noscript>
+    <% end %>
+
+    <%= javascript_tag nonce: true do -%>
+      document.body.className += ' js-enabled' + ('noModule' in HTMLScriptElement.prototype ? ' govuk-frontend-supported' : '');
+    <% end %>
+
+    <% unless hide_cookie_banner? %>
+      <%= render("layouts/cookie_banner") %>
+    <% end %>
+
+    <%= govuk_skip_link %>
+
+    <header class="govuk-template__header">
+      <%= render Header::View.new %>
+
+      <%= render OrganisationSwitcher::View.new(current_user: @current_user) %>
+
+      <% unless current_page?(:organisations) %>
+        <%= render NavigationBar::View.new(
+        items: [
+          { name: "Home", url: root_path },
+          ({ name: "Draft trainees", url: drafts_path, current: active_link_for("drafts", @trainee) } if can_view_drafts?),
+          { name: "Registered trainees", url: trainees_path, current: active_link_for("trainees", @trainee) },
+          ({ name: "Bulk updates", url: bulk_update_path, current: active_link_for("bulk") } if can_bulk_update?),
+          ({ name: "Reports", url: reports_path, current: active_link_for("reports") } if can_view_reports?),
+          ({ name: "Funding", url: funding_payment_schedule_path, current: active_link_for("funding") } if can_view_funding?),
+          ({ name: t("header.items.system_admin"), url: users_path, align_right: true } if defined?(current_user) && current_user&.system_admin?),
+          ({ name: t("header.items.sign_out"), url: sign_out_path, align_right: !current_user&.system_admin? } if defined?(current_user) && current_user.present?),
+        ],
+        current_path: request.path,
+        current_user: @current_user,
+      ) %>
+    <% else %>
+      <%= render NavigationBar::View.new(
+        items: [
+          { name: t("header.items.sign_out"), url: sign_out_path, align_right: true }
+        ],
+        current_path: request.path,
+        current_user: @current_user,
+      ) %>
+    <% end %>
+
+    <div class="app-phase-banner app-phase-banner__env--<%= Settings.environment.name %>">
+      <div class="govuk-width-container">
+        <div class="govuk-phase-banner">
+          <p class="govuk-phase-banner__content">
+            <strong class="govuk-tag govuk-phase-banner__content__tag">
+              <%= Settings.environment.display_name %>
+            </strong>
+            <span class="govuk-phase-banner__text" role="status">
+                This is a new service - <% if FeatureService.enabled?("enable_feedback_link") %>
+                  your <%= govuk_link_to "feedback", feedback_path, class: "govuk-link--no-visited-state" %> will help us improve it
+                <% else %>
+                  <%= support_email(name: "report a problem", subject: "Register trainee teachers support", classes: "govuk-link--no-visited-state") %>
+                <% end %>
+            </span>
+          </p>
+        </div>
+      </div>
+    </div>
+    </header>
+
+    <div class="govuk-width-container">
+      <%= yield :breadcrumbs %>
+    </div>
+
+    <main class="govuk-main-wrapper " id="main-content" role="main">
+      <%= yield :start_page_banner %>
+      <div class="govuk-width-container">
+        <% if FeatureService.enabled?(:maintenance_banner) %>
+          <%= govuk_notification_banner(title_text: "Important") do |banner|
+                banner.with_heading(text: "This service will be unavailable from 5pm to 7pm on Monday 10 November 2025.")
+                # content_tag(:p, "This service will be unavailable from 5:00pm to 7:00pm on Monday 10 November 2025", class: "govuk-body")
+              end %>
+        <% else %>
+          <%= render(YearChangeBanner::View.new) %>
+          <%= render(PerformanceProfileBanner::View.new(previous_academic_cycle: AcademicCycle.previous, sign_off_period: DetermineSignOffPeriod.call, provider: @current_user.organisation)) if @current_user&.provider? && request.path == root_path %>
+          <%= render(CensusBanner::View.new(current_academic_cycle: AcademicCycle.current, sign_off_period: DetermineSignOffPeriod.call, provider: @current_user.organisation)) if @current_user&.provider? && request.path == root_path %>
+        <% end %>
+
+        <%= render(FlashBanner::View.new(flash: flash, trainee: @trainee)) %>
+        <%= yield %>
+      </div>
+    </main>
+
+    <%= govuk_footer do |footer|
+      footer.with_navigation do %>
+        <div class="govuk-width-container">
+          <div class="govuk-footer__navigation">
+            <div class="govuk-footer__section govuk-grid-column-two-thirds">
+              <h2 class="govuk-footer__heading govuk-heading-m">How to use this service</h2>
+              <ul class="govuk-footer__list govuk-footer__list--columns-2">
+                <li class="govuk-footer__list-item">
+                  <%= govuk_link_to "News and updates", service_updates_path, class: "govuk-footer__link" %>
+                </li>
+                <li class="govuk-footer__list-item">
+                  <%= govuk_link_to "How to use this service", guidance_path, class: "govuk-footer__link" %>
+                </li>
+                <% if FeatureService.enabled?(:register_api) %>
+                  <li class="govuk-footer__list-item">
+                    <%= govuk_link_to "API documentation", "/api-docs/", class: "govuk-footer__link" %>
+                  </li>
+                <% end %>
+                <% if FeatureService.enabled?(:bulk_add_trainees) %>
+                  <li class="govuk-footer__list-item">
+                    <%= govuk_link_to "CSV documentation", "/csv-docs/", class: "govuk-footer__link" %>
+                  </li>
+                <% end %>
+                <li class="govuk-footer__list-item">
+                  <%= govuk_link_to "Reference data", "/reference-data/", class: "govuk-footer__link" %>
+                </li>
+                <li class="govuk-footer__list-item">
+                  <%= govuk_link_to "Accessibility", "/accessibility", class: "govuk-footer__link" %>
+                </li>
+                <li class="govuk-footer__list-item">
+                  <%= govuk_link_to "Cookies", cookie_preferences_path, class: "govuk-footer__link" %>
+                </li>
+                <li class="govuk-footer__list-item">
+                  <%= govuk_link_to "Privacy", privacy_notice_path, class: "govuk-footer__link" %>
+                </li>
+                <li class="govuk-footer__list-item">
+                  <%= govuk_link_to(
+                    "Give feedback to help us improve Register trainee teachers",
+                    feedback_path,
+                    class: "govuk-footer__link"
+                  ) %>
+                </li>
+              </ul>
+            </div>
+            <div class="govuk-footer__section govuk-grid-column-one-third">
+              <h2 class="govuk-footer__heading govuk-heading-m">Get help</h2>
+              <p class="govuk-body govuk-!-font-size-16">
+                Email:
+                <%= link_to(
+                    "becomingateacher@digital.education.gov.uk",
+                    "mailto:becomingateacher@digital.education.gov.uk",
+                    class:"govuk-footer__link"
+                  )%>
+              </p>
+              <p class="govuk-body govuk-!-font-size-16">We aim to respond within 5 working days, or 1 working day for more urgent queries.</p>
+            </div>
+          </div>
+        </div>
+      <% end %>
+    <% end %>
+  </body>
+</html>
