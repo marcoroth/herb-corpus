@@ -9,8 +9,8 @@ Every application is pinned to an exact commit, so results are reproducible acro
 
 | Corpus | |
 | --- | --- |
-| Applications and engines | **432** |
-| `.erb`, `.rhtml` and `.herb` files in `erb/` | **52,496** from 353 apps |
+| Applications and engines | **433** |
+| `.erb`, `.rhtml` and `.herb` files in `erb/` | **52,530** from 354 apps |
 | Size of `erb/` | ~82 MB |
 | Excluded pending license review | 79 apps |
 
@@ -222,7 +222,7 @@ cannot make a comparison silently measure the same Herb twice.
 
 ### Herb
 
-**181 of 432** applications use Herb: `herb` 125, `@herb-tools/linter` 73, `@herb-tools/formatter` 41, `@herb-tools/language-server` 3, `.herb.yml` 135, `.herb/` 6.
+**181 of 433** applications use Herb: `herb` 125, `@herb-tools/linter` 73, `@herb-tools/formatter` 41, `@herb-tools/language-server` 3, `.herb.yml` 135, `.herb/` 6.
 
 | App | Component | Version | Dependency | Adopted |
 | --- | --- | --- | --- | --- |
@@ -792,7 +792,7 @@ cannot make a comparison silently measure the same Herb twice.
 
 ### ReActionView
 
-**32 of 432** applications use ReActionView: `reactionview` 32.
+**32 of 433** applications use ReActionView: `reactionview` 32.
 
 | App | Component | Version | Dependency | Adopted |
 | --- | --- | --- | --- | --- |
@@ -930,7 +930,7 @@ the commit that removed it.
 
 ### erb_lint
 
-**61 of 432** applications use `erb_lint` directly. 10 dropped it and now use Herb, and 31 run both.
+**61 of 433** applications use `erb_lint` directly. 10 dropped it and now use Herb, and 31 run both.
 
 > History could not be searched in 109 repositories, so the dropped and migrated counts are lower bounds.
 
@@ -1087,7 +1087,7 @@ the commit that removed it.
 
 ### better_html
 
-**10 of 432** applications use `better_html` directly. 4 dropped it and now use Herb, and 5 run both.
+**10 of 433** applications use `better_html` directly. 4 dropped it and now use Herb, and 5 run both.
 
 > History could not be searched in 112 repositories, so the dropped and migrated counts are lower bounds.
 
@@ -1130,7 +1130,7 @@ the commit that removed it.
 
 ### erb-formatter
 
-**4 of 432** applications use `erb-formatter` directly. 7 dropped it and now use Herb, and 3 run both.
+**4 of 433** applications use `erb-formatter` directly. 7 dropped it and now use Herb, and 3 run both.
 
 > History could not be searched in 108 repositories, so the dropped and migrated counts are lower bounds.
 
