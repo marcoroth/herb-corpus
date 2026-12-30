@@ -9,10 +9,10 @@ Every application is pinned to an exact commit, so results are reproducible acro
 
 | Corpus | |
 | --- | --- |
-| Applications and engines | **446** |
+| Applications and engines | **447** |
 | `.erb`, `.rhtml` and `.herb` files in `erb/` | **54,287** from 364 apps |
 | Size of `erb/` | ~82 MB |
-| Excluded pending license review | 82 apps |
+| Excluded pending license review | 83 apps |
 
 <!-- corpus:stats:end -->
 
@@ -222,7 +222,7 @@ cannot make a comparison silently measure the same Herb twice.
 
 ### Herb
 
-**184 of 446** applications use Herb: `herb` 128, `@herb-tools/linter` 73, `@herb-tools/formatter` 41, `@herb-tools/language-server` 3, `.herb.yml` 136, `.herb/` 6.
+**185 of 447** applications use Herb: `herb` 129, `@herb-tools/linter` 73, `@herb-tools/formatter` 41, `@herb-tools/language-server` 3, `.herb.yml` 136, `.herb/` 6.
 
 | App | Component | Version | Dependency | Adopted |
 | --- | --- | --- | --- | --- |
@@ -793,13 +793,15 @@ cannot make a comparison silently measure the same Herb twice.
 |  |  |  |  |  |
 | [writebook](https://github.com/basecamp/writebook/tree/45422f2d243e364d9ec69baae28eafca5f330164) | herb | 0.11.1 | transitive | [2026-11-04](https://github.com/basecamp/writebook/commit/19cca4fbedb36e66219048e1a30a30afc6cc2e2a "first seen in Gemfile.lock") |
 |  |  |  |  |  |
+| [www.don.to](https://github.com/sumikawa/www.don.to/tree/8dd3a15e6652fe51a898e52a2808bd90fb51368e) | herb | 0.12.0 | explicit | [2026-12-29](https://github.com/sumikawa/www.don.to/commit/2ffd466c9faeacd2b6cb0ab9df201c0dfef18e38 "first seen in Gemfile") |
+|  |  |  |  |  |
 | [xikolo-core](https://github.com/openHPI/xikolo-core/tree/3dd944064f8d40709e58fa051ede6bb26d19304a) | linter | ^0.11.0 | explicit | [2025-10-10](https://github.com/openHPI/xikolo-core/commit/5192ffb55ad1175693924c9b8f1e34209748dbe5 "first seen in package.json") |
 |  | formatter | ^0.11.0 | explicit | [2025-10-10](https://github.com/openHPI/xikolo-core/commit/5192ffb55ad1175693924c9b8f1e34209748dbe5 "first seen in package.json") |
 |  | .herb.yml | 0.9.1 | – | [2026-11-19](https://github.com/openHPI/xikolo-core/commit/e755265a188bb40309288e0a8f970acb7f3b81a0 "first seen in .herb.yml") |
 
 ### ReActionView
 
-**32 of 446** applications use ReActionView: `reactionview` 32.
+**32 of 447** applications use ReActionView: `reactionview` 32.
 
 | App | Component | Version | Dependency | Adopted |
 | --- | --- | --- | --- | --- |
@@ -873,18 +875,19 @@ cannot make a comparison silently measure the same Herb twice.
 xychart
   title "Cumulative adoption, by project"
   x-axis ["2025-07", "2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]
-  y-axis "Apps" 0 --> 185
-  line [3, 9, 17, 25, 38, 51, 59, 70, 86, 97, 110, 118, 132, 140, 146, 159, 166, 184]
+  y-axis "Apps" 0 --> 186
+  line [3, 9, 17, 25, 38, 51, 59, 70, 86, 97, 110, 118, 132, 140, 146, 159, 166, 185]
   line [0, 0, 6, 10, 17, 17, 18, 19, 21, 22, 22, 24, 25, 27, 28, 29, 31, 32]
 ```
 
-Herb 184 · ReActionView 32
+Herb 185 · ReActionView 32
 
 ### Herb releases in use
 
 ```mermaid
 pie showData
-  title Herb releases across 124 apps
+  title Herb releases across 125 apps
+  "0.12.0" : 1
   "0.11.3" : 54
   "0.11.2" : 26
   "0.11.1" : 14
@@ -937,7 +940,7 @@ the commit that removed it.
 
 ### erb_lint
 
-**62 of 446** applications use `erb_lint` directly. 10 dropped it and now use Herb, and 31 run both.
+**62 of 447** applications use `erb_lint` directly. 10 dropped it and now use Herb, and 31 run both.
 
 > History could not be searched in 116 repositories, so the dropped and migrated counts are lower bounds.
 
@@ -1096,7 +1099,7 @@ the commit that removed it.
 
 ### better_html
 
-**10 of 446** applications use `better_html` directly. 4 dropped it and now use Herb, and 5 run both.
+**10 of 447** applications use `better_html` directly. 4 dropped it and now use Herb, and 5 run both.
 
 > History could not be searched in 119 repositories, so the dropped and migrated counts are lower bounds.
 
@@ -1139,7 +1142,7 @@ the commit that removed it.
 
 ### erb-formatter
 
-**4 of 446** applications use `erb-formatter` directly. 7 dropped it and now use Herb, and 3 run both.
+**4 of 447** applications use `erb-formatter` directly. 7 dropped it and now use Herb, and 3 run both.
 
 > History could not be searched in 115 repositories, so the dropped and migrated counts are lower bounds.
 
