@@ -1,0 +1,50 @@
+<%# locals: () %>
+<%# Every access side by side. A package that does not match the filter stays in the
+    table and cannot be opened: greyed as a whole row, its link without an address. The
+    own key is no package and is never filtered. Without a script a row is a link that
+    draws this page again with the row open, and the filter is a form with a button. %>
+<% scopes = { provider_scope: @package_provider_scope, processing_scope: @package_processing_scope } %>
+<% strict = Organisations::AiSettingsController::FILTER_EU %>
+<% path = @access_set_up ? providers_organisation_ai_settings_path(@organisation) : organisation_ai_settings_path(@organisation) %>
+<div class="ai-access__offers-frame" data-controller="ai-offers">
+<% if @package_catalogue.any? %>
+  <%= form_with url: path, method: :get, class: 'ai-access__filters', data: { ai_offers_target: 'filter', action: 'change->ai-offers#filter' } do |form| %>
+    <span id="ai_offers_filter"><%= t('ai_access.filter') %></span>
+    <% { provider_scope: 'seat', processing_scope: 'processing' }.each do |field, axis| %>
+      <label>
+        <%= form.check_box field, { checked: scopes[field] == strict, class: NeoCheckboxComponent::TICK_CLASSES, data: { axis: } }, strict, 'any' %>
+        <%= t("ai_access.#{axis}_check") %>
+      </label>
+    <% end %>
+    <noscript><button type="submit" class="ai-access__action"><%= t('ai_access.apply') %></button></noscript>
+  <% end %>
+  <%= tag.p t('ai_access.greyed'), class: 'mb-2 text-muted', hidden: scopes.values.exclude?(strict), data: { ai_offers_target: 'legend' } %>
+<% else %>
+  <p class="mb-3 text-muted"><%= t('views.organisations.ai_settings.packages.empty.hint_none') %></p>
+<% end %>
+<table class="ai-access__offers" aria-label="<%= t('ai_access.providers') %>">
+  <thead>
+    <tr>
+      <th class="column-head" scope="col"><%= t('ai_access.provider') %></th>
+      <th class="column-head" scope="col"><%= t('ai_access.seat') %></th>
+      <th class="column-head" scope="col"><%= t('ai_access.processing') %></th>
+      <th class="column-head" scope="col"><%= t('ai_access.finding.title') %></th>
+      <th class="column-head" scope="col"><span class="sr-only"><%= t('ai_access.details') %></span></th>
+    </tr>
+  </thead>
+  <tbody>
+    <% @package_catalogue.each do |package| %>
+      <%= render 'offer_row', id: package.id, name: package.name, current: package.id == @current_package&.id, filtered: @matches.exclude?(package),
+                              facts: { seat: package.eu_company?, processing: package.eu_processing_only? },
+                              cells: { seat: ai_axis_label(package.company_axis), processing: ai_processing_label(package.processing_axis),
+                                       'finding.title': t(ai_offer_finds_content?(package) ? 'ai_access.finding.included' : 'ai_access.finding.not_included') } do %>
+        <%= render 'offer_package', package: %>
+      <% end %>
+    <% end %>
+    <%= render 'offer_row', id: Organisations::AiSettingsController::OWN_ACCESS, name: t('ai_access.own'), current: @access_set_up && @current_package.nil?, filtered: false, facts: {},
+                            cells: { seat: t('ai_access.per_provider'), processing: t('ai_access.per_provider'), 'finding.title': t('ai_access.finding.by_yourself') } do %>
+      <%= render 'offer_own' %>
+    <% end %>
+  </tbody>
+</table>
+</div>

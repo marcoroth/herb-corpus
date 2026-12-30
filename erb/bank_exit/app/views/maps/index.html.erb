@@ -1,14 +1,33 @@
+<%= exempt_page_from_turbo_cache %>
+
+<% content_for :head do %>
+  <%= auto_discovery_link_tag :atom,
+                              export_merchants_url(
+                                format: :atom,
+                                **merchants_feed_params
+                              ),
+                              title: t("maps.export_merchants.title") %>
+<% end %>
+
 <%= render "maps/merchants_filters", pagy: @pagy,
-                                       merchant_sync: @merchant_sync,
+                                       updated_at: @merchants_updated_at,
                                        coins_count: @map_statistics[:coins] %>
 
 <div
   class="map-layout"
-  data-controller="map-wrapper"
-  data-action="map--filter:mapCollapsed@document->map-wrapper#onMapCollapsed"
+  data-controller="map-wrapper map--nearby"
+  data-action="
+    map--filter:mapCollapsed@document->map-wrapper#onMapCollapsed
+    map:located@window->map--nearby#located
+    map:unlocated@window->map--nearby#unlocated
+  "
   data-map-wrapper-expand-label-value="<%= t('.expand_map') %>"
   data-map-wrapper-collapse-label-value="<%= t('.collapse_map') %>"
 >
+  <template data-map--nearby-target="badge">
+    <%= render "maps/nearby_badge" %>
+  </template>
+
   <%= render "maps/merchants", merchants: @merchants, query: @query, pagy: @pagy %>
 
   <aside class="map-container" data-map-wrapper-target="map">
@@ -22,7 +41,9 @@
         <%= render 'maps/map', latitude: @latitude,
                                longitude: @longitude,
                                zoom: @zoom,
-                               fit_bounds: fit_map_to_location? %>
+                               fit_bounds: fit_map_to_location?,
+                               default_view: default_map_view,
+                               gesture_handling: Setting.current.map_gesture_handling %>
       </div>
 
       <%= render "maps/directory_friends", directory_friends: @directory_friends %>
@@ -30,10 +51,12 @@
   </aside>
 </div>
 
-<%= render "maps/about", countries: @map_statistics[:monero_countries] %>
+<div class="px-4 py-10">
+  <div class="mx-auto max-w-6xl space-y-10">
+    <%= render "maps/about", countries: @map_statistics[:monero_countries] %>
 
-<% if @faqs.any? %>
-  <%= render template: 'faqs/show' %>
-<% end %>
+    <%= render "faqs/block", faqs: @faqs %>
 
-<%= render 'welcome/coins', coins: @all_coins %>
+    <%= render "maps/coins", coins: @all_coins %>
+  </div>
+</div>

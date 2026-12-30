@@ -1,0 +1,51 @@
+<div class="overflow-x-auto scroll-smooth snap-x snap-mandatory px-[3vw] sm:snap-none sm:px-0" data-controller="kanban" data-kanban-manual-order-url-value="<%= @manual_order_url %>" data-kanban-custom-columns-value="<%= custom_columns? %>" data-action="scroll->kanban#rememberCenteredColumn dragover@document->kanban#trackDragPointer" aria-label="Task board columns">
+  <% if @manual_order_url %>
+    <p role="alert" class="hidden py-2 text-sm text-destructive" data-kanban-target="saveError"><%= t("tasks.board_order.save_error") %></p>
+  <% end %>
+  <div class="flex w-max gap-2 pb-2">
+    <% column_labels.each do |column_key, label| %>
+      <% column_tasks = @tasks_by_column.fetch(column_key, []) %>
+      <div class="flex min-h-48 w-[88vw] max-w-[420px] shrink-0 snap-center flex-col rounded-lg border border-border bg-muted/40 sm:w-[280px] sm:max-w-none" data-kanban-target="column" data-column-key="<%= column_key %>" data-action="dragover->kanban#dragOver drop->kanban#drop">
+        <div class="flex items-center justify-between border-b border-border px-3 py-2">
+          <h3 class="text-sm font-semibold text-foreground"><%= label %></h3>
+          <span class="rounded-full bg-background px-2 py-0.5 text-xs text-muted-foreground" data-kanban-target="count" data-column-key="<%= column_key %>"><%= column_tasks.size %></span>
+        </div>
+        <div class="peer space-y-2 p-2" data-kanban-cards>
+          <% column_tasks.each do |task| %>
+            <article class="cursor-grab rounded-lg border border-border bg-card p-2.5 shadow-sm transition hover:shadow-md active:cursor-grabbing" draggable="true" data-kanban-target="card" data-task-id="<%= task.id %>" data-task-url="<%= helpers.task_task_path(task) %>" data-action="dragstart->kanban#dragStart dragend->kanban#dragEnd">
+              <div class="mb-2 flex items-start justify-between gap-2">
+                <%= link_to task.title, helpers.task_task_path(task), data: { turbo_frame: "task_detail_panel" }, class: "text-sm font-medium leading-snug text-foreground hover:text-primary hover:underline" %>
+                <span class="shrink-0 text-[10px] font-mono text-muted-foreground"><%= task.task_number %></span>
+              </div>
+              <% if task.description.present? %><p class="mb-2 text-xs leading-snug text-muted-foreground"><%= truncate(task.description, length: 65) %></p><% end %>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <%= render StatusBadgeComponent.new(status: task.priority, type: :priority) %>
+                <% if (score = task.roi_score) %>
+                  <%= render Ui::BadgeComponent.new(variant: :outline, label: "#{t("tasks.roi.score")}: #{number_with_precision(score, precision: 2)}") %>
+                <% end %>
+                <% if @show_project_label %>
+                  <span class="rounded-full bg-muted px-2 py-1 text-[11px] text-muted-foreground"><%= task.project_name %></span>
+                <% end %>
+              </div>
+              <% if task.contexts.any? %>
+                <p class="mt-2 break-words text-xs text-muted-foreground"><%= task.contexts_text %></p>
+              <% end %>
+              <% if @manual_order_url %>
+                <div class="mt-2 flex justify-end gap-1">
+                  <%= render Ui::ButtonComponent.new(label: "↑", aria_label: t("tasks.board_order.up"), size: :icon, variant: :ghost,
+                    data: { action: "click->kanban#reorder", kanban_direction_param: "up" }) %>
+                  <%= render Ui::ButtonComponent.new(label: "↓", aria_label: t("tasks.board_order.down"), size: :icon, variant: :ghost,
+                    data: { action: "click->kanban#reorder", kanban_direction_param: "down" }) %>
+                </div>
+              <% end %>
+              <% if task.due_date.present? %>
+                <p class="mt-2 text-xs <%= task.overdue? ? 'font-semibold text-destructive' : 'text-muted-foreground' %>"><%= task.overdue? ? "Overdue · " : "Due " %><%= l(task.due_date, format: :short) %></p>
+              <% end %>
+            </article>
+          <% end %>
+        </div>
+        <p class="pb-6 pt-2 text-center text-xs text-muted-foreground peer-has-[[data-task-id]]:hidden">Drop tasks here</p>
+      </div>
+    <% end %>
+  </div>
+</div>

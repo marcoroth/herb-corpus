@@ -1,0 +1,81 @@
+<%# locals: (ticket:, field:, value:, role:, display_mode:, project:, current_organisation:) %>
+<%# A field in the head of a ticket for somebody who may change the ticket: its value is a button,
+    the menu below it takes another one, a select from its options, a date from its input. The
+    change goes to the endpoint of a drop on the board, whose answer replaces the whole head. %>
+<% sh = 'views.organisations.tickets.ticket_header_show' %>
+<% date = field.field_type == 'date' %>
+<% style = display_mode == 'colored' && value.present? ? status_badge_style(field, value) : {} %>
+<% text = value.present? ? field.display_value(value).to_s : ticket_head_empty_text(role) %>
+<% button_class = if date || display_mode == 'text'
+                    'text-sm text-cream-800 hover:text-cream-900 hover:bg-cream-100 rounded px-1 -mx-1 transition-colors'
+                  else
+                    "text-xs font-medium border border-stroke hover:opacity-80 #{text.length > 12 ? 'rounded-lg' : 'rounded-full'} px-2 py-0.5 transition-opacity #{style[:class]}"
+                  end %>
+<span class="relative inline-flex items-center" data-controller="inline-status">
+  <button type="button"
+          class="inline-flex items-center gap-1 text-left cursor-pointer <%= button_class %>"
+          <%= tag.attributes(style: style[:style]) %>
+          data-action="click->inline-status#toggle"
+          data-inline-status-target="badge"
+          aria-haspopup="true"
+          aria-expanded="false"
+          title="<%= field.label_for %>">
+    <% if date %>
+      <%= ticket_head_text(ticket, field, value, role: role) %>
+    <% else %>
+      <i class="bi <%= ticket_head_icon(role, 'bi-tag-fill text-[9px]') %>" aria-hidden="true"></i>
+      <%= text %>
+    <% end %>
+    <i class="bi bi-chevron-down text-[8px]" aria-hidden="true"></i>
+  </button>
+  <div class="hidden absolute left-0 top-full mt-1 <%= date ? 'w-56' : 'w-48' %> bg-surface-raised border border-slate-200 rounded-lg shadow-md py-1 z-50"
+       data-inline-status-target="menu">
+    <div class="px-3 py-1.5 text-xs font-bold text-gray-500"><%= field.label_for %></div>
+    <div class="border-t border-gray-200 my-1"></div>
+    <%= form_with(url: update_kanban_attribute_organisation_project_ticket_path(current_organisation, project, ticket),
+                  method: :patch,
+                  data: { inline_status_target: 'form', turbo_frame: 'ticket_display_frame',
+                          action: ('submit->inline-status#submitDate' if date) }.compact) do %>
+      <%= hidden_field_tag 'attribute_name', field.name, id: nil %>
+      <% if date %>
+        <div class="flex items-center gap-2 px-3 py-1.5">
+          <%= date_field_tag 'value', ticket_head_day(value),
+                             id: nil, required: field.required_for?(ticket), max: '9999-12-31',
+                             autocomplete: 'off', 'aria-label': field.label_for,
+                             data: { inline_status_target: 'dateField' },
+                             class: 'min-w-0 flex-1 rounded border-stroke bg-transparent px-2 py-1 text-xs' %>
+          <button type="submit" class="rounded px-2 py-1 text-xs font-medium hover:bg-gray-100 transition-colors"><%= t("#{sh}.assign_done") %></button>
+        </div>
+      <% else %>
+        <%= hidden_field_tag 'value', value, id: nil, data: { inline_status_target: 'hiddenField' } %>
+      <% end %>
+    <% end %>
+    <% unless date %>
+      <% option_class = 'w-full text-left px-3 py-1.5 text-xs hover:bg-gray-100 flex items-center gap-2 transition-colors' %>
+      <%# Only where the project lets the field be empty: the server refuses it otherwise. %>
+      <% unless field.required_for?(ticket) %>
+        <button type="button"
+                class="<%= option_class %> text-gray-400 <%= 'font-bold' if value.blank? %>"
+                data-action="click->inline-status#select"
+                data-value="">
+          <span class="inline-block w-3 h-3 rounded-full border border-gray-300 flex-shrink-0"></span>
+          <%= t("#{sh}.no_selection") %>
+          <% if value.blank? %><i class="bi bi-check ml-auto text-[12px]" aria-hidden="true"></i><% end %>
+        </button>
+        <div class="border-t border-gray-200 my-1"></div>
+      <% end %>
+      <% field.ordered_value_keys.each do |option| %>
+        <% option_style = status_badge_style(field, option) %>
+        <button type="button"
+                class="<%= option_class %> <%= 'font-bold' if option == value %>"
+                data-action="click->inline-status#select"
+                data-value="<%= option %>">
+          <span class="inline-block w-3 h-3 rounded-full border border-stroke flex-shrink-0 <%= option_style[:class] %>"
+                <%= tag.attributes(style: option_style[:style]) %>></span>
+          <%= field.display_value(option) %>
+          <% if option == value %><i class="bi bi-check ml-auto text-[12px]" aria-hidden="true"></i><% end %>
+        </button>
+      <% end %>
+    <% end %>
+  </div>
+</span>

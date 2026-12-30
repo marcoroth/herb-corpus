@@ -1,0 +1,45 @@
+<h2>Checkout history</h2>
+<%= form_with url: event_room_keys_path(@event), method: :get, class: "my-4 grid gap-3 sm:grid-cols-3" do |form| %>
+  <%= hidden_field_tag :tab, "history" %>
+  <% { room: [ "Room", "Building or room" ], key: [ "Key", "#1, tag or serial" ], holder: [ "Key holder", "Name or CAPID" ] }.each do |field, (label, hint)| %>
+    <div class="grid min-w-0 gap-1">
+      <%= form.label field, label %>
+      <%= form.text_field field, value: @filters[field], list: "history_#{field}", placeholder: hint, autocomplete: "off", class: "min-w-0" %>
+      <datalist id="history_<%= field %>">
+        <% @choices.fetch(field).each do |choice| %>
+          <option value="<%= choice %>"></option>
+        <% end %>
+      </datalist>
+    </div>
+  <% end %>
+  <div class="flex flex-wrap items-center gap-4 sm:col-span-3">
+    <%= form.submit "Filter history" %>
+    <%= link_to "Clear filters", event_room_keys_path(@event, tab: "history"), class: "font-bold underline" if @filters.present? %>
+    <span class="ml-auto text-sm"><%= pluralize(@page.count, "checkout") %></span>
+  </div>
+<% end %>
+<% if @loans.empty? %>
+  <p><%= @filters.present? ? "No checkouts match these filters." : "No checkouts recorded." %></p>
+<% end %>
+<ul class="divide-y divide-mist">
+  <% @loans.each do |loan| %>
+    <li class="py-3">
+      <p class="font-bold"><%= loan.room_key.label %> · <%= @names[loan.person_id] %></p>
+      <p class="text-sm">Issued <%= loan.created_at.utc.strftime("%d %b %Y %H:%M UTC") %> by <%= loan.user.person&.staff_name || "Unknown operator" %></p>
+      <% if loan.lost_at %>
+        <strong class="text-sm text-scarlet">Reported lost <%= loan.lost_at.utc.strftime("%d %b %Y %H:%M UTC") %></strong>
+      <% elsif loan.returned_at %>
+        <p class="text-sm">Returned <%= loan.returned_at.utc.strftime("%d %b %Y %H:%M UTC") %> by <%= loan.returned_by.person&.staff_name || "Unknown operator" %></p>
+      <% else %>
+        <strong class="text-sm">Outstanding</strong>
+      <% end %>
+    </li>
+  <% end %>
+</ul>
+<% if @page.last > 1 %>
+  <nav aria-label="Checkout history pages" class="flex items-center gap-3 font-bold">
+    <%= link_to "Previous", event_room_keys_path(@event, tab: "history", page: @page.previous, **@filters) if @page.previous %>
+    <span>Page <%= @page.page %> of <%= @page.last %></span>
+    <%= link_to "Next", event_room_keys_path(@event, tab: "history", page: @page.next, **@filters) if @page.next %>
+  </nav>
+<% end %>

@@ -17,6 +17,17 @@
     The rule between two posts is the top edge of the later one, and a post
     below the line of its day has none (components/conversation_posts.css).
 
+    A message its author corrected says so beside the clock
+    (ConversationsHelper#conversation_post_edited_mark), and carries the number of
+    the correction it shows (data-conversation-edit-number, 0 for a message as it
+    was sent): conversation-live compares it before it puts another state of the
+    message in this place. The reader's own message, sent a moment ago, has the
+    pencil at the end of the head row (ConversationsHelper#conversation_post_editable?):
+    conversation-edit shows it while the time runs, and opens the form in the
+    template (_edit_form) in the place of the text. Drawn unseen (`invisible`
+    keeps its room), so a page whose script never ran shows no pencil that does
+    nothing.
+
     A message somebody else wrote in another language than the reader's carries
     the translate button (ConversationsHelper#conversation_post_translation
     decides; conversation-translate on the conversation does the work): an icon
@@ -42,13 +53,20 @@
     hover_reveal.css says why, which is also why it is no Neo button (their
     base carries a transition). %>
 <% translation = conversation_post_translation(post) %>
+<% editable = conversation_post_editable?(post) %>
+<%# The icon buttons at the end of the head row: the pencil and the translate button. %>
+<% icon_button = 'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-base text-cream-600 ' \
+                 'hover:bg-selected hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ' \
+                 '[@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9' %>
 <%= tag.li id: "conversation_post_#{post.id}", class: 'py-3',
            data: { conversation_read_target: 'post', conversation_days_target: 'post', hover_reveal_target: 'row',
                    conversation_after_send_target: 'post',
                    post_id: post.id, position: post.position, conversation_post: post.kind,
                    conversation_day: conversation_post_day(post).iso8601,
                    conversation_post_own: (true if post.user_id == current_user.id),
-                   conversation_live_stamp: conversation_live_stamp(post.conversation_id, post.position) } do %>
+                   conversation_edit_number: post.edit_number.to_i,
+                   conversation_live_stamp: conversation_live_stamp(post.conversation_id, post.position),
+                   **(editable ? conversation_edit_data(post) : {}) } do %>
   <%= tag.div class: ('hidden' unless day_openers.include?(post.id)), data: { conversation_day_line: true } do %>
     <%= render 'shared/day_line', date: conversation_post_day(post), spacing: 'pt-2 pb-3' %>
   <% end %>
@@ -75,6 +93,16 @@
     <div class="mb-1 flex min-h-6 flex-wrap items-center gap-x-2">
       <%= viewer_user_chip(post.user, text_class: 'text-sm font-medium text-heading') %>
       <%= conversation_post_clock(post) %>
+      <%= conversation_post_edited_mark(post) %>
+      <% if editable %>
+        <% label = t('views.organisations.conversations.show.edit.action') %>
+        <span class="flex-1" aria-hidden="true"></span>
+        <%= tag.button type: 'button', title: label, aria: { label: label },
+                       class: "invisible #{icon_button}",
+                       data: { conversation_edit_target: 'pencil', hover_reveal_target: 'actions', action: 'click->conversation-edit#open' } do %>
+          <i class="bi bi-pencil" aria-hidden="true"></i>
+        <% end %>
+      <% end %>
       <% if translation %>
         <% language = Translations::Languages.label(translation[:language]) %>
         <% label = t('components.translate.action', language: language) %>
@@ -90,10 +118,8 @@
         <span class="order-1 flex-1" aria-hidden="true"></span>
         <%= tag.button type: 'button', title: [label, notice].compact.join(' '),
                        aria: { label: t('components.translate.button'), describedby: notice_id },
-                       class: 'group order-2 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-base text-cream-600 ' \
-                              'hover:bg-selected hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ' \
-                              'data-[showing-translation=true]:bg-selected data-[showing-translation=true]:text-ink ' \
-                              'sm:order-3 [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9',
+                       class: "group order-2 sm:order-3 #{icon_button} " \
+                              'data-[showing-translation=true]:bg-selected data-[showing-translation=true]:text-ink',
                        data: { conversation_translate_target: 'link', hover_reveal_target: 'actions',
                                action: 'click->conversation-translate#toggle',
                                url: translation[:url], kept: translation[:kept], recipient: recipient&.key, label: label } do %>
@@ -109,6 +135,9 @@
         message of files alone. %>
     <% if post.rich_text_content %>
       <div class="text-sm text-body" data-conversation-post-body><%= post.content %></div>
+    <% end %>
+    <% if editable %>
+      <template data-conversation-edit-target="template"><%= render 'organisations/conversations/edit_form', post: post %></template>
     <% end %>
     <% if translation %>
       <div class="lexxy-content rich-text hidden text-sm text-body" lang="<%= translation[:language] %>" data-conversation-translation="translation"></div>

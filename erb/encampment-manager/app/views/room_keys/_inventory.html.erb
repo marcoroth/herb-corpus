@@ -1,0 +1,56 @@
+<h2>Key inventory</h2>
+<p class="mt-1 mb-4 text-sm">Enter the total number of copies for each room. Save to number them, then add optional tags or serials. Lowering a total removes the highest numbers first. Keys with checkout history cannot be removed.</p>
+<%= form_with url: inventory_event_room_keys_path(@event), method: :patch, data: { controller: "room-keys" } do |form| %>
+  <%= hidden_field_tag :revision, @inventory.revision %>
+  <div class="mb-3 flex flex-wrap items-end gap-3">
+    <div class="min-w-0 grow">
+      <%= render "filter", label: "Filter rooms" %>
+    </div>
+    <%= form.submit "Save inventory" %>
+  </div>
+  <div class="max-h-[60vh] overflow-auto">
+    <table class="w-full text-left text-sm">
+      <thead class="sticky top-0 bg-surface">
+        <tr><th class="p-2">Building / room</th><th class="p-2">Total keys</th><th class="p-2">Key tags</th></tr>
+      </thead>
+      <tbody>
+        <% @inventory.rooms.each do |room| %>
+          <% label = "#{room.dorm_building.name}/#{room.name}" %>
+          <tr class="border-b border-mist" data-room-keys-target="row" data-search="<%= [label, room.status, *room.room_keys.map(&:tag)].join(" ") %>">
+            <th scope="row" class="p-2 wrap-anywhere">
+              <%= label %>
+              <% unless room.status == "available" %><span class="block text-xs"><%= DormRoom::STATUSES.fetch(room.status) %></span><% end %>
+              <% if room.privileged? %><span class="block text-xs">Privileged</span><% end %>
+            </th>
+            <td class="w-28 p-2">
+              <%= label_tag "counts[#{room.id}]", "Total keys for #{label}", class: "sr-only" %>
+              <%= number_field_tag "counts[#{room.id}]", room.room_keys.size, min: 0, max: 500, required: true,
+                inputmode: "numeric", aria: { label: "Total keys for #{label}" } %>
+            </td>
+            <td class="p-2">
+              <% if room.room_keys.any? %>
+                <details>
+                  <summary class="cursor-pointer font-bold text-cap">Tags (<%= room.room_keys.count { |key| key.tag.present? } %>)</summary>
+                  <% room.room_keys.sort_by(&:number).each do |key| %>
+                    <label class="mt-2 block">#<%= key.number %>
+                      <% if key.current_loss %>
+                        <%= key.tag %> · Lost
+                      <% elsif key.current_loan %>
+                        <%= key.tag %> · Checked out
+                      <% else %>
+                        <%= text_field_tag "tags[#{key.id}]", key.tag, maxlength: 60, autocomplete: "off",
+                          aria: { label: "Tag for #{label} ##{key.number}" } %>
+                      <% end %>
+                    </label>
+                  <% end %>
+                </details>
+              <% else %>
+                —
+              <% end %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+<% end %>

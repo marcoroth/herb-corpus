@@ -1,0 +1,135 @@
+<%# locals: () -%>
+
+<% provide :title, "#{@event.name} - Meetup recordings" %>
+<% provide :noindex, true %>
+<% provide :light_top, true %>
+<% content_for :page_modules do %>
+  <%= javascript_import_module_tag "recording_editor" %>
+<% end %>
+
+<style scoped>
+  @layer components {
+    .recording {
+      padding-top: calc(var(--height-header) + var(--padding-page-block));
+    }
+
+    .heading {
+      display: grid;
+      gap: var(--gap-heading);
+    }
+
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--gap-inline) var(--gap-row);
+      margin: 0;
+      color: var(--color-text-secondary);
+    }
+
+    .source {
+      display: grid;
+      gap: var(--gap-feed);
+
+      @media (width >= 64rem) {
+        grid-template-columns: 3fr 2fr;
+      }
+    }
+
+    .inputs {
+      display: grid;
+      align-content: start;
+      gap: var(--gap-form);
+    }
+
+    .hint {
+      margin: 0;
+      color: var(--color-text-secondary);
+    }
+
+    .player {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border: var(--border-thick) solid var(--color-ink);
+      background-color: var(--color-ink);
+    }
+
+    .talks {
+      margin: 0;
+      padding: 0;
+      border-top: var(--border-thin) solid var(--color-border);
+      list-style: none;
+    }
+
+    .save-bar {
+      position: sticky;
+      bottom: 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: var(--gap-row);
+      padding-block: var(--padding-row-block);
+      border-top: var(--border-thick) solid var(--color-ink);
+      background-color: var(--color-page);
+    }
+
+    .problems {
+      flex: 1;
+    }
+  }
+</style>
+
+<section class="recording page container">
+  <div class="heading">
+    <h1 class="text-section-title"><%= @event.name %></h1>
+    <p class="meta text-meta">
+      <span><%= l(@event.local_date, format: :long_month_day_year) %></span>
+      <%= link_to "All recordings", recordings_path %>
+      <% if @event.recording %>
+        <%= link_to "See it on the site", videos_path(Video::Playlist::VIDEO_PARAM => @event.recording.youtube_id) %>
+      <% end %>
+    </p>
+  </div>
+
+  <%= form_with model: @recording_form, url: recording_path(@event), method: :patch, class: "form", data: {recording_editor: true} do |f| %>
+    <div class="source">
+      <div class="inputs">
+        <div class="field">
+          <%= f.label :youtube_url, "YouTube link" %>
+          <%= f.text_field :youtube_url, placeholder: "https://www.youtube.com/watch?v=…", autocomplete: "off", "aria-invalid": @recording_form.errors.include?(:youtube_id), data: {youtube_url: true} %>
+          <% @recording_form.errors.where(:youtube_id).each do |error| %>
+            <p class="field-error"><%= error.message %></p>
+          <% end %>
+        </div>
+        <div class="field">
+          <label for="youtube-description">Paste the YouTube description to fill in the talks</label>
+          <textarea id="youtube-description" rows="4" data-description placeholder="4:35 Ada Lovelace (Railsco): Fast Rails"></textarea>
+          <p class="hint text-meta" role="status" data-paste-result>Lines that name a speaker become talks. The other lines come in crossed out, and one click keeps them.</p>
+        </div>
+      </div>
+      <iframe class="player" src="about:blank" data-player title="The recording" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+    </div>
+
+    <ol class="talks" aria-label="Talks" data-talks>
+      <% [*@recording_form.talks, RecordingForm::TalkRow.new].each_with_index do |row, index| %>
+        <%= render "recordings/talk_row", row:, index: %>
+      <% end %>
+    </ol>
+    <template data-new-row><%= render "recordings/talk_row", row: RecordingForm::TalkRow.new, index: "NEW" %></template>
+
+    <datalist id="known-speakers">
+      <% @known_speakers.each do |credit| %><option value="<%= credit %>"></option><% end %>
+    </datalist>
+    <datalist id="known-companies">
+      <% @known_company_names.each do |company_name| %><option value="<%= company_name %>"></option><% end %>
+    </datalist>
+
+    <div class="save-bar">
+      <% @recording_form.errors.where(:talks).each do |error| %>
+        <p class="problems field-error" role="alert"><%= error.message %></p>
+      <% end %>
+      <span class="hint text-meta">⌘ Enter saves. Talks sort by time. Announcements and slots under <%= Video::Chapter::SHORTEST_TALK_DURATION.in_minutes.to_i %> minutes count as open mic.</span>
+      <%= f.submit "Save", class: "button" %>
+    </div>
+  <% end %>
+</section>

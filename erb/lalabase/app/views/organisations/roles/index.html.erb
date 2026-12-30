@@ -1,308 +1,63 @@
-<%# One block for head and content: the content column of the layout puts its gap
-    (gap-6) between its children, and head and view are one thing. %>
-<div>
-<%# The head of the section (doc/verwaltung_seitennavigation_plan.md §5): the
-    view switch first in the right group, then the help, the "+" (new role)
-    outermost as the title action, in the order of every head with a view
-    switch (the time list, the tickets). %>
-<% head_tools = capture do %>
-  <div class="flex items-center">
-    <%# Two views of one page: the roles as a list, or every role against every
-        right as a matrix. A GET parameter the controller reads into @view, as
-        the time list's ?view=overview; the page holds only the chosen view and
-        nothing is remembered (§7a, 3). me-2.5: the air the tickets' and the
-        time list's switch keep to the "?". %>
-    <%= render NeoViewSwitchComponent.new(
-      label: t('.view_label'),
-      container_class: 'me-2.5',
-      items: [
-        { key: :list, icon: :list, title: t('.list_view'), active: @view == 'list',
-          path: organisation_roles_path(current_organisation) },
-        { key: :matrix, icon: :grid, title: t('views.organisations.roles.index.matrix_view_tooltip'), active: @view == 'matrix',
-          path: organisation_roles_path(current_organisation, view: 'matrix') }
-      ]
-    ) %>
-    <%= render 'common/contextual_help_menu', context: :settings_roles %>
-  </div>
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
 <% end %>
-<% new_role = capture do %>
-  <%= render Neo::Buttons::IconButtonComponent.new(
-    variant: :primary,
-    icon: "plus-lg",
-    size: :medium,
-    title: t('views.organisations.roles.index.new_role_tooltip'),
-    url: new_organisation_role_path(current_organisation)
-  ) %>
-<% end %>
-<%= render 'organisations/shared/settings_subnav', active: :roles, right_content: head_tools, title_action: new_role %>
-
-<% if notice %>
-  <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded my-4" role="alert">
-    <%= notice %>
-  </div>
-<% end %>
-
-<% if alert %>
-  <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded my-4" role="alert">
-    <%= alert %>
-  </div>
-<% end %>
-
-<%# Only the chosen view is in the page (@view, from ?view= in
-    Organisations::RolesController#index): the list, or the matrix. %>
-<% if @view == 'list' %>
-<!-- List view -->
-<div id="list-view" class="mb-2">
-  <div>
-  <table class="min-w-full border-collapse">
-    <thead>
-      <tr>
-        <th scope="col" class="column-head px-4 py-4 first:ps-0 last:pe-0 text-start border-b border-ink">
-          <%= t('.table_headers.title') %>
-        </th>
-        <th scope="col" class="column-head px-4 py-4 first:ps-0 last:pe-0 text-start border-b border-ink">
-          <%= t('.table_headers.description') %>
-        </th>
-        <th scope="col" class="column-head px-4 py-4 first:ps-0 last:pe-0 text-start border-b border-ink">
-          <%= t('.table_headers.default') %>
-        </th>
-        <th scope="col" class="column-head w-24 px-4 py-4 first:ps-0 last:pe-0 text-start border-b border-ink">
-          <%= t('.table_headers.actions') %>
-        </th>
-      </tr>
-    </thead>
-    <tbody class="divide-y divide-cream-200">
-      <% @roles.each do |role| %>
-        <tr class="hover:bg-cream-100 transition-colors">
-          <td class="px-4 py-4 first:ps-0 last:pe-0 whitespace-nowrap">
-            <div class="text-sm font-medium"><%= membership_role_name(role) %></div>
-          </td>
-          <td class="px-4 py-4 first:ps-0 last:pe-0">
-            <div class="text-sm"><%= role.description %></div>
-          </td>
-          <td class="px-4 py-4 first:ps-0 last:pe-0 whitespace-nowrap">
-            <% if role.is_default %>
-              <span class="inline-flex items-center rounded-md bg-green-100 px-2 py-1 text-xs font-medium text-green-700 border border-green-300"><%= t('.default_role') %></span>
-            <% else %>
-              <% unless role.account_admin? || role.guest? %>
-                <%= render Neo::Buttons::ButtonComponent.new(variant: :secondary, size: :small, icon: "star-fill",
-                      url: set_default_organisation_role_path(@current_organisation, role),
-                      data: { turbo_method: :post }) do %>
-                  <%= t('.set_as_default') %>
+<% actions = %w[click->role-workspace#navigate keydown.esc->role-workspace#close
+                turbo:before-frame-render->role-workspace#beforeRender
+                turbo:submit-start->role-workspace#saving turbo:submit-end->role-workspace#finished
+                turbo:before-visit@document->role-workspace#guardVisit beforeunload@window->role-workspace#guardUnload
+                popstate@window->role-workspace#restore:capture resize@window->role-workspace#fit
+                scroll@window->role-workspace#fit:passive] %>
+<div class="role-page">
+  <%= turbo_frame_tag 'roles_workspace', data: { controller: 'role-workspace', action: actions.join(' '),
+                                                role_workspace_discard_value: t('role_workspace.discard') } do %>
+    <div class="role-layout members-page" data-role-workspace-target="layout" data-url="<%= role_view_path(@role, matrix: @view == 'matrix') %>">
+      <div class="list-page role-main">
+        <% tools = capture do %>
+          <div class="flex items-center">
+            <%= render NeoViewSwitchComponent.new(
+              label: t('.view_label'), container_class: 'me-2.5 role-views',
+              items: [
+                { key: :list, icon: :list, title: t('.list_view'), active: @view == 'list', path: role_view_path(@role) },
+                { key: :matrix, icon: :grid, title: t('views.organisations.roles.index.matrix_view_tooltip'),
+                  active: @view == 'matrix', path: role_view_path(@role, matrix: true) }
+              ]
+            ) %>
+            <%= render 'common/contextual_help_menu', context: :settings_roles %>
+          </div>
+        <% end %>
+        <% new_role = capture do %>
+          <%= render Neo::Buttons::IconButtonComponent.new(
+            variant: :primary, icon: 'plus-lg', size: :medium, title: t('views.organisations.roles.index.new_role_tooltip'),
+            url: new_organisation_role_path(current_organisation, role_view_params), data: { role_open: true }
+          ) %>
+        <% end %>
+        <%= render 'organisations/shared/settings_subnav', active: :roles, right_content: tools, title_action: new_role %>
+        <% if !@role && (alert || notice) %>
+          <p role="<%= alert ? 'alert' : 'status' %>" class="mb-3 text-sm <%= alert ? 'members-danger' : 'text-muted' %>"><%= alert || notice %></p>
+        <% end %>
+        <% if @view == 'matrix' %>
+          <%= render 'matrix' %>
+        <% else %>
+          <div id="list-view" class="roles-list">
+            <table class="list-table w-full table-fixed">
+              <thead>
+                <tr>
+                  <th scope="col" class="column-head text-start"><%= t('role_workspace.role') %></th>
+                  <th scope="col" class="column-head text-start role-description"><%= t('.table_headers.description') %></th>
+                  <th scope="col" class="column-head text-end role-count"><%= t('role_workspace.usage') %></th>
+                </tr>
+              </thead>
+              <tbody>
+                <% @roles.each do |role| %>
+                  <%= render 'row', role: role %>
                 <% end %>
-              <% end %>
-            <% end %>
-          </td>
-          <td class="px-4 py-4 first:ps-0 last:pe-0 whitespace-nowrap text-sm font-medium">
-            <% unless role.account_admin? %>
-              <div class="flex gap-2">
-                <%= render Neo::Buttons::IconButtonComponent.new(
-                  variant: :edit,
-                  size: :medium,
-                  tag: :a,
-                  href: edit_organisation_role_path(@current_organisation, role),
-                  icon: "pencil",
-                  title: t('.edit')
-                ) %>
-
-                <%= render Neo::Buttons::IconButtonComponent.new(
-                  variant: :danger,
-                  size: :medium,
-                  icon: "trash",
-                  title: t('.delete'),
-                  interactive: true,
-                  confirm: t('.confirm_delete'),
-                  tag: :a,
-                  href: organisation_role_path(@current_organisation, role),
-                  data: {
-                    turbo_method: :delete
-                  }
-                ) %>
-              </div>
-            <% else %>
-              <span class="inline-flex items-center rounded-md bg-cream-100 px-2 py-1 text-xs font-medium text-cream-700 border border-cream-300"><%= t('.system_role') %></span>
-            <% end %>
-          </td>
-        </tr>
-      <% end %>
-    </tbody>
-  </table>
-  </div>
-</div>
-<% else %>
-<!-- Matrix view -->
-<div id="matrix-view" class="mb-2">
-  <%
-    # Collect permissions for the matrix
-    all_permissions = {}
-    Permission::CATEGORIES.each do |category, actions|
-      actions.each do |action|
-        action_key = "#{category}__#{action}"
-        all_permissions[action_key] = {
-          category: category.to_s,
-          action: action,
-          display_name: "#{category_name(category.to_s)}: #{action.humanize.gsub('_', ' ')}",
-          description: get_permission_description(category.to_s, action)
-        }
-      end
-    end
-
-    # Group roles
-    admin_roles = @roles.select(&:account_admin?)
-    standard_roles = @roles.select { |r| r.is_default && !r.account_admin? }
-    other_roles = @roles.reject { |r| r.account_admin? || r.is_default }
-
-    # Sorted role list
-    sorted_roles = admin_roles + standard_roles + other_roles
-  %>
-
-  <div class="overflow-x-auto">
-    <div class="min-w-max">
-      <!-- Matrix with roles as columns and permissions as rows -->
-      <table class="divide-y divide-cream-200 border border-cream-300">
-        <thead class="bg-cream-100">
-          <tr>
-            <!-- First cell is empty (corner between permissions and roles) -->
-            <th class="px-4 py-3 text-left bg-cream-100 border-b border-r border-ink sticky left-0 z-sticky" style="min-width: 320px;" data-matrix-head>
-              <div class="column-head"><%= t('.matrix.permissions_roles_header') %></div>
-            </th>
-
-            <!-- Column headers for each role -->
-            <% sorted_roles.each do |role| %>
-              <th class="px-4 py-3 text-center border-b border-ink border-r border-cream-200 min-w-[120px]" data-matrix-head>
-                <div class="font-semibold
-                          <%= role.account_admin? ? 'text-purple-800' : (role.is_default ? 'text-green-800' : 'text-cream-800') %>">
-                  <%= membership_role_name(role) %>
-                </div>
-
-                <div class="mt-1">
-                  <% if role.account_admin? %>
-                    <span class="inline-flex items-center rounded-full bg-purple-100 px-2.5 py-0.5 text-xs font-medium text-purple-800 border border-purple-300">
-                      <i class="bi bi-shield-fill-check mr-1"></i> <%= t('.matrix.admin_badge') %>
-                    </span>
-                  <% elsif role.is_default %>
-                    <span class="inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800 border border-green-300">
-                      <i class="bi bi-star-fill mr-1"></i> <%= t('.matrix.default_badge') %>
-                    </span>
-                  <% end %>
-                </div>
-
-                <% unless role.account_admin? %>
-                  <div class="mt-2">
-                    <%= link_to edit_organisation_role_path(@current_organisation, role), class: 'text-cobalt-600 hover:text-cobalt-800 text-xs' do %>
-                      <i class="bi bi-pencil-fill"></i> <%= t('.matrix.edit_role') %>
-                    <% end %>
-                  </div>
-                <% end %>
-              </th>
-            <% end %>
-          </tr>
-        </thead>
-
-        <tbody class="bg-cream-50 divide-y divide-cream-200">
-          <%
-            # Group sorted permissions by category
-            grouped_permissions = {}
-            all_permissions.each do |key, perm|
-              cat = perm[:category]
-              grouped_permissions[cat] ||= []
-              grouped_permissions[cat] << perm
-            end
-          %>
-
-          <% grouped_permissions.each do |category, permissions| %>
-            <!-- Category header -->
-            <tr class="bg-cream-100">
-              <td colspan="<%= sorted_roles.count + 1 %>" class="px-4 py-2 font-medium text-cream-800 sticky left-0">
-                <% category_icon = case category
-                                when 'accounts' then 'bi-building'
-                                when 'projects' then 'bi-folder'
-                                when 'tickets' then 'bi-ticket'
-                                when 'users' then 'bi-people'
-                                else 'bi-list-check'
-                                end %>
-                <i class="bi <%= category_icon %> mr-1"></i>
-                <%= category_name(category) %>
-              </td>
-            </tr>
-
-            <!-- Rows for each permission in this category -->
-            <% permissions.each do |permission| %>
-              <tr class="hover:bg-cream-100">
-                <!-- Permission name (first column) -->
-                <td class="px-4 py-2 text-left font-medium text-cream-700 border-r border-ink sticky left-0 bg-cream-50 z-sticky" style="min-width: 320px;">
-                  <div>
-                    <%= permission[:action].humanize.gsub('_', ' ') %>
-                    <i class="bi bi-info-circle text-cream-500 ml-1 cursor-help"
-                       title="<%= permission[:description] %>"></i>
-                  </div>
-                  <div class="text-xs text-cream-600"><%= permission[:description].truncate(70) %></div>
-                </td>
-
-                <!-- Permission checkmark for each role -->
-                <% sorted_roles.each do |role| %>
-                  <td class="px-4 py-2 text-center border-r border-cream-200">
-                    <%
-                      # Determine permission status
-                      if role.account_admin?
-                        has_permission = true
-                        automatic = true
-                      else
-                        perm = role.permissions.find_by(category: permission[:category], action: permission[:action])
-                        has_permission = perm&.allowed || false
-                        automatic = false
-                      end
-                    %>
-
-                    <% if has_permission %>
-                      <% if automatic %>
-                        <div class="text-center" title="<%= t('.matrix.automatic_permission_tooltip') %>">
-                          <i class="bi bi-shield-check text-purple-600 text-xl"></i>
-                        </div>
-                      <% else %>
-                        <div class="text-center" title="<%= t('.matrix.permission_granted_tooltip') %>">
-                          <i class="bi bi-check-circle-fill text-green-600 text-xl"></i>
-                        </div>
-                      <% end %>
-                    <% else %>
-                      <div class="text-center" title="<%= t('.matrix.no_permission_tooltip') %>">
-                        <i class="bi bi-x-circle text-cream-500 text-xl"></i>
-                      </div>
-                    <% end %>
-                  </td>
-                <% end %>
-              </tr>
-            <% end %>
-
-            <!-- Separator row after each category -->
-            <% unless category == grouped_permissions.keys.last %>
-              <tr class="h-2 bg-cream-100">
-                <td colspan="<%= sorted_roles.count + 1 %>" class="border-b-2 border-cream-200"></td>
-              </tr>
-            <% end %>
-          <% end %>
-        </tbody>
-      </table>
+              </tbody>
+            </table>
+          </div>
+          <%= render 'shared/list_ruling' if @roles.any? %>
+        <% end %>
+      </div>
+      <%= render 'panel' if @role %>
     </div>
-  </div>
-
-  <div class="mt-6 bg-cream-100 p-4 rounded-lg border border-cream-200">
-    <h3 class="text-lg font-semibold mb-2"><%= t('.matrix.legend.title') %></h3>
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <div class="flex items-center">
-        <i class="bi bi-check-circle-fill text-green-600 text-xl mr-2"></i>
-        <span><%= t('.matrix.legend.permission_granted') %></span>
-      </div>
-      <div class="flex items-center">
-        <i class="bi bi-shield-check text-purple-600 text-xl mr-2"></i>
-        <span><%= t('.matrix.legend.automatic_permission') %></span>
-      </div>
-      <div class="flex items-center">
-        <i class="bi bi-x-circle text-cream-500 text-xl mr-2"></i>
-        <span><%= t('.matrix.legend.no_permission') %></span>
-      </div>
-    </div>
-  </div>
-</div>
-<% end %>
+  <% end %>
 </div>

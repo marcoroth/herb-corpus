@@ -1,58 +1,77 @@
 <% self.title = t('titles.account') %>
 
 <% if nds_layout? %>
+  <%# Product Flows puts the Account tab's flash in the 660px content column as a slim alert,
+      56px above the first section: the DS `account__alerts` slot, not the shell's flash row. %>
+  <% content_for(:skip_layout_flash, 'true') %>
+  <%# Product Flows words the Account tab's success flashes more briefly. The controllers set the
+      legacy copy (shared with the legacy page and other redirect targets), so the NDS tab swaps
+      the known messages for the Figma wording and leaves any other flash as it is. %>
+  <% nds_success_copy = {
+       t('account.emails.confirmed_html', url: account_connected_services_url).to_str =>
+         t('nds.dashboard_account.flash.email_confirmed'),
+       t('email_addresses.delete.success') => t('nds.dashboard_account.flash.email_deleted'),
+       t('account.email_language.updated') => t('nds.dashboard_account.flash.email_language_updated'),
+       t('notices.password_changed') => t('nds.dashboard_account.flash.password_changed'),
+       t('notices.phone_confirmed') => t('nds.dashboard_account.flash.phone_added'),
+       t('nds.mfa_added.phone') => t('nds.dashboard_account.flash.phone_added'),
+     } %>
+  <% flash_alerts = FlashComponent.new(flash: flash).alerts.map do |type, message|
+       [type, (type == :success && nds_success_copy[message.to_str]) || message]
+     end %>
   <div class="account">
     <h1 class="usa-sr-only"><%= t('headings.account.login_info') %></h1>
 
-    <% if @presenter.show_service_provider_continue_partial? %>
+    <% if flash_alerts.any? || @presenter.show_service_provider_continue_partial? %>
       <div class="account__alerts">
-        <%= render 'accounts/service_provider_continue', presenter: @presenter %>
+        <% flash_alerts.each do |type, message| %>
+          <%= render AlertComponent.new(type:, message: message.html_safe, class: 'usa-alert--slim') %>
+        <% end %>
+        <% if @presenter.show_service_provider_continue_partial? %>
+          <%= render 'accounts/service_provider_continue', presenter: @presenter %>
+        <% end %>
       </div>
     <% end %>
 
-    <% if @presenter.show_idv_partial? || @presenter.show_password_reset_partial? %>
+    <%# Product Flows shows "Account not verified · Verify" to every unverified user, not only
+        when an agency asks for verification; it is left out only when the IdV flow would send
+        the user straight back here. %>
+    <% if @presenter.show_idv_partial? || @presenter.show_password_reset_partial? ||
+          @presenter.can_start_idv_from_account? %>
       <%= render 'accounts/identity_verification' %>
     <% end %>
 
     <section class="account__section">
       <h2 class="account__heading"><%= t('account.index.email_preferences') %></h2>
       <%= render 'emails' %>
-      <div class="account__panel">
-        <div class="account__row">
-          <div class="account__row-main">
-            <p class="account__row-text" lang="<%= @presenter.user.email_language || I18n.default_locale %>">
-              <%= @presenter.user.email_language_preference_description %>
-            </p>
-          </div>
-          <div class="account__row-actions">
-            <%= render ButtonComponent.new(
-                  url: account_email_language_path,
-                  variant: :tertiary,
-                  size: :md,
-                ).with_content(
-                  safe_join([t('nds.dashboard_account.change'), tag.span(" #{t('i18n.language')}", class: 'usa-sr-only')]),
-                ) %>
-          </div>
+      <%# One-row panels use the DS `account__panel account__row` pairing (account docs), so the
+          row is Figma's 84px card rather than a padded panel around a row. %>
+      <div class="account__panel account__row">
+        <p class="account__row-text" lang="<%= @presenter.user.email_language || I18n.default_locale %>">
+          <%= @presenter.user.email_language_preference_description %>
+        </p>
+        <div class="account__row-actions">
+          <%= render ButtonComponent.new(
+                url: account_email_language_path,
+                variant: :tertiary,
+                size: :md,
+                aria: { label: "#{t('nds.dashboard_account.change')} #{t('i18n.language')}" },
+              ).with_content(t('nds.dashboard_account.change')) %>
         </div>
       </div>
     </section>
 
     <section class="account__section">
       <h2 class="account__heading"><%= t('account.index.password') %></h2>
-      <div class="account__panel">
-        <div class="account__row">
-          <div class="account__row-main">
-            <p class="account__row-text account__row-text--strong" aria-hidden="true">••••••••••••••••••</p>
-          </div>
-          <div class="account__row-actions">
-            <%= render ButtonComponent.new(
-                  url: manage_password_path,
-                  variant: :tertiary,
-                  size: :md,
-                ).with_content(
-                  safe_join([t('nds.dashboard_account.change'), tag.span(" #{t('account.index.password')}", class: 'usa-sr-only')]),
-                ) %>
-          </div>
+      <div class="account__panel account__row">
+        <p class="account__row-text account__row-text--strong" aria-hidden="true">••••••••••••••••••</p>
+        <div class="account__row-actions">
+          <%= render ButtonComponent.new(
+                url: manage_password_path,
+                variant: :tertiary,
+                size: :md,
+                aria: { label: "#{t('nds.dashboard_account.change')} #{t('account.index.password')}" },
+              ).with_content(t('nds.dashboard_account.change')) %>
         </div>
       </div>
     </section>
@@ -70,22 +89,19 @@
               <% formatted_phone = PhoneFormatter.format(phone_configuration.phone) %>
               <li class="account__row">
                 <div class="account__row-main">
-                  <p class="account__row-text">
-                    <%= formatted_phone %>
-                    <% if current_user.default_phone_configuration == phone_configuration && phone_configurations.count > 1 %>
-                      <%= render BadgeComponent.new(variant: :primary, class: 'account__badge')
-                            .with_content(t('nds.dashboard_account.primary')) %>
-                    <% end %>
-                  </p>
+                  <p class="account__row-text"><%= formatted_phone %></p>
+                  <% if current_user.default_phone_configuration == phone_configuration && phone_configurations.count > 1 %>
+                    <%= render BadgeComponent.new(variant: :primary)
+                          .with_content(t('nds.dashboard_account.primary')) %>
+                  <% end %>
                 </div>
                 <div class="account__row-actions">
                   <%= render ButtonComponent.new(
                         url: manage_phone_path(id: phone_configuration.id),
                         variant: :tertiary,
                         size: :md,
-                      ).with_content(
-                        safe_join([t('forms.buttons.manage'), tag.span(" #{formatted_phone}", class: 'usa-sr-only')]),
-                      ) %>
+                        aria: { label: "#{t('forms.buttons.manage')} #{formatted_phone}" },
+                      ).with_content(t('forms.buttons.manage')) %>
                 </div>
               </li>
             <% end %>
@@ -106,43 +122,34 @@
     <% if @presenter.show_manage_personal_key_partial? %>
       <section class="account__section">
         <h2 class="account__heading"><%= t('account.items.personal_key') %></h2>
-        <div class="account__panel">
-          <div class="account__row">
-            <div class="account__row-main">
-              <p class="account__row-text"><%= t('account.personal_key.reset_instructions') %></p>
+        <div class="account__panel account__row">
+          <p class="account__row-text"><%= t('account.personal_key.reset_instructions') %></p>
+          <% if @presenter.show_regenerate_personal_key_action? %>
+            <div class="account__row-actions">
+              <%= render ButtonComponent.new(
+                    url: create_new_personal_key_url,
+                    variant: :tertiary,
+                    size: :md,
+                    aria: { label: "#{t('account.links.regenerate_personal_key')} #{t('account.items.personal_key')}" },
+                  ).with_content(t('account.links.regenerate_personal_key')) %>
             </div>
-            <% if @presenter.show_regenerate_personal_key_action? %>
-              <div class="account__row-actions">
-                <%= render ButtonComponent.new(
-                      url: create_new_personal_key_url,
-                      variant: :tertiary,
-                      size: :md,
-                    ).with_content(
-                      safe_join([t('account.links.regenerate_personal_key'), tag.span(" #{t('account.items.personal_key')}", class: 'usa-sr-only')]),
-                    ) %>
-              </div>
-            <% end %>
-          </div>
+          <% end %>
         </div>
       </section>
     <% end %>
 
     <section class="account__section">
       <h2 class="account__heading"><%= t('account.navigation.delete_account') %></h2>
-      <div class="account__panel">
-        <div class="account__row">
-          <div class="account__row-main">
-            <p class="account__row-text"><%= t('nds.dashboard_account.delete_account_info') %></p>
-          </div>
-          <div class="account__row-actions">
-            <%= render ButtonComponent.new(
-                  url: account_delete_path,
-                  variant: :tertiary,
-                  size: :md,
-                  class: 'account__danger-action',
-                  aria: { label: t('account.items.delete_your_account') },
-                ).with_content(t('account.links.delete_account')) %>
-          </div>
+      <div class="account__panel account__row">
+        <p class="account__row-text"><%= t('nds.dashboard_account.delete_account_info') %></p>
+        <div class="account__row-actions">
+          <%= render ButtonComponent.new(
+                url: account_delete_path,
+                variant: :tertiary,
+                size: :md,
+                class: 'account__danger-action',
+                aria: { label: t('account.items.delete_your_account') },
+              ).with_content(t('account.links.delete_account')) %>
         </div>
       </div>
     </section>

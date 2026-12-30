@@ -2,8 +2,13 @@
 
 <% if nds_layout? %>
   <% mfa = MfaContext.new(current_user) %>
+  <%# Flash messages render as the list's first item, slim and as wide as the list, as in Figma. %>
+  <% content_for(:skip_layout_flash, 'true') %>
   <div class="auth-methods">
     <h1 class="usa-sr-only"><%= t('headings.account.two_factor') %></h1>
+    <% FlashComponent.new(flash:).alerts.each do |type, message| %>
+      <%= render AlertComponent.new(type:, message: message.html_safe, class: 'usa-alert--slim') %>
+    <% end %>
 
     <%= render 'accounts/two_factor_authentication/nds_authenticators',
                heading: t('nds.mfa_setup.options.webauthn_platform'),
@@ -36,38 +41,42 @@
     <section class="auth-methods__section">
       <h2 class="auth-methods__heading"><%= t('account.index.backup_codes') %></h2>
       <div class="auth-methods__panel">
-        <div class="auth-methods__row">
-          <% if TwoFactorAuthentication::BackupCodePolicy.new(current_user).configured? %>
-            <p class="auth-methods__row-text">
-              <%= t('account.index.backup_codes_exist') %>
-              <%= render TimeComponent.new(time: @presenter.backup_codes_generated_at) %>
-            </p>
-            <% if MfaPolicy.new(current_user).multiple_factors_enabled? %>
-              <div class="auth-methods__row-actions">
-                <%= render ButtonComponent.new(
-                      url: backup_code_delete_path,
-                      variant: :tertiary,
-                      size: :md,
-                    ).with_content(t('forms.buttons.delete')) %>
-              </div>
+        <div class="auth-methods__rows">
+          <div class="auth-methods__row">
+            <% if TwoFactorAuthentication::BackupCodePolicy.new(current_user).configured? %>
+              <p class="auth-methods__row-text">
+                <%= t('account.index.backup_codes_exist') %>
+                <%= render TimeComponent.new(time: @presenter.backup_codes_generated_at) %>
+              </p>
+              <% if MfaPolicy.new(current_user).multiple_factors_enabled? %>
+                <div class="auth-methods__row-actions">
+                  <%= render ButtonComponent.new(
+                        url: backup_code_delete_path,
+                        variant: :tertiary,
+                        size: :md,
+                      ).with_content(t('forms.buttons.delete')) %>
+                </div>
+              <% end %>
+            <% else %>
+              <p class="auth-methods__row-text"><%= t('account.index.backup_codes_no_exist') %></p>
             <% end %>
+          </div>
+        </div>
+        <div class="auth-methods__footer">
+          <% if TwoFactorAuthentication::BackupCodePolicy.new(@presenter.user).configured? %>
+            <%= render ButtonComponent.new(
+                  url: backup_code_regenerate_path,
+                  variant: :secondary,
+                  size: :md,
+                ).with_content(t('forms.backup_code.regenerate')) %>
           <% else %>
-            <p class="auth-methods__row-text"><%= t('account.index.backup_codes_no_exist') %></p>
+            <%= render ButtonComponent.new(
+                  url: backup_code_setup_path,
+                  variant: :secondary,
+                  size: :md,
+                ).with_content(t('forms.backup_code.generate')) %>
           <% end %>
         </div>
-        <% if TwoFactorAuthentication::BackupCodePolicy.new(@presenter.user).configured? %>
-          <%= render ButtonComponent.new(
-                url: backup_code_regenerate_path,
-                variant: :secondary,
-                size: :md,
-              ).with_content(t('forms.backup_code.regenerate')) %>
-        <% else %>
-          <%= render ButtonComponent.new(
-                url: backup_code_setup_path,
-                variant: :secondary,
-                size: :md,
-              ).with_content(t('forms.backup_code.generate')) %>
-        <% end %>
       </div>
     </section>
 
@@ -105,49 +114,6 @@
                add_label: t('account.index.piv_cac_add'),
                add_url: (setup_piv_cac_url if current_user.piv_cac_configurations.count < IdentityConfig.store.max_piv_cac_per_account) %>
 
-    <% if TwoFactorAuthentication::PhonePolicy.new(current_user).visible? %>
-      <section class="auth-methods__section">
-        <h2 class="auth-methods__heading"><%= t('account.index.phone') %></h2>
-        <% if flash[:phone_error] %>
-          <%= render AlertComponent.new(type: :error, id: 'phones', message: flash[:phone_error]) %>
-        <% end %>
-        <div class="auth-methods__panel">
-          <% if mfa.phone_configurations.any? %>
-            <div class="auth-methods__rows" role="list">
-              <% mfa.phone_configurations.each do |phone_configuration| %>
-                <div class="auth-methods__row" role="listitem">
-                  <p class="auth-methods__row-text">
-                    <%= PhoneFormatter.format(phone_configuration.phone) %>
-                    <% if current_user.default_phone_configuration == phone_configuration && mfa.phone_configurations.count > 1 %>
-                      (<%= t('account.index.default') %>)
-                    <% end %>
-                  </p>
-                  <div class="auth-methods__row-actions">
-                    <%= render ButtonComponent.new(
-                          url: manage_phone_path(id: phone_configuration.id),
-                          variant: :tertiary,
-                          size: :md,
-                        ) do %>
-                      <span aria-hidden="true"><%= t('components.manageable_authenticator.manage') %></span>
-                      <span class="usa-sr-only">
-                        <%= t('components.manageable_authenticator.manage') %>: <%= PhoneFormatter.format(phone_configuration.phone) %>
-                      </span>
-                    <% end %>
-                  </div>
-                </div>
-              <% end %>
-            </div>
-          <% end %>
-          <% if current_user.phone_configurations.count < IdentityConfig.store.max_phone_numbers_per_account %>
-            <%= render ButtonComponent.new(
-                  url: phone_setup_path,
-                  variant: :secondary,
-                  size: :md,
-                ).with_content(t('account.index.phone_add')) %>
-          <% end %>
-        </div>
-      </section>
-    <% end %>
   </div>
 <% else %>
 <%= render PageHeadingComponent.new.with_content(t('headings.account.two_factor')) %>

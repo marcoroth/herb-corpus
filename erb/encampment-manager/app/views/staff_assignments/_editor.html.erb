@@ -1,0 +1,66 @@
+<h1 class="page-heading" id="staff-editor-title"<% if turbo_frame_request? && @position.persisted? %> tabindex="-1" autofocus<% end %>><%= heading %></h1>
+<%= form_with model: [ @event, @position ], class: "panel grid gap-5" do |form| %>
+  <% if @position.errors.any? %>
+    <ul role="alert" class="border-l-4 border-scarlet bg-rose-50 p-3 text-scarlet">
+      <% @position.errors.full_messages.each do |message| %>
+        <li><%= message %></li>
+      <% end %>
+    </ul>
+  <% end %>
+  <% if @position.persisted? %>
+    <p class="font-bold"><%= @position.person.staff_name %></p>
+  <% else %>
+    <div class="grid gap-2">
+      <%= form.label :identifier, "Staff member" %>
+      <% if @selected_person %>
+        <p class="text-sm font-bold"><%= @selected_person.staff_name %></p>
+      <% end %>
+      <%= form.text_field :identifier, value: @identifier, required: true, autocomplete: "off", placeholder: "CAPID or local person ID" %>
+    </div>
+  <% end %>
+  <% if @position.new_record? && policy(@event).manage_staff? %>
+    <div class="flex flex-wrap gap-4 text-sm font-bold">
+      <%= link_to "Choose a local person", people_path(event_id: @event.to_param, manager_id: @position.manager_id), data: { turbo_frame: "_top" } %>
+      <%= link_to "Add a local person", new_person_path(event_id: @event.to_param, manager_id: @position.manager_id), data: { turbo_frame: "_top" } %>
+    </div>
+  <% end %>
+  <%= render "shared/searchable_select", form: form, field: :manager_id, label: "Reports to",
+    choices: @managers, unit_filters: false, placeholder: "Search by name, grade, title, or department" %>
+  <div class="grid gap-2">
+    <%= form.label :title, "Title (optional)" %>
+    <%= form.text_field :title, placeholder: "Officer in Charge" %>
+  </div>
+  <% if policy(@event).manage_staff? %>
+  <div class="grid gap-2">
+    <%= form.label :department, "Department (optional)" %>
+    <%= form.text_field :department, placeholder: "Administration", list: "departments" %>
+    <datalist id="departments">
+      <% @event.event_departments.order(:name).each do |department| %>
+        <option value="<%= department.name %>"></option>
+      <% end %>
+    </datalist>
+    <p class="text-sm">Leave blank to follow the manager’s department. Department membership can grant permissions.</p>
+  </div>
+  <% elsif @position.new_record? %>
+    <p>New positions require director or administrator approval for operational permissions.</p>
+  <% end %>
+  <% if @organizations.any? %>
+    <div class="grid min-w-0 gap-2">
+      <%= form.label :event_organization_id, "Event organization" %>
+      <%= form.select :event_organization_id, @organizations, include_blank: "Unassigned" %>
+      <p class="text-sm">Grants roster access for this organization and its subordinates.</p>
+    </div>
+  <% end %>
+  <div class="flex items-center gap-5">
+    <%= form.submit "Save position" %>
+    <% if turbo_frame_request? %>
+      <button type="button" data-action="tree#cancelEdit" class="font-bold text-cap">Cancel</button>
+    <% else %>
+      <%= link_to "Cancel", event_path(@event, anchor: "staff") %>
+    <% end %>
+  </div>
+<% end %>
+<% if @position.persisted? %>
+  <%= button_to "Remove position", event_staff_assignment_path(@event, @position), method: :delete,
+    form: { data: { turbo_confirm: "Remove this staff position?" } }, class: "mt-6 font-bold text-scarlet" %>
+<% end %>

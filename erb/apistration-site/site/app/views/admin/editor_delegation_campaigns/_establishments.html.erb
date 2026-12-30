@@ -15,24 +15,42 @@
     <p class="fr-mt-2w">Aucun établissement importé.</p>
   <% else %>
     <p class="fr-mt-2w" id="establishments-summary">
-      Prêts pour la signature : <strong><%= overview.complete_count %></strong>.
+      Prêts à soumettre : <strong><%= overview.ready_count %></strong>.
+      <% if overview.submitted_count.positive? %>
+        Soumis : <strong><%= overview.submitted_count %></strong>.
+      <% end %>
       <% overview.missing_counts.each do |requirement, count| %>
         Sans <%= t(requirement, scope: 'editor_delegation_campaigns.missing') %> : <strong><%= count %></strong>.
+      <% end %>
+      <% if overview.data_protection_officer_from_cnil_count.positive? %>
+        DPO pris à la CNIL : <strong><%= overview.data_protection_officer_from_cnil_count %></strong>.
+      <% end %>
+      <% if overview.contact_metier_asked_count.positive? %>
+        Contact métier à saisir par le signataire : <strong><%= overview.contact_metier_asked_count %></strong>.
       <% end %>
       <% if editor.tokens.active.exists? %>
         Le jeton éditeur fonctionne déjà pour chacun d'eux.
       <% end %>
     </p>
+    <% if overview.closed_at_insee_count.positive? %>
+      <div class="fr-alert fr-alert--warning fr-alert--sm fr-mb-2w" id="establishments-closed">
+        <p><%= pluralize(overview.closed_at_insee_count, 'établissement fermé ou introuvable', plural: 'établissements fermés ou introuvables') %> à l'INSEE : exclus des « prêts à soumettre ».</p>
+      </div>
+    <% end %>
     <% unless editor.tokens.active.exists? %>
       <div class="fr-alert fr-alert--warning fr-alert--sm fr-mb-2w" id="establishments-no-token">
         <p>L'éditeur n'a aucun jeton actif : il ne peut pas encore appeler l'API pour ces établissements.</p>
       </div>
     <% end %>
-    <%= render layout: 'shared/dsfr_table', locals: { classes: 'fr-table--sm', caption: 'Établissements de la campagne', caption_classes: 'fr-sr-only', headers: ['SIRET', 'Email du demandeur', 'Demande', 'Documents', 'Manquant à la signature'] } do %>
-      <% rows.each do |row| %>
+    <%= render('admin/editor_delegation_campaigns/establishments_search', editor:, campaign:, overview:, establishments:, filter:) %>
+    <% if establishments.empty? %>
+      <p id="establishments-no-match">Aucun établissement ne correspond.</p>
+    <% end %>
+    <%= render layout: 'shared/dsfr_table', locals: { classes: 'fr-table--sm', caption: 'Établissements de la campagne', caption_classes: 'fr-sr-only', headers: ['Établissement', 'Email du demandeur', 'Demande', 'Documents', 'Manquant à la signature', 'Actions'] } do %>
+      <% establishments.each do |row| %>
         <% request = row.request %>
         <tr id="<%= dom_id(request) %>">
-          <td><code><%= request.siret %></code></td>
+          <td><%= render('admin/editor_delegation_campaigns/establishment', row:) %></td>
           <td><%= request.contact_email %></td>
           <td>
             <%= t(request.status, scope: 'editor_delegation_campaigns.request_status') %>
@@ -42,26 +60,37 @@
           </td>
           <td>
             <% if request.cadre_juridique_documents.any? %>
-              <ul class="fr-mb-0">
-                <% request.cadre_juridique_documents.each do |document| %>
-                  <li><%= external_link_to document.filename.to_s, admin_editor_delegation_campaign_document_path(editor, campaign, document) %></li>
-                <% end %>
-              </ul>
+              <%= render('admin/editor_delegation_campaigns/request_documents', editor:, campaign:, request:) %>
             <% else %>
               –
             <% end %>
           </td>
           <td>
-            <% if row.missing.any? %>
+            <% if request.data_protection_officer_from_cnil %>
+              <p class="fr-badge fr-badge--sm fr-badge--info fr-badge--no-icon fr-mb-1v" title="<%= request.delegue_protection_donnees_email %>">DPO pris à la CNIL</p>
+            <% end %>
+            <% if row.missing.any? || row.contact_metier_asked %>
               <ul class="fr-badges-group">
                 <% row.missing.each do |requirement| %>
                   <li><p class="fr-badge fr-badge--sm fr-badge--error fr-badge--no-icon"><%= t(requirement, scope: 'editor_delegation_campaigns.missing') %></p></li>
                 <% end %>
+                <% if row.contact_metier_asked %>
+                  <li><p class="fr-badge fr-badge--sm fr-badge--info fr-badge--no-icon">contact métier à saisir par le signataire</p></li>
+                <% end %>
               </ul>
+            <% end %>
+          </td>
+          <td>
+            <%= link_to admin_editor_delegation_campaign_request_path(editor, campaign, request), id: dom_id(request, :preview), class: 'fr-btn fr-btn--sm fr-btn--tertiary fr-icon-eye-line fr-btn--icon-left', data: { turbo_frame: 'main-modal-content', turbo_prefetch: false, fr_opened: false }, aria: { controls: 'main-modal' } do %>
+              Aperçu<span class="fr-sr-only"> de la demande du SIRET <%= request.siret %></span>
+            <% end %>
+            <% if request.deletable? %>
+              <%= editor_delegation_request_delete_button(editor, campaign, row) %>
             <% end %>
           </td>
         </tr>
       <% end %>
     <% end %>
+    <%= paginate establishments, params: { anchor: 'establishments' } %>
   <% end %>
 </section>

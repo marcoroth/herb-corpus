@@ -8,16 +8,16 @@
     <% end %>
   <% end %>
 
-  <% nds_heading = if @platform_authenticator && !@presenter.passkey_upsell?
-                     t('nds.webauthn_setup.platform_heading')
+  <% nds_heading = if !@platform_authenticator
+                     t('nds.webauthn_setup.heading')
+                   elsif @presenter.passkey_upsell?
+                     t('nds.webauthn_platform_recommended.heading')
                    else
-                     @presenter.heading
+                     t('nds.webauthn_setup.platform_heading')
                    end %>
   <% self.title = nds_heading %>
   <% nds_intro = if @platform_authenticator
-                   tag.div(@presenter.intro_html, class: 'stack stack--gap-12')
-                 else
-                   safe_join([@presenter.intro_html, ' ', @presenter.learn_more_html])
+                   render('users/webauthn_platform_recommended/nds_intro', step: :webauthn_setup)
                  end %>
 
   <%= simple_form_for(
@@ -44,94 +44,70 @@
     <%= hidden_field_tag :transports, '', id: 'transports' %>
     <%= hidden_field_tag :platform_authenticator, @platform_authenticator, id: 'platform_authenticator' %>
 
-    <%= render NDS::FormPageComponent.new(title: nds_heading, subtitle: nds_intro) do |page| %>
+    <%= render NDS::FormPageComponent.new(
+          title: nds_heading,
+          subtitle: nds_intro,
+        ) do |page| %>
       <% if @need_to_set_up_additional_mfa %>
         <% page.with_alert do %>
-          <%= render AlertComponent.new(type: :info, class: 'margin-bottom-4') do %>
-            <%= t('forms.webauthn_platform_setup.info_text') %>
+          <%= render AlertComponent.new(type: :info) do %>
+            <%= t('nds.webauthn_setup.platform_info') %>
           <% end %>
         <% end %>
       <% end %>
 
       <% page.with_body do %>
-        <%= render NDS::StackComponent.new(gap: 16, align: :stretch) do %>
-          <% if !@platform_authenticator %>
-            <%= render NDS::StackComponent.new(tag: :ol, gap: 16, class: 'usa-list--unstyled') do %>
-              <li>
-                <div class="card stack stack--gap-16">
-                  <ol class="usa-list margin-0" start="1">
-                    <li class="text-body-emphasis"><%= t('forms.webauthn_setup.step_1') %></li>
-                  </ol>
-                  <p class="card__description margin-0" id="webauthn-step-1-hint"><%= t('forms.webauthn_setup.step_1a') %></p>
-                  <%= render NDS::InputComponent.new(
-                        form: f,
-                        attribute: :name,
-                        label: t('forms.webauthn_setup.nickname'),
-                        error_messages: { valueMissing: t('simple_form.required.text') },
-                        id: 'nickname',
-                        required: true,
-                        maxlength: 20,
-                        aria: { describedby: 'webauthn-step-1-hint' },
-                      ) %>
-                </div>
-              </li>
-              <li>
-                <div class="card stack stack--gap-16">
-                  <ol class="usa-list margin-0" start="2">
-                    <li class="text-body-emphasis"><%= t('forms.webauthn_setup.step_2') %></li>
-                  </ol>
-                  <%= render SecurityKeyImageComponent.new(mobile: mobile?) %>
-                </div>
-              </li>
-              <li>
-                <div class="card stack stack--gap-12">
-                  <ol class="usa-list margin-0" start="3">
-                    <li class="text-body-emphasis"><%= t('forms.webauthn_setup.step_3') %></li>
-                  </ol>
-                  <p class="card__description margin-0"><%= t('forms.webauthn_setup.step_3a') %></p>
-                </div>
-              </li>
-            <% end %>
-          <% end %>
-
-          <div class="text-center" id="spinner" hidden>
-            <%= image_tag(
-                  asset_url('loading-badge.gif'),
-                  height: 144,
-                  width: 144,
-                  alt: '',
-                ) %>
-            <strong class="display-block margin-top-2">
-              <%= t('forms.webauthn_setup.saving') %>
-            </strong>
-          </div>
-
+        <% if @platform_authenticator %>
           <%= render NDS::CardComponent.new do %>
-            <div class="checkbox-group">
-              <div class="checkbox">
-                <%= f.check_box(
-                      :remember_device,
-                      { class: 'checkbox__input',
-                        checked: @presenter.remember_device_box_checked?,
-                        autocomplete: 'off',
-                        aria: { describedby: 'remember-browser-description' } },
-                      '1',
-                      '0',
-                    ) %>
-                <%= f.label :remember_device, class: 'checkbox__label' do %>
-                  <span class="checkbox__label-text"><%= t('forms.messages.remember_device') %></span>
-                  <span class="checkbox__label-description" id="remember-browser-description"><%= t('nds.mfa.remember_device_info') %></span>
-                <% end %>
-              </div>
-            </div>
+            <%= render NDS::CheckboxComponent.new(
+                  form: f,
+                  attribute: :remember_device,
+                  label: t('forms.messages.remember_device'),
+                  description: t('nds.mfa.remember_device_info'),
+                  description_id: 'remember-browser-description',
+                  checked: @presenter.remember_device_box_checked?,
+                  autocomplete: 'off',
+                ) %>
+          <% end %>
+        <% else %>
+          <%= render NDS::SetupStepsComponent.new do |steps| %>
+            <% steps.with_step(heading: t('nds.webauthn_setup.nickname_step')) do %>
+              <%= render NDS::InputComponent.new(
+                    form: f,
+                    attribute: :name,
+                    label: t('nds.webauthn_setup.nickname_label'),
+                    error_messages: { valueMissing: t('simple_form.required.text') },
+                    id: 'nickname',
+                    required: true,
+                    maxlength: 20,
+                  ) %>
+            <% end %>
+            <% steps.with_step(heading: t('nds.webauthn_setup.insert_step')) do %>
+              <%= render NDS::AnimatedMediaComponent.new(
+                    src: "mfa-options/security_key_animation#{'_mobile' if mobile?}.mp4",
+                    poster: "mfa-options/security_key_poster#{'_mobile' if mobile?}.webp",
+                    label: t('forms.webauthn_setup.step_2_image_alt'),
+                    width: 768,
+                    height: 356,
+                  ) %>
+            <% end %>
+            <% steps.with_step(
+                 heading: t('forms.webauthn_setup.step_3'),
+                 description: t('nds.webauthn_setup.security_key_step_info'),
+               ) %>
           <% end %>
         <% end %>
       <% end %>
 
       <% page.with_actions do %>
         <%= render NDS::StackComponent.new(kind: :actions, align: :stretch) do %>
-          <%= render ButtonComponent.new(type: :submit, full_width: true)
-                .with_content(@presenter.button_text) %>
+          <%= render NDS::SpinnerButtonComponent.new(
+                type: :submit,
+                full_width: true,
+                action_message: t('forms.webauthn_setup.saving'),
+              ).with_content(
+                @presenter.passkey_upsell? ? t('nds.webauthn_platform_recommended.cta') : @presenter.button_text,
+              ) %>
           <% if MfaPolicy.new(current_user).two_factor_enabled? && !in_multi_mfa_selection_flow? %>
             <%= render ButtonComponent.new(
                   url: account_path,
@@ -226,7 +202,7 @@
               ) %>
         <% end %>
         <%= c.with_item(heading: t('forms.webauthn_setup.step_2')) do %>
-            <%= render SecurityKeyImageComponent.new(mobile: mobile?) %>
+            <%= render SecurityKeyImageComponent.new(mobile: mobile?, class: 'width-full height-auto') %>
           <% end %>
         <%= c.with_item(heading: t('forms.webauthn_setup.step_3')) do %>
           <p><%= t('forms.webauthn_setup.step_3a') %></p>

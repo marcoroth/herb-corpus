@@ -2,7 +2,7 @@
   <% if token %>
     <h2 id="simple_view_title" class="fr-h3 fr-mb-1w">
       <% active_tokens.each do |choice| %>
-        <%= tag.span t('.title_named', name: choice.name), hidden: choice != token, data: { token_choice_token_id: choice.id } %>
+        <%= tag.span (FeatureFlags.token_reveal? ? t('.title_named', name: choice.name) : t('.title_reveal_unavailable', name: choice.name)), hidden: choice != token, data: { token_choice_token_id: choice.id } %>
       <% end %>
     </h2>
     <p class="fr-mb-3w">
@@ -10,7 +10,7 @@
         <%= tag.span t(".end.#{choice.card_end_kind}_html", date: friendly_date_from_timestamp(choice.card_end_timestamp)), hidden: choice != token, data: { token_choice_token_id: choice.id } %>
       <% end %>
     </p>
-    <% if active_tokens.many? %>
+    <% if active_tokens.many? && simple_view_offers_action?(active_tokens) %>
       <%= render 'shared/authorization_requests/simple_token_choice', token:, active_tokens: %>
     <% end %>
     <% active_tokens.each do |choice| %>
@@ -25,8 +25,13 @@
     <h2 id="simple_view_title" class="fr-h3"><%= t('.title') %></h2>
     <% if !authorization_request.eligible_for_token_creation? %>
       <div class="fr-alert fr-alert--info fr-alert--sm">
-        <p><%= t("shared.authorization_requests.token_manager.creation_closed.#{authorization_request.status}", default: t('shared.authorization_requests.token_manager.creation_closed.default')) %></p>
+        <p><%= token_creation_closed_message(authorization_request) %></p>
       </div>
+    <% elsif expired_token %>
+      <%= render('shared/authorization_requests/expired_token_alert', token: expired_token, id: :simple_expired_token_alert, extend_link_id: dom_id(expired_token, :simple_extend)) %>
+      <% if policy(authorization_request).create_token? %>
+        <p class="fr-text--sm"><%= t('.expired.create_instead') %> <%= link_to t('.expired.create'), new_authorization_request_token_path(authorization_request_id: authorization_request.id), id: :simple_create, class: 'fr-link fr-link--sm', aria: { controls: 'main-modal' }, data: { fr_opened: false, turbo_frame: 'main-modal-content', turbo_prefetch: false } %></p>
+      <% end %>
     <% else %>
       <p><%= t('.none') %></p>
       <% if policy(authorization_request).create_token? %>

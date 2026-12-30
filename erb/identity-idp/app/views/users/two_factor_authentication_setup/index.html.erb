@@ -1,6 +1,8 @@
 <% if nds_layout? %>
   <% step_up = @presenter.show_cancel_return_to_sp? %>
-  <% if !step_up || in_account_creation_flow? %>
+  <%# A personal key sign-in lands here outside account creation (Figma Security Key Upsell). %>
+  <% personal_key_upsell = @presenter.show_personal_key_deprecation_warning? %>
+  <% if (!step_up && !personal_key_upsell) || in_account_creation_flow? %>
     <% content_for(:nds_header_progress) do %>
       <%= nds_account_creation_progress(
             step: :security,
@@ -10,19 +12,31 @@
   <% end %>
 
   <% option_order = %i[webauthn_platform phone auth_app webauthn backup_code piv_cac] %>
-  <% nds_options = @presenter.options.sort_by do |o|
+  <%# Figma omits single-use methods that are already set up (they'd be disabled "added" cards),
+      and methods at their per-account limit, whose setup would redirect away. %>
+  <% nds_options = @presenter.options.reject do |o|
+       (!step_up && o.disabled? && o.mfa_configuration_count.positive?) ||
+         o.configuration_limit_reached?
+     end %>
+  <% nds_options = nds_options.sort_by do |o|
        [o.disabled? ? 0 : 1, step_up && o.recommended? ? 0 : 1, option_order.index(o.type) || 99]
      end %>
-  <% collapse_options = !step_up && nds_options.length > 2 %>
+  <% expandable = !step_up && !personal_key_upsell && !@presenter.two_factor_enabled? %>
+  <% collapse_options = expandable && nds_options.length > 2 %>
+  <% nds_status_page = @presenter.icon.present? || personal_key_upsell %>
   <% nds_title = if @presenter.icon
                    t('nds.mfa_setup.heading_step_up')
+                 elsif personal_key_upsell
+                   t('users.second_mfa_reminder.heading')
                  elsif @presenter.two_factor_enabled?
                    t('nds.mfa_setup.heading_second')
                  else
                    t('nds.mfa_setup.heading')
                  end %>
   <% self.title = nds_title %>
-  <% nds_subtitle = unless step_up
+  <% nds_subtitle = if personal_key_upsell
+                      t('nds.mfa_setup.intro_personal_key')
+                    elsif !step_up
                       @presenter.two_factor_enabled? ?
                         t('nds.mfa_setup.intro_second') :
                         t('nds.mfa_setup.intro')
@@ -31,72 +45,79 @@
   <%= simple_form_for @two_factor_options_form,
                       method: :patch,
                       url: authentication_methods_setup_path do %>
-    <%= render NDS::FormPageComponent.new(title: nds_title, subtitle: nds_subtitle) do |c| %>
-      <% c.with_alert do %>
-        <%= render(VendorOutageAlertComponent.new(vendors: [:sms, :voice], context: :voice, only_if_all: true)) %>
+    <% nds_alerts = capture do %>
+      <%= render(VendorOutageAlertComponent.new(vendors: [:sms, :voice], context: :voice, only_if_all: true)) %>
+      <% if @presenter.show_personal_key_deprecation_warning? %>
+        <%= render AlertComponent.new(type: :warning).with_content(t('mfa.personal_key_deprecation_warning')) %>
+      <% end %>
+    <% end %>
+    <% nds_options_list = capture do %>
+      <div class="mfa-options">
+        <% nds_options.each_with_index do |option, index| %>
+          <div class="mfa-options__item<%= ' mfa-options__item--extra' if collapse_options && index >= 2 %>">
+            <%= render(option) do %>
+              <%= render partial: 'partials/multi_factor_authentication/mfa_selection',
+                         locals: { option: option, show_recommended_tag: step_up } %>
+            <% end %>
+          </div>
+        <% end %>
+      </div>
+      <% if collapse_options %>
+        <%= render ButtonComponent.new(
+              type: :button,
+              variant: :secondary,
+              class: 'mfa-options__more',
+            ).with_content(t('mfa.more_options')) %>
       <% end %>
 
+      <%= hidden_field_tag :platform_authenticator_available, nil, id: 'platform_authenticator_available' %>
+      <% javascript_packs_tag_once('platform-authenticator-available', 'mfa-more-options') %>
+    <% end %>
+    <% nds_skip_button = if @presenter.skip_path && !nds_status_page
+                           render ButtonComponent.new(
+                             url: @presenter.skip_path,
+                             variant: :tertiary,
+                             full_width: true,
+                           ).with_content(@presenter.skip_label)
+                         end %>
+    <% nds_intro = if step_up
+                     tag.p(@presenter.nds_step_up_intro)
+                   elsif nds_subtitle
+                     tag.p(nds_subtitle)
+                   end %>
+
+    <% content_for(:nds_page_density, 'mobile-compact') if nds_status_page %>
+    <% if (nds_success_message = flash[:success]).present? %>
+      <% flash.now[:success] = nil %>
+      <%= render NDS::ToastComponent.new(message: nds_success_message) %>
+    <% end %>
+    <%= render NDS::FormPageComponent.new(title: nds_title, subtitle: nds_intro) do |c| %>
+      <% c.with_alert { nds_alerts } %>
       <% if @presenter.icon %>
         <% c.with_media do %>
-          <span class="nds-status-icon nds-status-icon--info">
-            <%= render NDS::IconComponent.new(icon: :info, size: 24, label: @presenter.icon_alt_text) %>
-          </span>
+          <%= render NDS::StatusIconComponent.new(status: :info, label: @presenter.icon_alt_text) %>
         <% end %>
       <% end %>
 
-      <% c.with_body do %>
-        <% if step_up %>
-          <%= tag.hr(class: 'divider') %>
-          <div class="copy copy--muted">
-            <p><%= @presenter.intro %></p>
-            <p><%= t('mfa.recommendation') %></p>
-          </div>
-        <% end %>
-        <div class="mfa-options" data-mfa-options>
-          <% nds_options.each_with_index do |option, index| %>
-            <div class="mfa-options__item<%= ' mfa-options__item--extra' if collapse_options && index >= 2 %>">
-              <%= render(option) do %>
-                <%= render partial: 'partials/multi_factor_authentication/mfa_selection',
-                           locals: { option: option, show_recommended_tag: step_up } %>
-              <% end %>
-            </div>
-          <% end %>
-          <% if collapse_options %>
-            <%= render ButtonComponent.new(
-                  type: :button,
-                  variant: :secondary,
-                  size: :md,
-                  class: 'mfa-options__more',
-                  data: { mfa_more: '' },
-                ).with_content(t('mfa.more_options')) %>
-          <% end %>
-        </div>
+      <% c.with_body { nds_options_list } %>
 
-        <%= hidden_field_tag :platform_authenticator_available, nil, id: 'platform_authenticator_available' %>
-        <% javascript_packs_tag_once('platform-authenticator-available', 'mfa-more-options') %>
-        <% if FeatureManagement.account_creation_device_profiling_collecting_enabled? %>
-          <div class="margin-bottom-2">
-            <%= render partial: 'shared/threat_metrix_profiling',
-                       locals: {
-                         threatmetrix_session_id:,
-                         threatmetrix_javascript_urls:,
-                         threatmetrix_iframe_url:,
-                       } %>
-          </div>
-        <% end %>
-      <% end %>
-
-      <% if @presenter.skip_path %>
+      <%# Figma's step-up and personal key upsell frames have no Cancel/Skip action. %>
+      <% if nds_skip_button %>
         <% c.with_actions do %>
           <%= render NDS::StackComponent.new(kind: :actions, align: :stretch) do %>
-            <%= render ButtonComponent.new(
-                  url: @presenter.skip_path,
-                  variant: :secondary,
-                  full_width: true,
-                ).with_content(@presenter.skip_label) %>
+            <%= nds_skip_button %>
           <% end %>
         <% end %>
       <% end %>
+    <% end %>
+
+    <% if FeatureManagement.account_creation_device_profiling_collecting_enabled? %>
+      <%= render partial: 'shared/threat_metrix_profiling',
+                 locals: {
+                   threatmetrix_session_id:,
+                   threatmetrix_javascript_urls:,
+                   threatmetrix_iframe_url:,
+                 } %>
     <% end %>
   <% end %>
 <% else %>

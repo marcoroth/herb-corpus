@@ -1,0 +1,87 @@
+<% rights = @roles.index_with { |role| role_rights(role) } %>
+<div id="matrix-view" data-role-workspace-target="matrix">
+  <div class="mb-3 flex flex-wrap items-center gap-3 text-sm">
+    <%= search_field_tag nil, nil, id: 'matrix-search', autocomplete: 'off', class: 'people-input', placeholder: t('role_workspace.search'),
+                         aria: { label: t('role_workspace.search') }, data: { action: 'input->role-workspace#filter' } %>
+    <label class="flex min-h-10 cursor-pointer items-center gap-2">
+      <%= check_box_tag :differences, '1', false, data: { action: 'role-workspace#filter' } %><%= t('role_workspace.differences') %>
+    </label>
+    <details class="more-menu ms-auto" data-controller="details-autoclose">
+      <summary class="flex min-h-10 cursor-pointer items-center gap-2 font-medium">
+        <%= t('role_workspace.choose') %> <i class="bi bi-chevron-down text-xs" aria-hidden="true"></i>
+      </summary>
+      <div class="more-menu__items role-choices" data-details-autoclose-target="menu">
+        <% @roles.each do |role| %>
+          <label class="flex min-h-10 cursor-pointer items-center gap-2 px-3">
+            <%= check_box_tag 'columns[]', role.id, true, id: dom_id(role, :compare), disabled: role == @role, data: { action: 'role-workspace#columns' } %>
+            <%= membership_role_name(role) %>
+          </label>
+        <% end %>
+      </div>
+    </details>
+  </div>
+  <div class="role-grid">
+    <table class="w-full border-separate border-spacing-0 text-sm">
+      <thead>
+        <tr>
+          <th scope="col" data-matrix-head class="column-head"><%= t('role_workspace.rights') %></th>
+          <% @roles.each do |role| %>
+            <th scope="col" data-matrix-head data-role-id="<%= role.id %>" class="<%= 'editing' if role == @role %>">
+              <%= membership_role_name(role) %>
+              <span class="block text-xs font-normal text-muted">
+                <%= role_members(role, @member_counts) %>
+                <% if role.is_default? %> · <%= t('organisations.roles.index.default_role') %><% end %>
+              </span>
+              <% if role == @role %>
+                <span class="text-xs"><%= t('role_workspace.editing') %></span>
+              <% elsif role_editable?(role) %>
+                <%= link_to t('organisations.roles.index.matrix.edit_role'), edit_organisation_role_path(current_organisation, role, view: 'matrix'),
+                            class: 'inline-flex min-h-8 items-center text-xs underline underline-offset-2', data: { role_open: true },
+                            aria: { label: "#{t('organisations.roles.index.matrix.edit_role')} · #{membership_role_name(role)}" } %>
+              <% else %>
+                <span class="text-xs font-normal"><%= role.account_admin? ? t('organisations.roles.index.system_role') : t('role_workspace.own_role') %></span>
+              <% end %>
+            </th>
+          <% end %>
+        </tr>
+      </thead>
+      <% Permission::CATEGORIES.each do |category, actions| %>
+        <tbody>
+          <tr><th scope="rowgroup" colspan="<%= @roles.size + 1 %>"><%= category_name(category) %></th></tr>
+          <% actions.each do |action| %>
+            <% granting = permission_included_by(category, action) %>
+            <tr data-permission="<%= category %>_<%= action %>">
+              <th scope="row">
+                <details>
+                  <summary class="cursor-pointer"><%= permission_name(category, action) %></summary>
+                  <p class="mt-1 text-xs font-normal text-muted">
+                    <%= get_permission_description(category, action) %>
+                    <%= t('role_workspace.project_access') if category == :projects && granting %>
+                  </p>
+                </details>
+              </th>
+              <% @roles.each do |role| %>
+                <% direct = rights[role][category][action] %>
+                <% included = granting && rights[role][category][granting] %>
+                <td data-column="<%= role.id %>" data-granted="<%= direct || (included ? 'included' : false) %>" class="<%= 'editing' if role == @role %>">
+                  <span class="role-state">
+                    <% if direct %>
+                      <i class="bi bi-check-lg" aria-hidden="true"></i>
+                      <span class="sr-only"><%= t('organisations.roles.index.matrix.permission_granted_tooltip') %></span>
+                    <% elsif included %>
+                      <span class="text-xs"><%= t('role_workspace.included') %></span>
+                    <% else %>
+                      <i class="bi bi-dash text-muted" aria-hidden="true"></i>
+                      <span class="sr-only"><%= t('organisations.roles.index.matrix.no_permission_tooltip') %></span>
+                    <% end %>
+                  </span>
+                </td>
+              <% end %>
+            </tr>
+          <% end %>
+        </tbody>
+      <% end %>
+    </table>
+    <p class="py-3 text-sm text-muted" role="status" data-empty hidden><%= t('role_workspace.no_results') %></p>
+  </div>
+</div>

@@ -1,0 +1,114 @@
+<% report = @report %>
+<% totals = report.summary %>
+<% if report.latest %>
+  <div class="flex flex-wrap justify-between gap-2 text-sm">
+    <strong class="break-all"><%= report.route || "All actions" %> · <%= report.worker || "All workers" %></strong>
+    <span>Latest sample <%= report.latest.strftime("%d %b %H:%M:%S UTC") %> · <%= time_ago_in_words(report.latest) %> ago</span>
+  </div>
+  <dl class="grid grid-cols-2 gap-3 tabular-nums lg:grid-cols-4">
+    <% [["Requests", number_with_delimiter(totals.requests)], ["Average response", "%.1f ms" % totals.average],
+        ["Slowest", "%.1f ms" % totals.slowest], ["Server errors", "%d (%.2f%%)" % [totals.errors, 100.0 * totals.errors / totals.requests]]].each do |label, value| %>
+      <div class="rounded-lg border border-mist bg-white p-4">
+        <dt class="text-sm"><%= label %></dt>
+        <dd class="mt-1 text-xl font-bold <%= label == "Server errors" && totals.errors.positive? ? "text-scarlet" : "text-cap" %>"><%= value %></dd>
+      </div>
+    <% end %>
+  </dl>
+  <section class="panel">
+    <h2>Response time percentiles</h2>
+    <dl class="mt-3 grid grid-cols-2 gap-3 tabular-nums sm:grid-cols-4">
+      <% WebPerformanceReport::Totals::LEVELS.each do |level| %>
+        <div class="border-l-4 pl-3 <%= level == 95 ? "border-cap" : "border-mist" %>">
+          <dt class="text-sm font-bold">p<%= level %></dt>
+          <dd class="text-xl font-bold text-cap"><%= totals.percentiles[level] ? "%.1f ms" % totals.percentiles[level] : "—" %></dd>
+        </div>
+      <% end %>
+    </dl>
+    <% if totals.p95 %>
+      <p class="mt-3 text-sm">95% of requests finished in <strong><%= "%.1f ms" % totals.p95 %></strong> or less.</p>
+    <% else %>
+      <p class="mt-3 text-sm">Some samples lack timing distributions. Narrow the selection to see percentiles.</p>
+    <% end %>
+  </section>
+  <%= render "percentile_trend", report: report %>
+  <div class="grid gap-4 md:grid-cols-2">
+    <% [[:requests, "Requests", ""], [:average, "Average response", " ms"]].each do |metric, label, unit| %>
+      <% peak = report.timeline.map { |point| point.public_send(metric) }.max %>
+      <section class="panel">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2><%= label %></h2>
+          <span class="text-sm">Peak <%= peak.round(1) %><%= unit %></span>
+        </div>
+        <svg viewBox="0 0 480 110" class="mt-3 w-full" role="img" aria-label="<%= label %> by <%= report.interval %>-minute interval, red indicates errors">
+          <path d="M0 5H480 M0 55H480 M0 105H480" stroke="#ccd1e3" />
+          <% width = 480.0 / report.timeline.size %>
+          <% report.timeline.each_with_index do |point, i| %>
+            <% next if point.requests.zero? %>
+            <% value = point.public_send(metric) %>
+            <% height = [100.0 * value / (peak.nonzero? || 1), 1].max %>
+            <% start = report.now - (report.minutes - i * report.interval).minutes %>
+            <rect x="<%= i * width + 1 %>" y="<%= 105 - height %>" width="<%= width - 2 %>" height="<%= height %>" fill="<%= point.errors.positive? ? "#ba0c2f" : "#001871" %>">
+              <title><%= start.strftime("%H:%M UTC") %> · <%= point.requests %> requests · <%= point.average.round(1) %> ms average · p95 <%= point.p95 ? "%.1f ms" % point.p95 : "—" %> · <%= pluralize(point.errors, "error") %></title>
+            </rect>
+          <% end %>
+        </svg>
+        <div class="flex justify-between text-xs">
+          <span><%= (report.now - report.minutes.minutes).strftime("%H:%M") %></span>
+          <span><%= report.interval %> min per bar</span>
+          <span><%= report.now.strftime("%H:%M UTC") %></span>
+        </div>
+      </section>
+    <% end %>
+  </div>
+  <p class="text-sm">Bars group samples by completion time. Red marks intervals with server errors. Gaps mean no samples.</p>
+  <section class="panel">
+    <h2>Controller actions</h2>
+    <p class="mb-4 text-sm">Select an action to see its history. Percentiles include all requests in the selected samples.</p>
+    <div class="overflow-x-auto">
+      <table class="w-full text-right text-sm whitespace-nowrap tabular-nums">
+        <thead><tr>
+          <% ["Action", "Requests", "Total time", "Average", "p50", "p90", "p95", "p99", "Slowest", "Avg DB", "Errors"].each do |title| %>
+            <th scope="col" class="px-2 py-2 first:text-left"><%= title %></th>
+          <% end %>
+        </tr></thead>
+        <tbody>
+          <% report.actions.each do |name, row| %>
+            <tr class="border-t border-mist hover:bg-surface">
+              <th scope="row" class="px-2 py-3 text-left">
+                <%= link_to name, admin_performance_path(minutes: report.minutes, worker: report.worker, sort: report.sort, route: name), class: "underline" %>
+              </th>
+              <td class="px-2"><%= number_with_delimiter(row.requests) %></td>
+              <td class="px-2"><%= "%.2f s" % (row.total_ms / 1000.0) %></td>
+              <% [row.average, row.p50, row.p90, row.p95, row.p99, row.slowest, row.database].each do |ms| %>
+                <td class="px-2"><%= ms ? "%.1f ms" % ms : "—" %></td>
+              <% end %>
+              <td class="px-2 <%= "font-bold text-scarlet" if row.errors.positive? %>"><%= row.errors %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section class="panel">
+    <h2>Puma workers</h2>
+    <div class="mt-3 grid gap-3 sm:grid-cols-2">
+      <% report.processes.each do |id, process| %>
+        <div class="rounded-lg bg-surface p-4 text-sm">
+          <div class="flex flex-wrap justify-between gap-2">
+            <%= link_to "PID #{id}", admin_performance_path(minutes: report.minutes, worker: id, route: report.route, sort: report.sort), class: "font-bold underline" %>
+            <span><%= process[:last].strftime("%d %b %H:%M:%S UTC") %></span>
+          </div>
+          <p class="mt-2"><%= number_with_delimiter(process[:totals].requests) %> requests · <%= process[:totals].average.round(1) %> ms average · p95 <%= process[:totals].p95 ? "%.1f ms" % process[:totals].p95 : "—" %> · <%= pluralize(process[:totals].errors, "error") %></p>
+          <p>RSS <%= process[:rss] ? "%.1f MiB" % (process[:rss] / 1024.0) : "—" %> · Peak <%= process[:peak] ? "%.1f MiB" % (process[:peak] / 1024.0) : "—" %></p>
+          <p>Peak threads waiting for a DB connection <strong><%= process[:waiting] %></strong></p>
+        </div>
+      <% end %>
+    </div>
+    <p class="mt-3 text-sm">Memory and database waits are process-wide snapshots at sample time. RSS includes shared memory. Older workers may have stopped.</p>
+  </section>
+<% else %>
+  <section class="panel">
+    <h2>No matching samples</h2>
+    <p class="mt-2">Try a longer time range or <%= link_to "clear filters", admin_performance_path, class: "underline" %>. Production workers save a sample on the first request completed after each minute of activity. Viewing this page alone does not generate samples.</p>
+  </section>
+<% end %>

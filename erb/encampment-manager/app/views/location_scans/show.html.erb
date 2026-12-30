@@ -1,0 +1,98 @@
+<% content_for :title, "Location scans" %>
+<%= event_breadcrumbs(["Accountability", event_accountability_path(@event)]) %>
+<section data-controller="accountability location-scan"
+  data-action="location-scan:saved->accountability#schedule visibilitychange@document->accountability#refresh"
+  data-accountability-url-value="<%= event_location_scan_path(@event, @filters.merge(live: 1, view: @view)) %>">
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+    <h1 class="page-heading">Location scans</h1>
+    <span class="text-sm" data-accountability-target="connection" role="status"></span>
+  </div>
+  <div class="panel mb-4 p-4 sm:p-5">
+    <details class="peer" <%= "open" if @location.blank? %>>
+      <summary class="cursor-pointer font-bold break-words" <%= "hidden" if @location.blank? %>>
+        <%= @location.presence || "Choose a location" %> · <%= @audience.presence || "Everyone in scope" %>
+        <% if @location.present? %>
+          · Since <%= @since.strftime("%d %b %H:%M %Z") %> · Change
+        <% end %>
+      </summary>
+      <%= form_with url: event_location_scan_path(@event), method: :get, class: ("mt-3" if @location.present?) do |f| %>
+        <div class="grid gap-2 sm:gap-3 lg:grid-cols-3 lg:items-end">
+          <div class="min-w-0">
+            <%= f.label :location, "Location" %>
+            <%= f.text_field :location, value: @location, list: "locations", class: "min-h-11", maxlength: 150, placeholder: "Choose or type a location", autocomplete: "off" %>
+            <datalist id="locations">
+              <% @locations.each do |location| %><option value="<%= location %>"></option><% end %>
+            </datalist>
+          </div>
+          <div class="min-w-0">
+            <%= f.label :since, "Scanned since (#{Time.zone.name})" %>
+            <%= f.datetime_local_field :since, value: @filters[:since], required: true, class: "block min-h-11 min-w-0 w-full rounded-md border border-silver bg-white px-3 text-base text-ink" %>
+          </div>
+          <div class="min-w-0">
+            <%= f.label :organization, "Organization and subordinates" %>
+            <%= f.select :organization, @organizations.map { |id, path| [path, id] }, { include_blank: "Any organization", selected: params[:organization] }, class: "min-h-11" %>
+          </div>
+        </div>
+        <div class="mt-3 flex flex-wrap items-start gap-3">
+          <fieldset class="w-full min-w-0 lg:w-auto lg:flex-1">
+            <legend class="sr-only">Attendee type. Leave blank for all types.</legend>
+            <div class="flex flex-wrap items-center gap-x-4">
+              <% @groups.each do |id, label| %>
+                <label class="flex min-h-11 cursor-pointer items-center gap-2">
+                  <%= check_box_tag "groups[]", id, @filters[:groups].include?(id), id: "group_#{id}", class: "size-4 accent-cap" %>
+                  <%= label %>
+                </label>
+              <% end %>
+              <span class="text-sm text-ink/75">Leave blank for all types</span>
+            </div>
+          </fieldset>
+          <% if @departments.any? %>
+            <details class="min-w-0 w-full sm:flex-1 lg:flex-none lg:w-auto open:w-full open:order-last open:flex-none rounded-md border border-mist" data-controller="department-picker">
+              <summary class="px-3 py-2.5 text-sm font-bold">
+                Staff departments
+                <span class="ml-2 text-sm font-normal" data-department-picker-target="count" aria-live="polite"><%= @filters[:departments].size %> selected</span>
+              </summary>
+              <div class="border-t border-mist p-3">
+                <p class="mb-3 text-sm">Choose departments alone or add them to an organization. Attendee type applies to both.</p>
+                <div class="flex items-center gap-3">
+                  <input type="search" placeholder="Find a department" aria-label="Find a department" autocomplete="off"
+                    data-action="input->department-picker#filter keydown.enter->department-picker#filter:prevent">
+                  <button type="button" class="shrink-0 text-sm font-bold text-cap underline" data-action="department-picker#clear">Clear all</button>
+                </div>
+                <div class="mt-2 grid max-h-60 gap-x-3 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
+                  <% @departments.each do |id, name| %>
+                    <div data-department-picker-target="option">
+                      <label class="flex min-h-11 cursor-pointer items-center gap-2 rounded-md p-2 hover:bg-surface">
+                        <%= check_box_tag "departments[]", id, @filters[:departments].include?(id), id: "department_#{id}",
+                          class: "size-4 shrink-0 accent-cap", data: { department_picker_target: "box", action: "department-picker#update" } %>
+                        <%= name %>
+                      </label>
+                    </div>
+                  <% end %>
+                </div>
+                <p hidden class="text-sm" data-department-picker-target="empty">No matching departments.</p>
+              </div>
+            </details>
+          <% end %>
+          <%= f.submit "Apply", class: "min-h-11 px-5 py-2 sm:ml-auto w-full sm:w-auto" %>
+        </div>
+      <% end %>
+    </details>
+    <% if @location.present? && permitted?("relocate") && !@event.accountability_closed? && @event.accountability_phase != "preparation" %>
+      <%= form_with url: event_location_scan_path(@event), class: "capid-scanner mt-4 peer-open:hidden", data: { turbo: false, action: "submit->location-scan#scan" } do |f| %>
+        <% @filters.merge(view: @view).each do |key, value| %>
+          <% Array(value).each do |entry| %>
+            <%= hidden_field_tag (value.is_a?(Array) ? "#{key}[]" : key), entry, id: nil %>
+          <% end %>
+        <% end %>
+        <%= f.label :scan_code, "Scan or enter CAPID for #{@location}" %>
+        <%= render "accountabilities/camera" %>
+        <%= f.text_field :scan_code, required: true, autocomplete: "off", inputmode: "numeric", autofocus: true, placeholder: "CAPID" %>
+        <%= f.submit "Mark here" %>
+      <% end %>
+      <div class="mt-2 text-sm font-bold" role="status" data-location-scan-target="pending"></div>
+      <ul aria-live="polite" class="max-h-32 overflow-y-auto text-sm" data-location-scan-target="feedback"></ul>
+    <% end %>
+  </div>
+  <div data-accountability-target="report"><%= render "report" %></div>
+</section>

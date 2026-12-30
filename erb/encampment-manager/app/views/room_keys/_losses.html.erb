@@ -1,0 +1,31 @@
+<div class="flex flex-wrap items-center justify-between gap-3">
+  <h2>Report a lost key</h2>
+  <%= link_to "Lost room keys report", event_reports_lost_keys_path(@event), class: "font-bold underline" if policy(@event).lost_keys? %>
+</div>
+<% if @loss_options.any? %>
+  <p class="mt-2 text-sm">Reporting a loss clears the holder’s checkout warning. The key stays unavailable until recovered.</p>
+  <%= form_with url: report_loss_event_room_keys_path(@event), class: "mt-3 grid gap-3",
+      data: { turbo_confirm: "Mark the selected key lost and end any current checkout?" } do |form| %>
+    <%= render "shared/searchable_select", form: form, field: :custody, label: "Key and current custodian",
+        choices: options_for_select(@loss_options, @selected_custody), prompt: "Choose a key", unit_filters: false,
+        placeholder: "Search by room, key, tag, holder or CAPID" %>
+    <%= form.submit "Mark lost", class: "justify-self-start" %>
+  <% end %>
+<% end %>
+<h2 class="mt-6">Missing keys (<%= @losses.size %>)</h2>
+<% if @losses.empty? %><p>No missing keys.</p><% end %>
+<% @losses.each do |loss| %>
+  <% holder = @names[loss.room_key_loan&.person_id] %>
+  <section class="border-t border-mist py-4">
+    <h3 class="font-bold wrap-anywhere"><%= loss.key_label %></h3>
+    <p><%= holder || "Housing inventory" %> · Reported <%= loss.created_at.utc.strftime("%d %b %Y %H:%M UTC") %></p>
+    <%= form_with url: recover_event_room_keys_path(@event), method: :patch, class: "mt-3 flex flex-wrap gap-3" do |form| %>
+      <%= form.hidden_field :loss_id, value: loss.id, id: nil %>
+      <%= form.button "Found · Return to inventory", name: "destination", value: "inventory", class: "accountability-button" %>
+      <% if holder %>
+        <%= form.button "Found · Return to holder", name: "destination", value: "holder", class: "font-bold underline",
+            data: { turbo_confirm: "Check #{loss.key_label} back out to #{holder}?" } %>
+      <% end %>
+    <% end %>
+  </section>
+<% end %>

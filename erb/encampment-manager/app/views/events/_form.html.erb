@@ -1,5 +1,6 @@
 <% content_for :head do %>
   <%= stylesheet_link_tag "trix" %>
+  <%= javascript_include_tag "label_barcodes", "label_renderer" %>
 <% end %>
 <%= form_with model: event, url: (event_path(event.slug_in_database) if event.persisted?), class: "panel grid gap-5" do |form| %>
   <% if event.errors.any? %>
@@ -54,17 +55,29 @@
     <%= form.label :registration_zone_url, "Registration Zone link" %>
     <%= form.url_field :registration_zone_url, placeholder: "https://", pattern: "https://.+" %>
   </div>
-  <fieldset>
+  <fieldset class="min-w-0">
     <legend class="mb-2 font-bold">Barcode types</legend>
-    <div class="grid gap-4 sm:grid-cols-2">
-      <div class="grid gap-2">
-        <%= form.label :checklist_barcode_type, "Sign-in checklist" %>
-        <%= form.select :checklist_barcode_type, Event::BARCODE_TYPES %>
-      </div>
-      <div class="grid gap-2">
-        <%= form.label :luggage_barcode_type, "Luggage tag" %>
-        <%= form.select :luggage_barcode_type, Event::BARCODE_TYPES %>
-      </div>
+    <div class="grid gap-4 md:grid-cols-2">
+      <% Event::LABELS.each do |kind, title| %>
+        <div class="min-w-0 rounded-lg border border-mist p-4" data-controller="barcode-preview"
+             data-action="change->barcode-preview#draw barcode-ready@window->barcode-preview#draw">
+          <%= form.label "#{kind}_barcode_type", title %>
+          <%= form.select "#{kind}_barcode_type", Event::BARCODE_TYPES, {}, data: { option: "barcode_type" } %>
+          <% [
+            [:matrix_version, "Data Matrix grid", "datamatrix"],
+            [:qr_level, "QR error correction", "qrcode"],
+            [:square_mm, "Side length (mm)", "datamatrix qrcode"],
+            [:bar_width_mm, "Width (mm)", "code39 code93 code128"],
+            [:bar_height_mm, "Height (mm)", "code39 code93 code128"]
+          ].each do |option, label, formats| %>
+            <div class="mt-3" data-formats="<%= formats %>">
+              <%= form.label "#{kind}_#{option}", label %>
+              <%= form.select "#{kind}_#{option}", Event::BARCODE_OPTIONS.fetch(option), {}, data: { option: option } %>
+            </div>
+          <% end %>
+          <%= render "shared/barcode_preview", event: event, kind: kind %>
+        </div>
+      <% end %>
     </div>
   </fieldset>
   <div class="flex items-center gap-5">

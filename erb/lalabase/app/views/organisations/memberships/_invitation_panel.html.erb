@@ -1,0 +1,60 @@
+<%# locals: (invitation:, messages:) %>
+<% body = capture do %>
+  <%= messages %>
+  <% role_refused = @roles.any? { |role| !role.grantable_by_invitation? } %>
+  <%= form_with model: [@current_organisation, invitation],
+                data: { membership_draft: true, discard_confirm: t('member_management.invitation_discard', email: invitation.email) } do |form| %>
+    <% membership_list_params.each do |key, value| %><%= hidden_field_tag key, value, id: nil %><% end %>
+    <%= form.hidden_field :original_role_id, value: invitation.role_id %>
+    <%= form.hidden_field :original_locale, value: invitation.known_locale %>
+    <div class="members-setting">
+      <%= form.label :role_id, t('member_management.role') %>
+      <%= form.select :role_id, invitation_role_options(@roles, selected: invitation.role_id, blank: invitation_fallback_role(invitation)), {},
+                      class: 'people-input min-w-0 pr-7', 'aria-describedby': ('invitation-role-refused' if role_refused),
+                      data: { previous_value: invitation.role_id.to_s } %>
+    </div>
+    <% if role_refused %>
+      <p id="invitation-role-refused" class="pb-3 text-xs leading-relaxed text-muted"><%= t('member_management.invitation_role_refused') %></p>
+    <% end %>
+    <div class="members-setting">
+      <%= form.label :locale, t('member_management.invitation_language') %>
+      <%# Older invitations may have no language or a language no longer on offer. %>
+      <% languages = invitation_language_options %>
+      <% languages.unshift(['–', '']) unless invitation.known_locale %>
+      <%= form.select :locale, options_for_select(languages, invitation.known_locale.to_s), {},
+                      class: 'people-input min-w-0 pr-7', data: { previous_value: invitation.known_locale.to_s } %>
+    </div>
+    <div class="flex flex-wrap justify-end gap-3 pb-5 pt-1">
+      <%= render Neo::Buttons::ButtonComponent.new(variant: :ghost, type: 'reset') do %><%= t('buttons.cancel') %><% end %>
+      <%= render Neo::Buttons::ButtonComponent.new(variant: :primary, type: 'submit') do %><%= t('buttons.save') %><% end %>
+    </div>
+  <% end %>
+
+  <% if policy(invitation).copy_link? || policy(invitation).resend? %>
+    <div class="flex flex-wrap gap-3 border-t border-divider py-5">
+      <% if policy(invitation).copy_link? %>
+        <%= render Neo::Buttons::ButtonComponent.new(
+              data: { action: 'membership-workspace#copyLink', url: copy_link_organisation_invitation_path(@current_organisation, invitation),
+                      copied: t('member_management.copied'), error: t('member_management.copy_failed') },
+              aria: { live: 'polite' }
+            ) do %><%= t('member_management.copy_link') %><% end %>
+      <% end %>
+      <% if policy(invitation).resend? %>
+        <%= render Neo::Buttons::ButtonComponent.new(
+              form: { action: resend_organisation_invitation_path(@current_organisation, invitation), params: membership_list_params },
+              confirm: t('member_management.confirm_resend', email: invitation.email)
+            ) do %><%= t('member_management.resend') %><% end %>
+      <% end %>
+    </div>
+  <% end %>
+  <% if policy(invitation).destroy? %>
+    <div class="border-t border-divider pt-4">
+      <%= button_to t('member_management.withdraw'), organisation_invitation_path(@current_organisation, invitation),
+                    method: :delete, params: membership_list_params.except(:invitation_id),
+                    class: 'members-danger min-h-9 text-start text-sm hover:underline',
+                    form: { data: { turbo_confirm: t('member_management.confirm_withdraw', email: invitation.email) } } %>
+    </div>
+  <% end %>
+<% end %>
+<%= render 'lane', invitation: invitation, css_class: 'members-invitation-panel',
+                   close_label: t('member_management.invitation_close'), body: body %>

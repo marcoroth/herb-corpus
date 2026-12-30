@@ -1,0 +1,30 @@
+<% occupants = room.dorm_beds.filter_map { |bed| @names[bed.person_id] } %>
+<% status = [ DormRoom::STATUSES.fetch(room.status), ("Privileged" if room.privileged?) ].compact.join(" · ") %>
+<div id="<%= dom_id(room) %>" class="border-t border-mist pt-4" data-roster-target="row"
+     data-search="<%= [building.name, room.suite, room.name, status, *occupants].compact.join(" ") %>">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h3 class="font-bold"><%= "Suite #{room.suite} · " if room.suite %>Room <%= room.name %></h3>
+    <span class="rounded bg-surface px-2 py-1 text-sm"><%= status %> · <%= occupants.size %>/<%= room.dorm_beds.size %> occupied</span>
+  </div>
+  <%= render "connections", room: room, suites: suites %>
+  <% room.dorm_beds.each do |bed| %>
+    <div class="flex flex-wrap items-center gap-3 py-2 text-sm" data-bed-open="<%= bed.open? || bed.spare? %>">
+      <span class="font-bold">Bed <%= bed.number %></span>
+      <span class="grow"><%= @names[bed.person_id] || (bed.open? ? "Open" : DormRoom::STATUSES.fetch(room.status)) %>
+        <% if @off_roster.include?(bed.person_id) %><strong class="text-scarlet">Review · No longer on eligible roster</strong><% end %>
+      </span>
+      <% if bed.person_id %>
+        <%= button_to "Release", release_event_housing_path(@event), method: :patch, class: "font-bold underline",
+          params: { bed_id: bed.id, person_id: bed.person_id }, form: { data: { turbo_confirm: "Release this bed?" } } %>
+      <% end %>
+    </div>
+  <% end %>
+  <details <%= "open" if local_assigns[:saved] %>>
+    <summary class="cursor-pointer text-sm font-bold">Edit room</summary>
+    <%= render "room_form", building: building, room: room, saved: local_assigns[:saved] %>
+    <% if occupants.empty? %>
+      <%= button_to "Remove room", remove_room_event_housing_path(@event), method: :delete,
+        params: { room_id: room.id }, class: "mt-3 font-bold text-scarlet", form: { data: { turbo_confirm: "Remove this room and its empty beds?" } } %>
+    <% end %>
+  </details>
+</div>

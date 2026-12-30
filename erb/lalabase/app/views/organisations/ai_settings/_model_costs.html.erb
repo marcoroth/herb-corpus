@@ -1,0 +1,80 @@
+<%# locals: (check:) %>
+<%# Only the offer supplies a binding price. Keep an estimate with no offer
+    separate, especially when an unknown amount or an incomplete count prevents approval. %>
+<% estimate = check.estimate %>
+<% price = check.price %>
+<% confirmed = price && check.verdict == :ordered %>
+<% same_amount = price && price.estimated_units == price.limit_units %>
+<% heading = 'text-sm font-semibold text-heading' %>
+<div class="mt-4 space-y-3 rounded-lg border border-cream-300 bg-surface-raised p-4 text-sm text-body">
+  <% if price %>
+    <section aria-labelledby="model_check_price" data-model-price="<%= price.unit %>">
+      <h3 class="<%= heading %>" id="model_check_price"><%= embedding_review_text('check.price_heading') %></h3>
+      <dl class="mt-2 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1">
+        <dt class="text-muted" data-search-detail><%= embedding_review_text('check.price_unit') %></dt>
+        <dd data-search-detail><%= embedding_review_text("check.units.#{price.unit}") %></dd>
+        <%= tag.dt(embedding_review_text(confirmed ? 'check.approved_estimate' : 'check.price_estimate'), class: 'text-muted', data: { search_detail: same_amount || nil }) %>
+        <%= tag.dd(embedding_review_amount(price.estimated_units, price.unit), class: 'tabular-nums', data: { search_detail: same_amount || nil }) %>
+        <dt class="font-semibold text-heading">
+          <%= embedding_review_text('check.price_limit') %>
+          <% if same_amount && !confirmed %><span data-search-brief><%= embedding_review_text('summary.as_estimated') %></span><% end %>
+        </dt>
+        <dd class="break-words font-semibold tabular-nums text-heading"><%= embedding_review_amount(price.limit_units, price.unit) %></dd>
+        <dt class="text-muted" data-search-detail><%= embedding_review_text('check.price_basis') %></dt>
+        <dd data-search-detail><%= embedding_review_text(confirmed ? 'check.approved_basis' : 'check.price_basis_current') %></dd>
+      </dl>
+      <p class="mt-2" data-search-brief><%= embedding_review_text('summary.limit_note') %></p>
+      <p class="mt-2" data-search-detail><%= embedding_review_text('check.price_note') %></p>
+    </section>
+  <% end %>
+  <% if estimate %>
+    <section aria-labelledby="model_check_scope">
+      <%= tag.h3(embedding_review_text('check.scope_heading'), id: 'model_check_scope', class: heading, data: { search_detail: price && true }) %>
+      <% unless estimate.incomplete && estimate.records.zero? %>
+        <p class="mt-1 tabular-nums"><%= embedding_review_text('check.records', count: estimate.records, number: number_with_delimiter(estimate.records)) %></p>
+        <% if %i[external unknown empty].include?(estimate.basis) %>
+          <p class="mt-1"><%= embedding_review_text("check.basis.#{estimate.basis}") %></p>
+        <% else %>
+          <% changed = confirmed && estimate.credits != price.estimated_units %>
+          <%= tag.p(class: 'mt-1 tabular-nums', data: { search_detail: (true if price && !changed) }) do %>
+            <% if confirmed %>
+              <%= embedding_review_text('check.current_estimate', amount: embedding_review_amount(estimate.credits, :credits)) %>
+              <% if estimate.credits > price.limit_units %>
+                <strong><%= embedding_review_text('check.above_limit') %></strong>
+              <% end %>
+            <% else %>
+              <%= embedding_review_text('check.credits', count: estimate.credits, number: number_with_delimiter(estimate.credits)) %>
+            <% end %>
+          <% end %>
+          <%= tag.p(embedding_review_text('check.estimate_hint'), class: 'mt-1 text-muted', data: { search_detail: price && true }) %>
+        <% end %>
+      <% end %>
+      <% if estimate.incomplete %>
+        <p class="mt-2">
+          <i class="bi bi-exclamation-triangle mr-1 text-amber-700" aria-hidden="true"></i><%= embedding_review_text('check.incomplete') %>
+        </p>
+      <% end %>
+      <% if check.missing&.positive? %>
+        <p class="mt-2 tabular-nums">
+          <%= embedding_review_text('check.missing', count: check.missing, number: number_with_delimiter(check.missing)) %>
+        </p>
+      <% end %>
+      <% if estimate.basis != :empty %>
+        <% quota = embedding_review_quota(estimate) %>
+        <% remaining = embedding_review_amount(estimate.remaining, :credits) if estimate.remaining %>
+        <h4 class="mt-4 <%= heading %>" data-search-detail><%= embedding_review_text('check.quota_heading') %></h4>
+        <p class="mt-1 tabular-nums" data-model-quota="<%= quota %>">
+          <% if quota == :within && remaining %>
+            <span data-search-brief><%= embedding_review_text('summary.remaining', remaining:) %></span>
+            <span data-search-detail><%= embedding_review_text('check.quota.within', remaining:) %></span>
+          <% else %>
+            <% if %i[short grace exhausted unknown].include?(quota) %>
+              <i class="bi bi-exclamation-triangle mr-1 text-amber-700" aria-hidden="true"></i>
+            <% end %>
+            <%= embedding_review_text("check.quota.#{quota}", remaining:) %>
+          <% end %>
+        </p>
+      <% end %>
+    </section>
+  <% end %>
+</div>

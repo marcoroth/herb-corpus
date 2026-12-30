@@ -1,0 +1,37 @@
+<%# locals: (package:) %>
+<% current = package.id == @current_package&.id %>
+<%= render 'package_terms', jurisdiction: package.effective_jurisdiction, training: package.derived_training_usage,
+                            retention: package.derived_retention, description: package.description, compact: false %>
+<% if package.processing_region.present? %>
+  <p class="mt-2"><%= t('views.organisations.ai_settings.packages.card.processing_region', region: ai_access_region(package)) %></p>
+<% end %>
+<ul class="mt-2" data-offer-tiers>
+  <% package.tiers.each do |tier| %>
+    <li><%= [tier.label, Lalabase::Llm::Factory.tier_recipient_label(tier), tier.effective_chat_model].compact_blank.join(' · ') %></li>
+  <% end %>
+</ul>
+<%= render 'provider_note', package: %>
+<div class="mt-4" data-offer-action>
+  <% if current %>
+    <p><%= t('ai_access.is_active') %></p>
+  <% elsif !AiTaskTiers.selectable?(@organisation, package) %>
+    <p class="mb-3"><%= t('views.organisations.ai_settings.packages.card.selection_blocked') %></p>
+    <%= render Neo::Buttons::ButtonComponent.new(variant: :secondary, disabled: true) do %>
+      <%= t('views.organisations.ai_settings.packages.card.selection_blocked_button') %>
+    <% end %>
+  <% elsif @model_overview || package.embedding_switch_for?(@organisation) %>
+    <p class="mb-3"><%= t('ai_access.before_switch') %></p>
+    <%= render Neo::Buttons::ButtonComponent.new(variant: :primary, url: confirm_package_organisation_ai_settings_path(@organisation, ai_package_id: package.id)) do %>
+      <%= t(@access_set_up ? 'ai_access.switch_to' : 'ai_access.choose_with_check', name: package.name) %>
+    <% end %>
+  <% else %>
+    <p class="mb-3"><%= ai_package_selection_hint(@organisation, package) %></p>
+    <%= render 'search_after_selection', package: %>
+    <%= render Neo::Buttons::ButtonComponent.new(
+      variant: :primary, form: { action: select_package_organisation_ai_settings_path(@organisation), method: :post,
+                                 params: ai_package_selection_fields(@organisation, package:) }
+    ) do %>
+      <%= t('ai_access.choose_offer', name: package.name) %>
+    <% end %>
+  <% end %>
+</div>

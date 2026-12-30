@@ -1,10 +1,13 @@
 <div id="domain_box" class="box wide">
-  <h1><%= "New domain" if @domain.new_record? %> <%= @domain.domain %></h1>
+  <h1><%= "New domain" if @domain.new_record? %> <%= @domain.domain_name %></h1>
+  <% if @domain.origins.exists? %>
+    <p><%= link_to "Origins of #{@domain.domain_name}", domain_origins_path(@domain) %></p>
+  <% end %>
 
   <%= form_with model: [:mod, @domain] do |f| %>
     <%= errors_for @domain %>
 
-    <%= hidden_field_tag :new_domain, @domain.domain || params[:domain_name] %>
+    <%= hidden_field_tag :new_domain, @domain.domain_name || params[:domain_name] %>
     <div class="boxline">
       <%= f.label :selector, "Origin selector" %>
       <%= f.text_field :selector, autocapitalize: :off %>
@@ -17,48 +20,37 @@
       <div class="d"><p class="help"><kbd>github.com/\1</kbd></p></div>
     </div>
 
+    <% if @lapsed_bans.present? %>
+      <div class="flash-notice">
+        These bans would lapse because this Domain gives their URLs a new origin that isn't banned:
+        <ul>
+          <% @lapsed_bans.each do |origin, now| %>
+            <li>
+              <%= link_to origin.identifier, Routes.origin_path(origin) %>
+              (<%= link_to "edit", edit_mod_origin_path(origin) %>)
+              becomes
+              <%= link_to_if Origin.exists?(identifier: now), now, Routes.origin_path(now) %>
+              (<%= link_to "edit", edit_mod_origin_path(now) %>)
+            </li>
+          <% end %>
+        </ul>
+      </div>
+      <div class="boxline">
+        <%= label_tag :ignore_lapsed_bans, "Ignore lapsed bans", class: "for_checkbox" %>
+        <%= check_box_tag :ignore_lapsed_bans %>
+      </div>
+    <% end %>
+
     <div class="boxline">
       <%= f.submit 'Save' %>
+      <%= f.button "Delete", formmethod: :delete if @domain.persisted? %>
     </div>
   <% end %>
 
   <br><br><hr><br>
 
-  <% if @domain.banned_at %>
-    <label>Status</label>
-    <span class="d">
-      Banned
-    </span>
-    <br>
-
-    <label>Banned Reason</label>
-    <span class="d">
-      <%= @domain.banned_reason %>
-    </span>
-    <br>
-
-    <label>Banned At</label>
-    <span class="d">
-      <%= @domain.banned_at %>
-    </span>
-    <br>
-
-    <label>Banned by User</label>
-    <span class="d">
-      <%= @domain.banned_by_user.username %>
-    </span>
-  <% end %>
-
-  <%= form_with model: @domain, url: @domain.new_record? ? mod_create_and_ban_domain_path(domain_name: @domain.domain) : mod_ban_domain_path(domain_name: @domain.domain) do |f| %>
-    <%= hidden_field_tag :new_domain, @domain.new_record? %>
-
-    <div class="boxline">
-      <%= f.label :banned_reason, "#{caption_of_button(@domain)} Reason" %>
-      <%= f.text_field :banned_reason, required: true, value: '' %>
-    </div>
-
-    <div class="boxline">
-        <%= f.submit caption_of_button(@domain), class: 'deletion' %>
-    </div>
-  <% end %>
+  <%= render "origins/ban", ban: @domain.ban %>
+  <p>
+    To ban this domain name, <%= link_to "ban the origin #{@domain.domain_name}", edit_mod_origin_path(@domain.domain_name) %>.
+  </p>
 </div>

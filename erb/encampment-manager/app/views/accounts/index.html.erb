@@ -1,6 +1,9 @@
 <% content_for :title, "Accounts" %>
 <section class="grid grid-cols-1 gap-5" data-controller="accounts">
-  <h1 class="page-heading mb-0">Accounts</h1>
+  <% if @director_only %>
+    <%= breadcrumbs [@event.name, event_path(@event)] %>
+  <% end %>
+  <h1 class="page-heading mb-0"><%= @director_only ? "Staff accounts" : "Accounts" %></h1>
   <% unless AccountInvitation.delivery_configured? %>
     <p class="border-l-4 border-scarlet bg-white p-4" role="alert">Invitation delivery is unavailable. Configure SMTP or SMTP2GO and the sender address.</p>
   <% end %>
@@ -19,7 +22,12 @@
     <%= form_with url: accounts_path, method: :get, id: "account-filters", class: "grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,0.75fr)]",
           data: { accounts_target: "filters", turbo_frame: "directory", action: "change->accounts#search" } do |f| %>
       <label class="grid min-w-0 gap-1.5">Event staff
-        <%= f.collection_select :event_id, @events, :to_param, :name, { include_blank: "All managed people", selected: @event&.to_param } %>
+        <% if @director_only %>
+          <%= f.hidden_field :event_id, value: @event.to_param %>
+          <%= f.text_field :event_name, value: @event.name, disabled: true %>
+        <% else %>
+          <%= f.collection_select :event_id, @events, :to_param, :name, { include_blank: "All managed people", selected: @event&.to_param } %>
+        <% end %>
       </label>
       <label class="grid min-w-0 gap-1.5">Search
         <%= f.search_field :account_search, value: params[:account_search], placeholder: "Name, CAPID, email or unit", class: "font-normal", data: { action: "input->accounts#search" } %>
@@ -68,11 +76,18 @@
             </div>
             <div class="flex min-w-0 items-center gap-2">
               <%= f.label :operation, "Action", class: "sr-only" %>
-              <%= f.select :operation, AccountBatch::ACTIONS.map { |v| [ v.capitalize, v ] }, { prompt: "Choose action" }, required: true %>
+              <%= f.select :operation, (@director_only ? AccountBatch::INVITATION_ACTIONS : AccountBatch::ACTIONS).map { |v| [ v.capitalize, v ] }, { prompt: "Choose action" }, required: true %>
               <%= f.submit "Apply", disabled: true, class: "disabled:cursor-not-allowed disabled:opacity-50", data: { accounts_target: "send" } %>
             </div>
           </div>
-          <p class="py-3 text-sm">Only people whose access you fully manage appear here. Changes affect the whole account. Changing filters or pages clears your selection.</p>
+          <p class="py-3 text-sm">
+            <% if @director_only %>
+              Invite or provision eligible staff for this event. You can revoke invitations you sent for this event.
+            <% else %>
+              Only people whose access you fully manage appear here. Changes affect the whole account.
+            <% end %>
+            Changing filters or pages clears your selection.
+          </p>
         <% else %>
           <p class="border-t border-mist py-5">No people match these filters.</p>
         <% end %>
@@ -82,7 +97,7 @@
           <% email = account&.email || @emails[person.capid] %>
           <div class="flex flex-wrap items-center gap-3 border-t border-mist py-3">
             <label class="flex min-w-0 grow cursor-pointer items-center gap-3">
-              <%= check_box_tag "person_ids[]", person.id, false, id: dom_id(person), disabled: !email && !invite&.pending?,
+              <%= check_box_tag "person_ids[]", person.id, false, id: dom_id(person), disabled: (@director_only && account.present?) || (!email && !invite&.pending?),
                     data: { accounts_target: "row", action: "change->accounts#update" } %>
               <span class="grid min-w-0 grow gap-1 sm:grid-cols-3">
                 <span><b><%= person.staff_name %></b><br><%= person.capid %></span>
@@ -102,7 +117,7 @@
               </span>
             </label>
             <% if !account && email %>
-              <%= link_to "Provision account", new_account_provision_path(person_id: person.id),
+              <%= link_to "Provision account", new_account_provision_path(person_id: person.id, event_id: (@event.to_param if @director_only)),
                     class: "text-sm font-bold underline", data: { turbo_frame: "_top" } %>
             <% end %>
           </div>

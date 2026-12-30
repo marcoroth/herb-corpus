@@ -1,0 +1,56 @@
+<%# locals: (overview:, report:) %>
+<section aria-labelledby="generation-heading" class="space-y-3 text-sm text-body" data-generation-state="<%= overview.state %>">
+  <div class="flex flex-wrap items-center justify-between gap-x-4">
+    <% returning = embedding_review_returning?(overview.order_scope) %>
+    <h2 id="generation-heading" class="font-semibold text-heading">
+      <%= embedding_review_text(returning ? "returning.#{overview.state}" : "states.#{overview.state}.title") %>
+    </h2>
+    <%= render 'organisations/ai_settings/search_details' %>
+  </div>
+  <p><%= embedding_review_search(overview) %></p>
+  <dl class="divide-y divide-cream-200 rounded-lg border border-cream-300 bg-surface-raised">
+    <% { active: report.current || overview.active, approved: report.approved }.compact.each do |role, model| %>
+      <div class="grid gap-1 px-4 py-3 sm:grid-cols-[10rem_minmax(0,1fr)]" data-model-role="<%= role %>">
+        <dt class="text-muted"><%= embedding_review_text("models.#{role}") %></dt>
+        <dd class="min-w-0 break-words">
+          <p class="font-semibold text-heading">
+            <span data-search-brief><%= model.model %></span>
+            <span data-search-detail><%= embedding_model_line(model) %></span>
+          </p>
+          <% if role == :approved || report.current %>
+            <% matched = model.stock.values.sum(&:permitted) %>
+            <% expected = model.stock.values.sum(&:expected) %>
+            <p class="tabular-nums" data-search-brief><%= embedding_review_coverage(report, role, matched, expected, overview.state) %></p>
+            <p class="tabular-nums" data-search-detail>
+              <%= embedding_review_text('coverage', matched: number_with_delimiter(matched), expected: number_with_delimiter(expected)) %>
+            </p>
+          <% end %>
+        </dd>
+      </div>
+    <% end %>
+  </dl>
+  <% if report.unresolved.any? || report.findings.any? %>
+    <p><%= embedding_review_text('unverified') %></p>
+  <% end %>
+  <% unless @index_health.clear? %>
+    <p class="tabular-nums">
+      <%= embedding_review_text('summary.backlog', pending: number_with_delimiter(@index_health.pending), failed: number_with_delimiter(@index_health.failed)) %>
+    </p>
+  <% end %>
+  <% incomplete = report.current&.stock&.values&.any? { |part| part.permitted < part.expected } %>
+  <% if overview.search.reason || overview.gap || incomplete || !@index_health.clear? %>
+    <p><%= embedding_review_text('summary.text_search') %></p>
+  <% end %>
+  <% if overview.reason %><p><%= embedding_review_text("reasons.#{overview.reason}") %></p><% end %>
+  <p><%= embedding_review_text('next_step', step: embedding_review_text("next_steps.#{overview.next_step}")) %></p>
+  <% if @index_receipt || @standard_catch_up %>
+    <p><%= embedding_review_text('catch_up') %></p>
+    <%= render Neo::Buttons::ButtonComponent.new(
+      variant: :secondary, size: :medium, confirm: t('views.confirm.reprocess_embeddings'),
+      form: { action: reprocess_embeddings_organisation_ai_sync_status_path(@current_organisation),
+              method: :post, params: { index_receipt: @index_receipt }.compact }
+    ) do %>
+      <%= t('views.organisations.ai_sync_statuses.show.reprocess_embeddings') %>
+    <% end %>
+  <% end %>
+</section>

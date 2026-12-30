@@ -1,0 +1,84 @@
+<%# locals: () %>
+<%# The access in force: whose it is, who gets the content, and the way to another one.
+    A part of it that does not do what it should stands here as well as in the table. %>
+<% package = @current_package %>
+<% problem = ai_access_problem(@organisation, @chat_problems) %>
+<section class="ai-access__section" aria-labelledby="ai_access_current_title">
+  <div class="flex flex-wrap items-center justify-between gap-x-4">
+    <h2 class="section-label text-heading" id="ai_access_current_title"><%= t('ai_access.current') %></h2>
+    <%= render 'search_details' if @model_overview %>
+  </div>
+  <div class="ai-access__card" data-current-access="<%= package ? 'package' : 'own' %>">
+    <div class="ai-access__top">
+      <div class="min-w-0">
+        <h3 class="text-base font-bold text-heading"><%= ai_access_title(@organisation, package) %></h3>
+        <% if (destination = ai_access_destination(@organisation, package)) %>
+          <p class="text-muted"><%= destination %></p>
+        <% end %>
+        <% if package && !package.published? %>
+          <p class="mt-1 text-amber-800"><%= t('views.organisations.ai_settings.packages.outside_grid.withdrawn_title') %>. <%= t('ai_access.withdrawn_hint') %></p>
+        <% end %>
+        <% if problem %>
+          <p class="mt-1 text-red-700" data-access-problem><%= problem %></p>
+        <% end %>
+      </div>
+      <%= render Neo::Buttons::ButtonComponent.new(variant: :secondary, url: providers_organisation_ai_settings_path(@organisation),
+                                                   data: { continue: 'providers' }) do %>
+        <%= t('ai_access.change') %>
+      <% end %>
+    </div>
+    <dl class="ai-access__rows">
+      <% if package %>
+        <div>
+          <dt><%= t('ai_access.privacy') %></dt>
+          <dd>
+            <%= render 'package_terms', jurisdiction: package.effective_jurisdiction, training: package.derived_training_usage,
+                                        retention: package.derived_retention, compact: @model_overview.present? %>
+            <%= render 'provider_note', package: %>
+          </dd>
+        </div>
+        <% if package.processing_region.present? %>
+          <div>
+            <dt><%= t('ai_access.region') %></dt>
+            <dd><%= ai_access_region(package) %></dd>
+          </div>
+        <% end %>
+      <% else %>
+        <div>
+          <dt><%= t('ai_access.key') %></dt>
+          <dd><%= t(@organisation.ai_custom_access_configured? ? 'ai_access.key_stored' : 'ai_access.key_missing') %></dd>
+          <%= link_to t('ai_access.edit'), organisation_ai_configuration_path(@organisation), class: 'ai-access__action',
+                      aria: { label: t('ai_access.edit_key') }, data: { continue: 'configuration' } %>
+        </div>
+      <% end %>
+      <% if package || @organisation.ai_custom_access_configured? %>
+        <div>
+          <dt><%= t('ai_access.last_check') %></dt>
+          <dd>
+            <% if @organisation.ai_connection_ok? %>
+              <i class="bi bi-check-lg text-green-800" aria-hidden="true"></i>
+            <% elsif @organisation.ai_connection_failed? %>
+              <i class="bi bi-x-lg text-red-700" aria-hidden="true"></i>
+            <% end %>
+            <%= ai_last_check(@organisation) %>
+          </dd>
+          <%= button_to t('ai_access.check_now'), test_connection_organisation_ai_settings_path(@organisation), class: 'ai-access__action' %>
+        </div>
+      <% end %>
+      <% if (note = ai_finding_note(@search_access, package:, overview: @model_overview)) %>
+        <div>
+          <dt><%= t('ai_access.finding.title') %></dt>
+          <dd><%= note %></dd>
+          <%= ai_finding_link(@organisation, package:) %>
+        </div>
+      <% end %>
+      <% if (withdrawn = Dictations::Choice.for(@organisation).withdrawn) %>
+        <div>
+          <dt><%= t('ai_access.dictation.title') %></dt>
+          <dd class="text-amber-800"><%= ai_dictation_withdrawn_line(withdrawn) %></dd>
+          <%= ai_dictation_link(@organisation) %>
+        </div>
+      <% end %>
+    </dl>
+  </div>
+</section>

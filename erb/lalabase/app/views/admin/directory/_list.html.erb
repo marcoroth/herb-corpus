@@ -1,0 +1,66 @@
+<%# locals: (key:, title:, count:, columns:, texts:, filters: [], heading: nil, intro: nil, server: nil) %>
+<%# The block draws the rows, each through admin/directory/row. heading: what stands at the end of the title line.
+    intro: what has to be read before the rows. texts: search, empty (no row at all), no_hits (none that matches).
+    server: a list the server pages (Admin::DirectoryHelper::ServerList); without it the browser does. %>
+<section class="dir-list" aria-labelledby="dir-title" data-controller="admin-directory-list"
+         data-action="click@window->admin-directory-list#dismiss keydown.esc->admin-directory-list#escape
+                      admin-directory:saved@window->admin-directory-list#saved"
+         data-storage-key="admin.<%= key %>.columns.<%= current_user.id %>"
+         data-admin-directory-list-server-value="<%= server.present? %>">
+  <header class="dir-title">
+    <h1 id="dir-title"><%= title %></h1>
+    <span id="dir-count"><%= count %></span>
+    <%= heading %>
+  </header>
+  <% if intro %>
+    <div class="dir-intro"><%= intro %></div>
+  <% end %>
+  <%= render 'admin/directory/tools', columns: columns, filters: filters, search: texts[:search], server: server %>
+  <%= tag.div class: 'dir-table-wrap', hidden: count.zero? do %>
+    <table class="list-table w-full" aria-labelledby="dir-title">
+      <thead>
+        <tr>
+          <% columns.each do |column| %>
+            <%= tag.th scope: 'col', class: 'column-head', data: { column: column.key }, hidden: !column.default do %>
+              <% if server %>
+                <span><%= column.label %></span>
+              <% else %>
+                <button type="button" data-action="admin-directory-list#sort">
+                  <%= column.label %>
+                  <i class="bi" aria-hidden="true"></i>
+                </button>
+              <% end %>
+            <% end %>
+          <% end %>
+          <th class="column-head" aria-hidden="true"></th>
+        </tr>
+      </thead>
+      <tbody><%= yield %></tbody>
+    </table>
+  <% end %>
+  <% narrowed = server && (server.search.present? || filters.any?(&:selected)) %>
+  <%= tag.div id: 'dir-empty', hidden: count.positive? do %>
+    <% if count.zero? && !narrowed %>
+      <%= texts.fetch(:empty) %>
+    <% else %>
+      <strong><%= texts.fetch(:no_hits) %></strong>
+      <% if server %>
+        <%= link_to t('admin.directory.reset_all'), server.path.call({}), class: 'dir-tool' %>
+      <% else %>
+        <button type="button" class="dir-tool" data-action="admin-directory-list#reset"><%= t('admin.directory.reset_all') %></button>
+      <% end %>
+    <% end %>
+  <% end %>
+  <% if server %>
+    <%= render 'admin/directory/server_pages', page: server.page, url: server.page_url %>
+  <% else %>
+    <footer class="dir-pages" hidden>
+      <span id="dir-range" role="status" data-template="<%= t('admin.directory.range') %>"></span>
+      <nav aria-label="<%= t('admin.directory.pages') %>" data-action="click->admin-directory-list#paginate">
+        <button type="button" data-step="-1" aria-label="<%= t('admin.directory.previous') %>"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+        <span id="dir-page-numbers"></span>
+        <button type="button" data-step="1" aria-label="<%= t('admin.directory.next') %>"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      </nav>
+    </footer>
+  <% end %>
+</section>

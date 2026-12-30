@@ -1,0 +1,63 @@
+<% series = { 50 => ["#007568", ""], 90 => ["#001871", "6 4"], 95 => ["#ba0c2f", ""], 99 => ["#8543a2", "2 4"] } %>
+<% points = report.timeline %>
+<% peak = points.filter_map(&:p99).max %>
+<% if peak %>
+  <% ceiling = [(peak * 10).ceil, 1].max / 10.0 %>
+  <% step = 960.0 / points.size %>
+  <% first = report.now - report.minutes.minutes %>
+  <% labels = points.each_with_index.map do |point, i| %>
+    <% start = first + (i * report.interval).minutes %>
+    <% values = point.percentiles.map { |level, ms| "p#{level} #{ms} ms" }.presence || ["No percentile data"] %>
+    <% [start.strftime("%d %b %H:%M"), "–", (start + report.interval.minutes).strftime("%H:%M UTC"), "·", pluralize(point.requests, "request"), "·", values.join(" · ")].join(" ") %>
+  <% end %>
+  <section class="panel" data-controller="percentile-trend">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2>Response time trend</h2>
+      <div class="flex gap-3 text-sm font-bold">
+        <% series.each do |level, (color, dash)| %>
+          <span class="flex items-center gap-1">
+            <svg width="22" height="8" aria-hidden="true"><path d="M0 4H22" stroke="<%= color %>" stroke-width="3" stroke-dasharray="<%= dash %>"/></svg>
+            p<%= level %>
+          </span>
+        <% end %>
+      </div>
+    </div>
+    <div class="mt-5 flex gap-2 text-xs tabular-nums">
+      <div class="flex h-48 flex-col justify-between text-right">
+        <span><%= ceiling.round(1) %> ms</span><span><%= (ceiling / 2).round(1) %></span><span>0</span>
+      </div>
+      <div class="min-w-0 grow">
+        <svg viewBox="0 0 960 200" preserveAspectRatio="none" class="h-48 w-full" role="img" aria-label="Response time percentiles over time">
+          <path d="M0 6H960 M0 100H960 M0 194H960" stroke="#ccd1e3" vector-effect="non-scaling-stroke"/>
+          <% series.each do |level, (color, dash)| %>
+            <% previous = nil %>
+            <% points.each_with_index do |point, i| %>
+              <% value = point.percentiles[level] %>
+              <% if value %>
+                <% x = (i + 0.5) * step %>
+                <% y = 194 - 188 * value / ceiling %>
+                <% if previous %>
+                  <line x1="<%= previous[0] %>" y1="<%= previous[1] %>" x2="<%= x %>" y2="<%= y %>" stroke="<%= color %>" stroke-width="<%= level == 95 ? 3 : 2 %>" stroke-dasharray="<%= dash %>" vector-effect="non-scaling-stroke"/>
+                <% end %>
+                <circle cx="<%= x %>" cy="<%= y %>" r="3" fill="<%= color %>"/>
+                <% previous = [x, y] %>
+              <% else %>
+                <% previous = nil %>
+              <% end %>
+            <% end %>
+          <% end %>
+          <% labels.each_with_index do |label, i| %>
+            <rect x="<%= i * step %>" width="<%= step %>" height="200" fill="#001871" fill-opacity="0"
+              data-percentile-trend-target="bucket" data-label="<%= label %>"
+              data-action="pointerenter->percentile-trend#inspect click->percentile-trend#inspect"/>
+          <% end %>
+        </svg>
+        <input type="range" min="0" max="<%= points.size - 1 %>" value="<%= points.rindex(&:p95) %>" aria-label="Inspect response time interval"
+          class="w-full accent-cap" data-percentile-trend-target="slider" data-action="input->percentile-trend#select">
+        <div class="flex justify-between gap-1"><span><%= first.strftime("%H:%M") %></span><span><%= report.interval %> min intervals</span><span><%= report.now.strftime("%H:%M UTC") %></span></div>
+      </div>
+    </div>
+    <p class="mt-4 rounded-md bg-surface p-3 text-sm tabular-nums" data-percentile-trend-target="readout" role="status"><%= labels[points.rindex(&:p95)] %></p>
+    <p class="mt-2 text-sm">Move the slider or tap the chart to inspect an interval. Gaps indicate missing or incomplete samples.</p>
+  </section>
+<% end %>

@@ -1,0 +1,51 @@
+<%# "Inhalte finden": the part of the access that turns the texts of the organisation into
+    something the AI can look things up in. What it does, where it stands and, with an own
+    key, the form that sets it up. Nothing switches it on by itself. %>
+<% access = @search_access %>
+<% package = @current_package %>
+<% examples = if access.missing? then 'examples_lead'
+              elsif package && access.state == :ready then 'examples_lead_ready'
+              end %>
+<%= render layout: 'lane', locals: { title: t('ai_access.finding.title'), lead: ai_finding_line(access, package:), row: 'ai_finding_link' } do %>
+  <div class="space-y-4 [&>:first-child]:mt-0" data-finding="<%= access.state %>">
+    <% unless access.state == :reviewed %>
+      <p><%= t("ai_access.finding.states.#{access.state}") %> <%= t("ai_access.finding.#{examples}") if examples %></p>
+    <% end %>
+    <% if examples %>
+      <ul class="ai-access__examples">
+        <% %i[chat meaning duplicates code].each do |example| %>
+          <li><strong><%= t("ai_access.finding.examples.#{example}.title") %></strong> <%= t("ai_access.finding.examples.#{example}.body") %></li>
+        <% end %>
+      </ul>
+    <% end %>
+    <% offer = @search_offers.find { |open| open.chosen_by?(@organisation) } if access.platform %>
+    <% if offer %><p class="text-muted"><%= ai_offer_place(offer) %></p><% end %>
+    <% if @model_overview && %i[current setup].include?(@model_overview.state) %>
+      <%= render 'model_change', overview: @model_overview %>
+    <% end %>
+    <% if @model_overview && @model_overview.state != :unclear %>
+      <%= render 'model_routes', overview: @model_overview %>
+    <% end %>
+    <% if package %>
+      <p class="text-muted"><%= t('ai_access.finding.package_hint') %></p>
+    <% end %>
+    <% if package && @model_overview.nil? && @organisation.ai_own_search_stored? %>
+      <%# Beside a package all there is to do is to take it away, and only once its index
+          answers no more: the removal takes that index along. An index in the operator's
+          charge can still be read through it, so nothing is said there. %>
+      <% needed = Embeddings::OwnSpaces.serving?(@organisation) %>
+      <% resting = @organisation.ai_platform_search? ? 'resting_platform' : 'resting' %>
+      <p class="text-muted">
+        <%= t(needed ? 'ai_access.finding.still_needed' : "ai_access.finding.#{resting}") %>
+        <% unless needed %>
+          <%= link_to t('ai_access.finding.form.remove'), organisation_ai_search_access_path(@organisation), class: 'ai-access__action ai-access__action--danger',
+                      data: { turbo_method: :delete, turbo_confirm: t("ai_access.finding.#{resting}_confirm") } %>
+        <% end %>
+      </p>
+    <% end %>
+    <% unless access.attention? || access.state == :waiting %>
+      <p><%= link_to t('ai_access.finding.show_index'), organisation_ai_sync_status_path(@organisation), class: 'ai-access__action' %></p>
+    <% end %>
+    <%= render 'form' if editable? %>
+  </div>
+<% end %>

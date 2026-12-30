@@ -1,133 +1,99 @@
 <% @page_title = "Workflow Runs" %>
 
 <% if !@runs.empty? && !@runs.first.completed? %>
-  <div class="auto-refresh hidden" data-interval="10"></div>
+  <div class="auto-refresh" data-interval="10" hidden></div>
 <% end %>
 
 <%== render("github/tabbar") %>
 
 <% now = Time.now
-   repository_name = @repository.name
-   run_path_prefix = "#{path(@installation)}/repository/#{@repository.ubid}/run"
-   badge_class = "inline-flex items-baseline rounded-md px-2 text-xs font-medium leading-5" %>
+   installation_path = path(@installation) %>
 
-<div class="grid grid-cols-1 gap-6">
-  <div class="md:flex md:items-center md:justify-between">
-    <h3 class="text-2xl font-bold leading-7 text-gray-900 sm:truncate sm:tracking-tight">
-      <%= repository_name %>
-    </h3>
+<div class="github-runs">
+  <div>
+    <%== part("github/repository_picker", path: "#{installation_path}/runs") %>
   </div>
 
-  <div class="overflow-hidden rounded-lg shadow ring-1 ring-black ring-opacity-5 bg-white divide-y divide-gray-200">
-    <div class="overflow-x-auto">
-      <table id="workflow-runs" class="min-w-full divide-y divide-gray-300">
-        <% unless @runs.empty? %>
-          <thead class="bg-gray-50">
-            <tr>
-              <th scope="col" class="pl-4 pr-3 sm:pl-6 py-3.5 text-left text-sm font-semibold text-gray-900">
-                Workflow Run
-              </th>
+  <div class="card">
+    <table id="workflow-runs">
+      <% unless @runs.empty? %>
+        <thead>
+          <tr>
+            <th scope="col">Workflow Run</th>
+            <th scope="col" class="trigger-column">Trigger</th>
+            <th scope="col" class="branch-column">Branch / Commit</th>
+            <th scope="col" class="timing">Timing</th>
+          </tr>
+        </thead>
+      <% end %>
 
-              <th scope="col" class="pl-3 pr-6 min-[1200px]:pr-3 py-3.5 text-left text-sm font-semibold text-gray-900">
-                Status
-              </th>
+      <tbody>
+        <% if @runs.empty? %>
+          <tr>
+            <td colspan="4">
+              <%== part(
+                "components/empty_state",
+                icon: "hero-clock",
+                title: "No workflow runs",
+                description: "No workflow runs were created between #{@empty_date_range.join(" and ")} (UTC)."
+              ) %>
+            </td>
+          </tr>
+        <% else %>
+          <% @runs.each do |run| %>
+            <% repository_name = @repository ? @repository.name : @repository_names[run.repository_id]
+               run_path = "#{installation_path}/repository/#{UBID.to_ubid(run.repository_id)}/run/#{run.create_date}/#{run.run_id}/#{run.run_attempt}" %>
 
-              <th
-                scope="col"
-                class="hidden min-[1640px]:table-cell px-3 py-3.5 text-left text-sm font-semibold text-gray-900"
-              >
-                Branch / Commit
-              </th>
+            <tr id="run-<%= run.run_id %>-<%= run.run_attempt %>">
+              <td>
+                <div>
+                  <%== part("github/status_icon", run:) %>
 
-              <th
-                scope="col"
-                class="
-                  hidden min-[1200px]:table-cell pl-3 pr-4 sm:pr-6 py-3.5 text-left text-sm font-semibold
-                  text-gray-900
-                "
-              >
-                Timing
-              </th>
-            </tr>
-          </thead>
-        <% end %>
-
-        <tbody class="divide-y divide-gray-200 bg-white">
-          <% if @runs.empty? %>
-            <tr>
-              <td colspan="4" class="text-center py-4 px-8 lg:px-32">
-                <%== part(
-                  "components/empty_state",
-                  icon: "hero-clock",
-                  title: "No workflow runs",
-                  description: "No workflow runs were created between #{@empty_date_range.join(" and ")} (UTC)."
-                ) %>
-              </td>
-            </tr>
-          <% else %>
-            <% @runs.each do |run| %>
-              <% status_text, status_color = github_workflow_run_status_label(run) %>
-
-              <tr id="run-<%= run.run_id %>-<%= run.run_attempt %>">
-                <td
-                  class="
-                    pl-4 pr-3 sm:pl-6 py-4 text-sm w-full max-w-0 min-[1200px]:w-auto min-[1200px]:max-w-none
-                    min-[1400px]:w-full min-[1400px]:max-w-0 min-[1640px]:w-auto min-[1640px]:max-w-none
-                  "
-                >
-                  <div class="min-[1200px]:max-w-[500px] min-[1400px]:max-w-none">
-                    <div class="font-medium text-gray-900 min-[1640px]:max-w-md truncate">
-                      <a
-                        href="<%= run_path_prefix %>/<%= run.create_date %>/<%= run.run_id %>/<%= run.run_attempt %>"
-                        class="text-orange-600 hover:text-orange-700"
-                      >
-                        <%= run.display_title %>
-                      </a>
+                  <div>
+                    <div>
+                      <a href="<%= run_path %>"><%= run.display_title %></a>
                     </div>
 
-                    <div class="mt-1 text-gray-500 text-xs truncate">
-                      <%= run.event %> by
-                      <a href="https://github.com/<%= run.actor_login %>" class="hover:underline"><%= run.actor_login %></a>
+                    <div <% if @repository %> class="narrow-only" <% end %>>
+                      <% if repository_name && !@repository %>
+                        <span><%= repository_name.delete_prefix("#{@installation.name}/") %></span>
+                      <% end %>
+
+                      <span class="narrow-only">
+                        <%== part("github/run_event", run:) %>
+                        <%== part("github/run_branch", run:, repository_name:) %>
+                      </span>
                     </div>
 
-                    <% if run.head_branch || run.commit_hash %>
-                      <div class="mt-1 text-gray-500 text-xs truncate min-[1640px]:hidden">
-                        <%== part("github/run_branch", run:, repository_name:, compact: true) %>
-                      </div>
-                    <% end %>
-
-                    <div class="mt-1 text-gray-500 text-xs truncate min-[1200px]:hidden">
+                    <div>
                       <%== part("github/run_timing", run:, now:, compact: true) %>
                     </div>
                   </div>
-                </td>
+                </div>
+              </td>
 
-                <td class="pl-3 pr-6 min-[1200px]:pr-3 py-4 text-sm whitespace-nowrap">
-                  <span class="<%= badge_class %> <%= status_color %>"><%= status_text %></span>
-                </td>
+              <td class="trigger-column">
+                <%== part("github/run_event", run:) %>
+              </td>
 
-                <td class="hidden min-[1640px]:table-cell px-3 py-4 text-sm">
+              <td class="branch-column">
+                <div>
                   <%== part("github/run_branch", run:, repository_name:) %>
-                </td>
+                </div>
+              </td>
 
-                <td class="hidden min-[1200px]:table-cell pl-3 pr-4 sm:pr-6 py-4 text-sm text-gray-500 whitespace-nowrap">
-                  <%== part("github/run_timing", run:, now:) %>
-                </td>
-              </tr>
-            <% end %>
+              <td class="timing">
+                <%== part("github/run_timing", run:, now:) %>
+              </td>
+            </tr>
           <% end %>
-        </tbody>
-      </table>
-    </div>
+        <% end %>
+      </tbody>
+    </table>
 
     <% if @older_runs_params %>
-      <div class="px-4 py-3 sm:px-6 flex justify-end">
-        <a
-          href="?<%= to_query_string(@older_runs_params) %>"
-          class="text-sm font-medium text-orange-600 hover:underline"
-        >
-          Older Runs
-        </a>
+      <div>
+        <a href="?<%= to_query_string(@older_runs_params) %>">Older Runs</a>
       </div>
     <% end %>
   </div>

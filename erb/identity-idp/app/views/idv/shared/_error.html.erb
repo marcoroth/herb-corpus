@@ -27,35 +27,31 @@ locals:
 <% self.title = local_assigns.fetch(:title, heading) %>
 
 <% if nds_layout? %>
-  <% if local_assigns[:current_step] and defined?(step_indicator_steps) %>
+  <% progress_substep = NDS::AccountCreationSteps.verification_substep_for(local_assigns[:current_step]) %>
+  <% if progress_substep && !nds_in_person_proofing_steps? %>
     <% content_for(:nds_header_progress) do %>
-      <%= nds_account_creation_progress(
-            step: :verification,
-            substep: step_indicator_steps.index { |s| s[:name] == local_assigns[:current_step] }.to_i + 1,
-          ) %>
+      <%= nds_account_creation_progress(step: :verification, substep: progress_substep) %>
     <% end %>
   <% end %>
 
-  <%= render NDS::FormPageComponent.new(title: heading) do |page| %>
+  <% body = capture { yield } %>
+  <% body_present = strip_tags(body).present? %>
+  <%# Body copy is the centered intro; copy with a list stays a start-aligned muted block. %>
+  <% body_has_list = body.match?(/<[ou]l[\s>]/) %>
+  <%= render NDS::FormPageComponent.new(
+        title: heading,
+        subtitle: (body if body_present && !body_has_list),
+      ) do |page| %>
     <% page.with_media do %>
-      <span class="nds-status-icon nds-status-icon--<%= icon_name %>">
-        <%= render NDS::IconComponent.new(icon: icon_name, size: 24) %>
-      </span>
+      <%= render NDS::StatusIconComponent.new(
+            status: { error: :error, warning: :warning }.fetch(icon_name.to_sym, :info),
+            icon: icon_name,
+          ) %>
     <% end %>
 
-    <% body = capture { yield } %>
-    <% page.with_body do %>
-      <% if strip_tags(body).present? %>
-        <hr class="divider" />
-      <% end %>
-
-      <%= body %>
-
-      <% if local_assigns[:secondary_action] && local_assigns[:secondary_action_heading] %>
-        <h2 class="heading-s"><%= local_assigns[:secondary_action_heading] %></h2>
-      <% end %>
-      <% if local_assigns[:secondary_action] && local_assigns[:secondary_action_text] %>
-        <p><%= local_assigns[:secondary_action_text] %></p>
+    <% if body_present && body_has_list %>
+      <% page.with_body do %>
+        <div class="copy copy--muted"><%= body %></div>
       <% end %>
     <% end %>
 
@@ -75,14 +71,14 @@ locals:
           <%= render ButtonComponent.new(
                 url: secondary_action[:url],
                 method: secondary_action[:method],
-                variant: :secondary,
+                variant: local_assigns[:action] ? :tertiary : :primary,
                 full_width: true,
                 **(secondary_action[:new_tab] ? { target: '_blank', rel: 'noopener' } : {}),
               ).with_content(secondary_action[:text]) %>
         <% end %>
 
         <%= render NDS::TroubleshootingOptionsComponent.new(
-              heading: troubleshooting_heading,
+              heading: nil,
               options: local_assigns.fetch(:options, []),
             ) %>
       <% end %>

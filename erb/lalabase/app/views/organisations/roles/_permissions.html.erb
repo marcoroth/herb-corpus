@@ -1,0 +1,46 @@
+<%# locals: (role:) %>
+<%= search_field_tag nil, nil, id: 'permission-search', class: 'people-input my-3 w-full', autocomplete: 'off',
+                     placeholder: t('role_workspace.search'), aria: { label: t('role_workspace.search') },
+                     data: { action: 'input->role-workspace#search keydown.enter->role-workspace#stopSubmit' } %>
+<% Permission::CATEGORIES.each do |category, actions| %>
+  <details class="role-group" data-group="<%= category %>">
+    <summary class="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold">
+      <i class="bi bi-chevron-right text-xs" aria-hidden="true"></i><%= category_name(category) %>
+      <span class="ms-auto whitespace-nowrap text-xs font-normal tabular-nums text-muted" data-count></span>
+    </summary>
+    <% actions.each do |action| %>
+      <% key = "#{category}_#{action}" %>
+      <% granting = permission_included_by(category, action) %>
+      <% lock = role_permission_lock(role, category, action, pending_invitations: @invitation_counts.fetch(role.id, 0)) %>
+      <% editable = lock.nil? %>
+      <% checked = role_permission_checked?(@permissions, @submitted_permissions, category, action, editable) %>
+      <% input_name = "permissions[#{category}][#{action}]" %>
+      <div data-slot="<%= key %>">
+        <label class="role-check" data-action="change->role-workspace#update" data-right="<%= key %>" data-included-by="<%= "#{category}_#{granting}" if granting %>">
+          <% if editable %>
+            <%= hidden_field_tag input_name, '0', id: nil, form: 'role-editor' %>
+          <% end %>
+          <%= check_box_tag input_name, '1', checked, id: "right_#{key}", disabled: !editable, form: 'role-editor',
+                            data: { stored: @permissions.dig(category, action) },
+                            aria: { label: "#{permission_name(category, action)} · #{role_editor_name(role)}", describedby: "hint_#{key}" } %>
+          <span>
+            <span class="role-check-name"><%= permission_name(category, action) %></span>
+            <span id="hint_<%= key %>" class="block text-xs text-muted">
+              <span class="role-explanation"><%= get_permission_description(category, action) %></span>
+              <% unless editable %>
+                <span class="block"><i class="bi bi-lock" aria-hidden="true"></i> <%= lock %></span>
+              <% end %>
+              <% if granting %>
+                <span data-included hidden>
+                  <%= t('role_workspace.included_by', name: permission_name(category, granting)) %>
+                  <% if category == :projects %><span class="role-explanation block font-normal"><%= t('role_workspace.project_access') %></span><% end %>
+                </span>
+              <% end %>
+            </span>
+          </span>
+        </label>
+      </div>
+    <% end %>
+  </details>
+<% end %>
+<p class="py-3 text-sm text-muted" role="status" data-empty hidden><%= t('role_workspace.no_results') %></p>

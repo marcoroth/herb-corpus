@@ -1,0 +1,113 @@
+<%# locals: () %>
+<%# "KI-Bereiche": which model works where and who gets the data for it. Everything is in
+    view, nothing folded. With an own key an area picks a model of that key, with a
+    package a tier of the package. Where there is no choice, the row says what is so.
+    Two groups are set up by themselves, in a lane beside the table: the link stands at
+    the end of their head (AiAccessLane). %>
+<% package = @current_package %>
+<% catalogue = @model_catalogue %>
+<% kind = if package
+            :tiers if package.published?
+          elsif !catalogue.none?
+            :models
+          end %>
+<% choices = case kind
+             when :tiers then AiTaskTiers.for(@organisation, default: nil)
+             when :models then AiTaskModels.for(@organisation)
+             else {}
+             end %>
+<% fixed = ai_fixed_areas(@organisation, package, overview: @model_overview) %>
+<% own_recipient = Lalabase::Llm::Factory.own_chat_recipient_label(@organisation) unless package %>
+<% lanes = { finding: ['ai_finding', ai_finding_link(@organisation, package:, id: 'ai_finding_link')],
+             speech: ['ai_dictation', ai_dictation_link(@organisation, id: 'ai_dictation_link')] } %>
+<section class="ai-access__section" id="ai_areas" aria-labelledby="ai_areas_title">
+  <% table = capture do %>
+    <div class="ai-access__lead">
+      <div>
+        <h2 class="section-label text-heading" id="ai_areas_title"><%= t('ai_access.areas') %></h2>
+        <p class="mt-1 text-muted"><%= t(package ? 'ai_access.areas_lead_package' : 'ai_access.areas_lead') %></p>
+      </div>
+      <% if kind == :models %>
+        <div class="ai-access__standard" data-area-row data-area-name="<%= t('ai_access.standard_model') %>">
+          <label for="standard_model"><%= t('ai_access.standard_model') %><%= render 'area_dot' %></label>
+          <% if catalogue.free_text? %>
+            <%= text_field_tag :standard_model, catalogue.chosen, required: true, autocomplete: 'off', maxlength: AiTaskModels::NAME_LIMIT, class: 'ai-access__field' %>
+          <% else %>
+            <% prompt = t('views.organisations.ai_overview.configuration.model_prompt') if catalogue.chosen.blank? %>
+            <%= select_tag :standard_model, options_for_select(ai_area_model_options(catalogue, catalogue.chosen, blank: prompt), catalogue.chosen.to_s), required: true, class: 'ai-access__field' %>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+    <% if kind == :models && catalogue.unavailable? %>
+      <p class="mb-3 text-amber-800" id="ai_model_list_unavailable"><i class="bi bi-exclamation-triangle mr-1" aria-hidden="true"></i><%= t('views.organisations.ai_overview.configuration.model_list_unavailable', provider: ai_own_provider_name(@organisation)) %></p>
+    <% end %>
+    <table class="ai-access__areas" aria-labelledby="ai_areas_title">
+      <thead>
+        <tr>
+          <th class="column-head" scope="col"><%= t('ai_access.area') %></th>
+          <th class="column-head" scope="col"><%= t('ai_access.model') %></th>
+          <th class="column-head" scope="col"><%= t('ai_access.recipient') %></th>
+        </tr>
+      </thead>
+      <% AiAccessHelper::AREA_GROUPS.each do |group, features| %>
+        <% anchor, link = lanes[group] %>
+        <%= tag.tbody id: anchor do %>
+          <tr class="ai-access__group">
+            <th colspan="<%= link ? 2 : 3 %>" scope="rowgroup"><%= t("ai_access.groups.#{group}") %></th>
+            <% if link %><td><%= link %></td><% end %>
+          </tr>
+          <% features.each do |feature| %>
+            <% name = t("ai_access.tasks.#{feature}") %>
+            <% if choices.key?(feature.to_s) %>
+              <% chosen = choices[feature.to_s] %>
+              <% field = "ai_task_#{kind}[#{feature}]" %>
+              <tr data-feature="<%= feature %>" data-area-row data-area-name="<%= name %>">
+                <th scope="row"><%= name %><%= render 'area_dot' %></th>
+                <td>
+                  <% if kind == :tiers %>
+                    <% options = ai_area_tier_options(package, chosen) %>
+                    <%= select_tag field, options_for_select(options, options.any? { |_, key,| key == chosen } ? chosen : ''), id: "area_#{feature}", required: true,
+                                   class: 'ai-access__field', aria: { label: t('ai_access.tier_for', area: name) } %>
+                  <% elsif catalogue.free_text? %>
+                    <%= text_field_tag field, chosen, id: "area_#{feature}", autocomplete: 'off', maxlength: AiTaskModels::NAME_LIMIT,
+                                       placeholder: t('ai_access.standard'), class: 'ai-access__field', aria: { label: t('ai_access.model_for', area: name) } %>
+                  <% else %>
+                    <%= select_tag field, options_for_select(ai_area_model_options(catalogue, chosen), chosen.to_s), id: "area_#{feature}",
+                                   class: 'ai-access__field', aria: { label: t('ai_access.model_for', area: name) } %>
+                  <% end %>
+                </td>
+                <td data-label="<%= t('ai_access.recipient') %>" data-recipient><%= kind == :tiers ? Lalabase::Llm::Factory.tier_recipient_label(package.tier_for(chosen)) || '–' : own_recipient || '–' %></td>
+              </tr>
+            <% else %>
+              <%= render 'area_fixed', feature:, name:, area: fixed.fetch(feature) %>
+            <% end %>
+          <% end %>
+        <% end %>
+      <% end %>
+    </table>
+  <% end %>
+  <% if kind %>
+    <%= form_with url: public_send("update_task_#{kind}_organisation_ai_settings_path", @organisation), method: :post,
+                  data: { ai_access_target: 'form', action: 'change->ai-access#mark input->ai-access#mark' } do %>
+      <%= hidden_field_tag :next, '', id: nil, disabled: true, data: { ai_access_target: 'next' } %>
+      <%= hidden_field_tag :selection_token, (kind == :tiers ? Actors::UpdateAiTaskTiers : Actors::UpdateAiTaskModels).selection_token(@organisation), id: nil %>
+      <%= hidden_field_tag :ai_package_id, package.id, id: nil if package %>
+      <%= table %>
+      <%# Before the script has counted anything the button is there as it is without one. %>
+      <noscript>
+        <div class="ai-access__save"><button type="submit" class="ai-access__action"><%= t(kind == :tiers ? 'ai_access.save' : 'ai_access.save_and_check') %></button></div>
+      </noscript>
+      <div class="ai-access__save" hidden data-ai-access-target="bar">
+        <span role="status" data-ai-access-target="count"></span>
+        <button type="button" class="ai-access__action ai-access__action--danger" data-action="ai-access#discard"><%= t('ai_access.discard') %></button>
+        <%= render Neo::Buttons::ButtonComponent.new(variant: :primary, type: :submit) do %>
+          <%= t(kind == :tiers ? 'ai_access.save' : 'ai_access.save_and_check') %>
+        <% end %>
+      </div>
+    <% end %>
+  <% else %>
+    <%= table %>
+  <% end %>
+</section>
+<%= render 'unsaved_dialog' if kind %>

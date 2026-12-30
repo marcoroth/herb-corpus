@@ -6,9 +6,12 @@
 <%= extends_layout 'nds/base', body_class: local_assigns.fetch(:body_class, 'site') do %>
   <%= link_to t('shared.skip_link'), '#main-content', class: 'skip-link' %>
 
+  <%# Product Flows mobile frames pad page content 32px top and bottom: the DS mobile-compact density. %>
   <%= render NDS::PageShellComponent.new(
         width: local_assigns.fetch(:page_width, :form),
-        density: local_assigns[:page_density],
+        density: local_assigns[:page_density] || content_for(:nds_page_density).presence ||
+          # Auth flow screens use Figma's mobile 32px content padding; account pages don't.
+          (:mobile_compact unless content_for?(:nds_account_header)),
         align: local_assigns[:page_align],
         surface: local_assigns[:page_surface],
         main_tag: local_assigns[:user_main_tag] == false ? :div : :main,
@@ -16,8 +19,13 @@
           content_for?(:hide_page_chrome),
         hide_footer: local_assigns.fetch(:hide_page_footer, false) ||
           content_for?(:hide_page_footer),
+        # The DS auth-entry layout sets its own page insets.
+        auth_entry: content_for?(:nds_auth_entry),
       ) do |shell| %>
-    <% if content_for?(:nds_account_header) %>
+    <%# Signed-in header: account pages (nds_account_header), and signed-in auth-flow pages whose
+        Product Flows frames show the account email menu (nds_signed_in_header, e.g. the
+        America.gov consent page 2133:603), which keep the auth-flow density. %>
+    <% if content_for?(:nds_account_header) || (content_for?(:nds_signed_in_header) && current_user) %>
       <% shell.with_chrome do %>
         <%= render NDS::AccountHeaderComponent.new(
               user: current_user,
@@ -31,6 +39,7 @@
         <%= render NDS::PageChromeComponent.new(
               agency_name: agency_sp && decorated_sp_session.sp_name,
               agency_logo_url: agency_sp&.logo_url,
+              auth_entry: content_for?(:nds_auth_entry),
             ) do |chrome| %>
           <% if content_for?(:nds_header_progress) %>
             <% chrome.with_progress do %>
@@ -42,10 +51,11 @@
     <% end %>
     <% shell.with_body do %>
       <%= yield(:pre_flash_content) if content_for?(:pre_flash_content) %>
-      <% unless content_for?(:skip_layout_flash) %>
-        <div class="auth-page__flash">
-          <%= render FlashComponent.new(flash: flash) %>
-        </div>
+      <% layout_flash = FlashComponent.new(flash: flash) unless content_for?(:skip_layout_flash) %>
+      <%# Only wrap a flash that renders: an empty wrapper is still a flex item of %>
+      <%# .auth-page__main and adds the stack gap above the page content. %>
+      <% if layout_flash&.alerts.present? %>
+        <div><%= render layout_flash %></div>
       <% end %>
       <%= render 'shared/account_recovery_pending_banner' if controller_path.start_with?('two_factor_authentication/') %>
       <%= yield %>
@@ -69,5 +79,5 @@
                } %>
   <% end %>
 
-  <%= javascript_packs_tag_once('application') %>
+  <%= javascript_packs_tag_once('application', 'nds-application') %>
 <% end %>

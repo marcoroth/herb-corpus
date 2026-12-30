@@ -1,0 +1,74 @@
+<%= turbo_frame_tag "event_forecast" do %>
+  <% forecast = @forecast %>
+  <section class="panel min-w-0 space-y-4" aria-label="Event forecast">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2>Event forecast</h2>
+      <% if forecast.first %>
+        <span class="text-sm font-semibold"><%= forecast.first.strftime("%d %b %Y") %> – <%= forecast.last.strftime("%d %b %Y") %></span>
+      <% end %>
+    </div>
+    <% if @limited %>
+      <p role="status" class="font-semibold">Recently refreshed. Please wait one minute between retries.</p>
+    <% end %>
+    <% if forecast.outlook_unavailable %>
+      <p>NWS local forecast unavailable.</p>
+      <%= render "safety_dashboards/retry", source: "outlook", label: "NWS forecast" %>
+    <% end %>
+    <% if forecast.periods.any? %>
+      <details class="rounded-lg border border-mist p-3">
+        <summary class="cursor-pointer font-bold text-cap">NWS local forecast · Updated <%= forecast.updated_at.strftime("%d %b %Y %H:%M %Z") %></summary>
+        <% forecast.periods.each do |time, text| %>
+          <p class="mt-2 text-sm"><b><%= time.strftime("%a %d %b %H:%M %Z") %></b> · <%= text %></p>
+        <% end %>
+      </details>
+    <% end %>
+    <% if forecast.error %>
+      <p><%= forecast.error %></p>
+      <%= render "safety_dashboards/retry", source: "hourly", label: "hourly forecast" if forecast.hourly_requested %>
+    <% else %>
+      <% hours = forecast.hours %>
+      <div class="text-sm">
+        <p><b>Available hours</b> · <%= hours.first.time.strftime("%d %b %H:%M %Z") %> – <%= hours.last.time.strftime("%d %b %H:%M %Z") %> · <%= @event.meal_time_zone %></p>
+        <p><b>Hourly model data retrieved</b> · <%= forecast.checked_at.strftime("%d %b %Y %H:%M %Z") %> · <%= link_to "Open-Meteo", "https://open-meteo.com/en/docs", target: "_blank", rel: "noopener", class: "underline" %>
+          blends model runs with different issue times. <%= @event.weather_latitude ? "Encampment location" : "#{@event.metar_station} station location" %>.</p>
+        <% if hours.first.time.hour > 0 || hours.first.time.to_date > forecast.first || hours.last.time.to_date < forecast.last || hours.last.time.hour < 23 %>
+          <p class="mt-2 font-semibold">Partial coverage. Only available hours from the current hour through the forecast horizon are shown.</p>
+        <% end %>
+      </div>
+      <div data-controller="forecast" data-forecast-hours-value="<%= hours.map(&:chart).to_json %>" class="space-y-4">
+        <details class="rounded-lg bg-surface p-4">
+          <% risks = forecast.risks %>
+          <summary class="cursor-pointer font-bold text-cap">Temperature concerns (<%= risks.size %>)</summary>
+          <% if risks.empty? %>
+            <p>No thresholds crossed in the available estimates.</p>
+          <% else %>
+            <div class="mt-2 max-h-48 overflow-y-auto">
+              <% risks.each do |from, to, risk| %>
+                <button type="button" class="flex w-full flex-wrap justify-between gap-x-4 border-b border-mist py-2 text-left text-sm hover:underline"
+                        data-action="forecast#inspectRisk" data-index="<%= hours.index { |hour| hour.time == from } %>">
+                  <b><%= risk %></b>
+                  <span><%= from.strftime("%d %b %H:%M %Z") %><%= " – #{to.strftime("%d %b %H:%M %Z")}" unless from == to %></span>
+                </button>
+              <% end %>
+            </div>
+          <% end %>
+          <p class="mt-2 text-xs">Times identify hourly samples. Missing values are excluded. Use current conditions and a local WBGT meter for decisions.</p>
+        </details>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label class="font-semibold">Plot range
+            <select data-forecast-target="day" data-action="forecast#filter" class="rounded border p-2">
+              <option value="">All available hours</option>
+              <% hours.map { |hour| hour.time.to_date }.uniq.each do |day| %>
+                <option value="<%= day.iso8601 %>"><%= day.strftime("%a %d %b") %></option>
+              <% end %>
+            </select>
+          </label>
+          <strong data-forecast-target="stamp" aria-live="polite"></strong>
+        </div>
+        <input type="range" aria-label="Inspect forecast hour" class="w-full accent-cap" min="0" value="0" data-forecast-target="slider" data-action="input->forecast#inspectHour">
+        <div data-forecast-target="plots" class="space-y-5"></div>
+        <p class="text-xs">Select a concern, point at a plot or use the slider. Toggle a series with its label. Precipitation covers the preceding hour. Gaps mean unavailable or outside the calculation range.</p>
+      </div>
+    <% end %>
+  </section>
+<% end %>

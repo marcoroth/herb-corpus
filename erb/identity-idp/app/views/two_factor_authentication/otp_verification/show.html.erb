@@ -1,4 +1,4 @@
-<% self.title = t('titles.enter_2fa_code.one_time_code') %>
+<% self.title = t('titles.enter_2fa_code.one_time_code') unless nds_layout? %>
 
 <% if nds_layout? %>
   <% if in_account_creation_flow? %>
@@ -11,26 +11,34 @@
   <% end %>
 
   <% otp_invalid_error = flash[:error] == t('two_factor_authentication.invalid_otp') ? flash.delete(:error) : nil %>
+  <%# Product Flows draws the expiry countdown (DS slim alert) only on the Account tab add-phone
+      frames (1276:28611); the sign-in and account-creation frames show none, so there it runs for
+      screen readers only. %>
+  <% visible_countdown = @presenter.otp_expiration.present? && @presenter.unconfirmed_phone? &&
+                         !in_account_creation_flow? %>
 
+  <% self.title = @presenter.header %>
   <%= render NDS::FormPageComponent.new(
         title: @presenter.header,
-        subtitle: safe_join([@presenter.nds_code_sent_message, @presenter.nds_do_not_share_message], ' '),
+        subtitle: tag.p(
+          safe_join([@presenter.nds_code_sent_message, @presenter.nds_do_not_share_message], ' '),
+        ),
+        subtitle_emphasis: true,
       ) do |page| %>
-    <% if otp_invalid_error || @landline_alert || @presenter.otp_expiration.present? %>
+    <% if otp_invalid_error || @landline_alert || visible_countdown %>
       <% page.with_alert do %>
         <% if otp_invalid_error %>
           <%= render AlertComponent.new(
                 type: :error,
                 title: t('nds.otp_verification.invalid_otp_heading'),
-                class: 'margin-bottom-4',
               ).with_content(t('nds.otp_verification.invalid_otp_body')) %>
         <% end %>
         <% if @landline_alert %>
-          <%= render AlertComponent.new(type: :warning, class: 'margin-bottom-2') do %>
+          <%= render AlertComponent.new(type: :warning) do %>
             <%= @presenter.landline_warning %>
           <% end %>
         <% end %>
-        <% if @presenter.otp_expiration.present? %>
+        <% if visible_countdown %>
           <div id="otp-live-phase" class="usa-sr-only" aria-live="polite" aria-atomic="true"></div>
           <div id="otp-live-expiry" class="usa-sr-only" role="alert" aria-atomic="true"></div>
 
@@ -39,7 +47,7 @@
                 phases: @presenter.alert_countdown_phases,
                 sr_phase_region_id: 'otp-live-phase',
                 sr_expiry_region_id: 'otp-live-expiry',
-                alert_options: { class: 'margin-bottom-4', role: 'presentation' },
+                alert_options: { class: 'usa-alert--slim', role: 'presentation' },
                 countdown_options: { update_interval: 1.second },
               ) %>
         <% end %>
@@ -47,61 +55,48 @@
     <% end %>
 
     <% page.with_body do %>
-      <%= simple_form_for('') do |f| %>
+      <% if @presenter.otp_expiration.present? && !visible_countdown %>
+        <%# Product Flows shows no expiry countdown on this page (user: follow Figma). The
+            countdown still runs for screen readers: the live regions announce each phase, and
+            the alert itself is visually hidden. %>
+        <div id="otp-live-phase" class="usa-sr-only" aria-live="polite" aria-atomic="true"></div>
+        <div id="otp-live-expiry" class="usa-sr-only" role="alert" aria-atomic="true"></div>
+        <div class="usa-sr-only">
+          <%= render CountdownPhaseAlertComponent.new(
+                expiration: @presenter.otp_expiration,
+                phases: @presenter.nds_alert_countdown_phases,
+                sr_phase_region_id: 'otp-live-phase',
+                sr_expiry_region_id: 'otp-live-expiry',
+                alert_options: { role: 'presentation' },
+                countdown_options: { update_interval: 1.second },
+              ) %>
+        </div>
+      <% end %>
+      <%= simple_form_for('', html: { data: { nds_submit_gate: true } }) do |f| %>
         <% if @presenter.reauthn %>
           <%= render 'two_factor_authentication/totp_verification/reauthn' %>
         <% end %>
         <%= render NDS::StackComponent.new(kind: :form, align: :stretch) do %>
           <% otp_length = TwoFactorAuthenticatable::DIRECT_OTP_LENGTH %>
           <% otp_value = @presenter.code_value.to_s %>
-          <lg-nds-input-otp>
-            <div class="input-otp">
-              <%= f.label :code, t('components.one_time_code_input.label'), class: 'input-otp__label' %>
-              <div class="input-otp__shell">
-                <%= f.text_field(
-                      :code,
-                      value: otp_value,
-                      id: 'code',
-                      class: 'input-otp__input usa-input__control',
-                      type: :text,
-                      inputmode: 'numeric',
-                      pattern: "[0-9]{#{otp_length}}",
-                      maxlength: otp_length,
-                      autocomplete: 'one-time-code',
-                      autofocus: true,
-                      'aria-describedby': 'otp-hint',
-                    ) %>
-                <div class="input-otp__slots" aria-hidden="true">
-                  <div class="input-otp__group">
-                    <% otp_length.times do |i| %>
-                      <% char = otp_value[i] %>
-                      <div class="input-otp__slot<%= ' input-otp__slot--active input-otp__slot--caret' if otp_value.length == i %>"><%= char %></div>
-                    <% end %>
-                  </div>
-                </div>
-              </div>
-              <p class="input-otp__hint usa-sr-only" id="otp-hint"><%= t('components.one_time_code_input.hint.numeric') %></p>
-            </div>
-          </lg-nds-input-otp>
-          <%= render NDS::CardComponent.new do %>
-            <div class="checkbox-group">
-              <div class="checkbox">
-                <%= f.check_box(
-                      :remember_device,
-                      { class: 'checkbox__input',
-                        checked: @presenter.remember_device_box_checked?,
-                        autocomplete: 'off',
-                        aria: { describedby: 'remember-browser-description' } },
-                      '1',
-                      '0',
-                    ) %>
-                <%= f.label :remember_device, class: 'checkbox__label' do %>
-                  <span class="checkbox__label-text"><%= t('forms.messages.remember_device') %></span>
-                  <span class="checkbox__label-description" id="remember-browser-description"><%= t('nds.mfa.remember_device_info') %></span>
-                <% end %>
-              </div>
-            </div>
-          <% end %>
+          <%= render NDS::OtpInputComponent.new(
+                form: f,
+                length: otp_length,
+                value: otp_value,
+                pattern: "[0-9]{#{otp_length}}",
+                hint: t('components.one_time_code_input.hint.numeric'),
+                inputmode: 'numeric',
+              ) %>
+          <%= render NDS::CheckboxComponent.new(
+                form: f,
+                attribute: :remember_device,
+                label: t('forms.messages.remember_device'),
+                description: t('nds.mfa.remember_device_info'),
+                description_id: 'remember-browser-description',
+                variant: :tile,
+                checked: @presenter.remember_device_box_checked?,
+                autocomplete: 'off',
+              ) %>
           <%= hidden_field_tag 'otp_make_default_number', @presenter.otp_make_default_number %>
           <%= render NDS::StackComponent.new(kind: :actions, align: :stretch) do %>
             <%= render ButtonComponent.new(type: :submit, full_width: true)
@@ -115,19 +110,27 @@
                   ),
                   variant: :secondary,
                   full_width: true,
-                ).with_content(t('links.two_factor_authentication.send_another_code')) %>
-            <%= render ButtonComponent.new(
-                  url: @presenter.choose_another_authentication_method_path,
-                  variant: :tertiary,
-                  full_width: true,
-                ).with_content(t('nds.mfa.choose_another_method')) %>
+                ).with_content(t('nds.otp_verification.resend_code')) %>
+            <% if @presenter.unconfirmed_phone? %>
+              <%= render ButtonComponent.new(
+                    url: phone_setup_path,
+                    variant: :tertiary,
+                    full_width: true,
+                  ).with_content(t('nds.otp_verification.change_phone_number')) %>
+            <% else %>
+              <%= render ButtonComponent.new(
+                    url: @presenter.choose_another_authentication_method_path,
+                    variant: :tertiary,
+                    full_width: true,
+                  ).with_content(t('nds.mfa.choose_another_method')) %>
+            <% end %>
           <% end %>
         <% end %>
       <% end %>
     <% end %>
   <% end %>
 
-  <%= javascript_packs_tag_once('nds-input-otp', preload_links_header: false) %>
+  <%= javascript_packs_tag_once('nds-input-otp', 'nds-auth-submit-gate', preload_links_header: false) %>
 <% else %>
 <% if @landline_alert %>
   <%= render AlertComponent.new(type: :warning, class: 'margin-bottom-2') do %>
