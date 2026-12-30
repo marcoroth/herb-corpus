@@ -3,7 +3,8 @@
 
 <div class="w-full max-w-none px-3 py-2">
   <%= form_with url: task_root_path, method: :get, local: true, class: "mb-2 rounded-xl border border-border bg-card px-3 py-2", data: { controller: "autosubmit" } do %>
-    <div class="grid grid-cols-1 items-end gap-2 sm:grid-cols-2 xl:grid-cols-[auto_repeat(3,minmax(0,1fr))]">
+    <%= hidden_field_tag :task_area_id, params[:task_area_id] if params[:task_area_id].present? %>
+    <div class="flex flex-wrap items-end gap-2 [&>div]:min-w-32 [&>div]:flex-1">
       <div class="flex items-center gap-2 pb-1">
         <h1 class="text-xl font-bold text-foreground"><%= t("nav.tasks") %></h1>
         <span class="text-xs text-muted-foreground"><%= @tasks.size %></span>
@@ -16,46 +17,16 @@
         <label class="mb-1 block text-xs font-medium text-muted-foreground">Priority</label>
         <%= render Ui::SelectComponent.new(name: "priority", options: [["All priorities", ""]] + @task_priority_options.map { |priority| [priority.humanize, priority] }, selected: params[:priority], data: { controller: "autosubmit", action: "change->autosubmit#submit" }) %>
       </div>
+      <%= render "task/tasks/context_filter", context_names: @context_names, selected_context: @selected_context %>
       <div>
-        <label class="mb-1 block text-xs font-medium text-muted-foreground">Sort cards by</label>
-        <%= render Ui::SelectComponent.new(name: "sort", options: [["Urgency", "urgency"], ["Priority", "priority"], ["Due date", "due_date"], ["Newest", "newest"]], selected: @current_sort.to_s, data: { controller: "autosubmit", action: "change->autosubmit#submit" }) %>
+        <label for="task-card-sort" class="mb-1 block text-xs font-medium text-muted-foreground">Sort cards by</label>
+        <%= render Ui::SelectComponent.new(name: "sort", id: "task-card-sort", options: [["Urgency", "urgency"], ["Priority", "priority"], ["Due date", "due_date"], ["Newest", "newest"], [t("tasks.roi.score"), "roi"], [t("tasks.board_order.label"), "my_order"]], selected: @current_sort.to_s, data: { controller: "autosubmit", action: "change->autosubmit#submit" }) %>
       </div>
     </div>
   <% end %>
 
   <section class="mb-6">
-    <div class="overflow-x-auto scroll-smooth snap-x snap-mandatory touch-pan-x px-[3vw] sm:snap-none sm:px-0" data-controller="kanban" data-action="scroll->kanban#rememberCenteredColumn" aria-label="Task board columns">
-      <div class="flex w-max gap-2 pb-2">
-        <% Projects::Task::STATUSES.each do |status| %>
-          <% status_tasks = @tasks.select { |task| task.status == status } %>
-          <div class="flex min-h-48 w-[88vw] max-w-[420px] shrink-0 snap-center flex-col rounded-lg border border-border bg-muted/40 sm:w-[280px] sm:max-w-none" data-kanban-target="column" data-status="<%= status %>" data-action="dragover->kanban#dragOver drop->kanban#drop">
-            <div class="flex items-center justify-between border-b border-border px-3 py-2">
-              <h3 class="text-sm font-semibold text-foreground"><%= t("tasks.status.#{status}") %></h3>
-              <span class="rounded-full bg-background px-2 py-0.5 text-xs text-muted-foreground" data-kanban-target="count" data-status="<%= status %>"><%= status_tasks.size %></span>
-            </div>
-            <div class="flex-1 space-y-2 p-2" data-kanban-cards>
-              <% status_tasks.each do |task| %>
-                <article class="cursor-grab rounded-lg border border-border bg-card p-2.5 shadow-sm transition hover:shadow-md active:cursor-grabbing" draggable="true" data-kanban-target="card" data-task-id="<%= task.id %>" data-task-url="<%= task_task_path(task) %>" data-action="dragstart->kanban#dragStart dragend->kanban#dragEnd">
-                  <div class="mb-2 flex items-start justify-between gap-2">
-                    <%= link_to task.title, task_task_path(task), data: { turbo_frame: "task_detail_panel" }, class: "text-sm font-medium leading-snug text-foreground hover:text-primary hover:underline" %>
-                    <span class="shrink-0 text-[10px] font-mono text-muted-foreground"><%= task.task_number %></span>
-                  </div>
-                  <% if task.description.present? %><p class="mb-2 text-xs leading-snug text-muted-foreground"><%= truncate(task.description, length: 65) %></p><% end %>
-                  <div class="flex flex-wrap items-center gap-1.5">
-                    <%= render StatusBadgeComponent.new(status: task.priority, type: :priority) %>
-                    <span class="rounded-full bg-muted px-2 py-1 text-[11px] text-muted-foreground"><%= task.project_name %></span>
-                  </div>
-                  <% if task.due_date.present? %>
-                    <p class="mt-2 text-xs <%= task.overdue? ? 'font-semibold text-destructive' : 'text-muted-foreground' %>"><%= task.overdue? ? "Overdue · " : "Due " %><%= l(task.due_date, format: :short) %></p>
-                  <% end %>
-                </article>
-              <% end %>
-              <% if status_tasks.empty? %><p class="py-6 text-center text-xs text-muted-foreground">Drop tasks here</p><% end %>
-            </div>
-          </div>
-        <% end %>
-      </div>
-    </div>
+    <%= render Projects::TaskBoardComponent.new(tasks: @tasks, manual_order_url: (task_board_order_path if @current_sort == :my_order)) %>
   </section>
 
   <section>

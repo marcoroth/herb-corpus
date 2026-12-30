@@ -1,0 +1,68 @@
+<% content_for :focused_finance_editor, true %>
+<% transaction = @planned_transaction %>
+<% applied = !transaction.pending? %>
+<% routed_movement = transaction.kind_in_database.in?(%w[transfer liability_payment]) %>
+<% destination_accounts = transaction.destination_accounts(accounts: @routing_accounts).map { |account| [ "#{account.account_group.humanize} · #{account.name}", "#{account.account_group}:#{account.id}" ] } %>
+<% plan_path = finance_plan_path(@plan, order: @editor_order, anchor: dom_id(transaction, :edit)) %>
+<%= turbo_frame_tag "plan-editor", disabled: !turbo_frame_request? do %>
+  <section class="<%= turbo_frame_request? ? 'space-y-4 p-4 sm:p-6' : 'mx-auto max-w-2xl space-y-5 p-4 sm:p-8' %>">
+    <%= link_to "Back to #{@plan.name}", plan_path, class: "text-sm font-medium text-primary hover:underline" unless turbo_frame_request? %>
+    <header class="space-y-1 <%= 'pr-10' if turbo_frame_request? %>">
+      <h1 tabindex="-1" class="text-2xl font-semibold tracking-tight"><%= applied ? "Edit planned route" : "Edit expectation" %></h1>
+      <p class="break-words text-sm text-muted-foreground"><%= transaction.description_in_database %></p>
+    </header>
+    <%= form_with url: finance_plan_planned_transaction_path(@plan, transaction), method: :patch, class: turbo_frame_request? ? "space-y-4" : "space-y-5 rounded-xl border border-border bg-card p-4 sm:p-6", data: { turbo: turbo_frame_request? } do %>
+      <%= hidden_field_tag :editor, "1" %>
+      <%= hidden_field_tag :order, @editor_order if @editor_order %>
+      <%= render "form_errors", errors: transaction.errors %>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <% unless applied %>
+          <label class="space-y-1 text-sm">
+            <span>Amount</span>
+            <%= render Ui::InputComponent.new(name: "planned_transaction[amount]", value: transaction.amount&.to_s("F"), type: "number", min: 0.01, step: 0.01, required: true, autofocus: transaction.errors.empty?, css_class: "h-12 text-xl font-semibold tabular-nums") %>
+          </label>
+          <label class="space-y-1 text-sm">
+            <span>Due date</span>
+            <%= render Ui::InputComponent.new(name: "planned_transaction[due_date]", value: transaction.due_date, type: "date", css_class: "h-12") %>
+          </label>
+          <label class="space-y-1 text-sm sm:col-span-2">
+            <span>Description</span>
+            <%= render Ui::InputComponent.new(name: "planned_transaction[description]", value: transaction.description, required: true) %>
+          </label>
+        <% end %>
+        <label class="space-y-1 text-sm <%= 'sm:col-span-2' if applied && !routed_movement %>">
+          <span>Source account</span>
+          <%= render Ui::SelectComponent.new(name: "planned_transaction[source_selection]", options: @account_options, selected: transaction.source_selection, include_blank: "Select account", required: true, searchable: true) %>
+        </label>
+        <% if routed_movement %>
+          <label class="space-y-1 text-sm">
+            <span>Destination account</span>
+            <%= render Ui::SelectComponent.new(name: "planned_transaction[destination_selection]", options: destination_accounts, selected: transaction.destination_selection, include_blank: "Select destination", searchable: true) %>
+          </label>
+          <label class="flex items-center gap-2 text-sm sm:col-span-2">
+            <%= hidden_field_tag "planned_transaction[commits_plan_funds]", "0", id: nil %>
+            <%= check_box_tag "planned_transaction[commits_plan_funds]", "1", transaction.commits_plan_funds? %>
+            <span>Reserve funds in this plan</span>
+          </label>
+        <% end %>
+        <% unless applied %>
+          <label class="space-y-1 text-sm">
+            <span>Importance</span>
+            <%= render Ui::SelectComponent.new(name: "planned_transaction[importance]", options: Financial::PlannedTransaction::IMPORTANCES.map { |importance| [ importance.humanize, importance ] }, selected: transaction.importance) %>
+          </label>
+          <label class="space-y-1 text-sm <%= 'sm:col-span-2' unless routed_movement %>">
+            <span>Payment note <span class="text-xs text-muted-foreground">(optional)</span></span>
+            <%= render Ui::InputComponent.new(name: "planned_transaction[notes]", value: transaction.notes) %>
+          </label>
+        <% end %>
+      </div>
+      <div class="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
+        <% unless applied %>
+          <%= render Ui::ButtonComponent.new(href: finance_plan_planned_transaction_path(@plan, transaction), label: "Delete transaction", variant: :ghost, css_class: "mr-auto text-destructive", method: :delete, data: { turbo_confirm: "Delete this pending planned transaction?" }) %>
+        <% end %>
+        <%= render Ui::ButtonComponent.new(href: (plan_path unless turbo_frame_request?), label: "Cancel", variant: :ghost, data: { action: "plan-editor#close" }) %>
+        <%= render Ui::ButtonComponent.new(label: applied ? "Save planned route" : "Save expectation", type: "submit") %>
+      </div>
+    <% end %>
+  </section>
+<% end %>

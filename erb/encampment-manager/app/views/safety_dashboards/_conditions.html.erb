@@ -1,0 +1,76 @@
+<% flag = Weather::Conditions.flag(weather.wbgt) %>
+<% colors = { "White" => "bg-white text-black border-black", "Green" => "bg-green-800 text-white",
+              "Yellow" => "bg-yellow-300 text-black", "Red" => "bg-red-700 text-white", "Black" => "bg-black text-white",
+              low: "bg-sky-100 text-sky-950", moderate: "bg-amber-200 text-black",
+              high: "bg-red-700 text-white", extreme: "bg-red-950 text-white" } %>
+<% if @limited %>
+  <p role="status" class="mb-2 font-semibold">Recently refreshed. Please wait one minute between retries.</p>
+<% end %>
+<% if weather.station && !compact %>
+  <%= render "safety_dashboards/alerts", alerts: weather.alerts %>
+<% end %>
+<% if compact %>
+  <%= render "safety_dashboards/status", weather: weather, flag: flag, colors: colors %>
+<% elsif weather.station.nil? || weather.error %>
+  <p class="rounded-lg border bg-white p-3 text-sm font-bold">
+    <%= weather.error || "Weather location not configured." %>
+    <% if weather.observed_at %>METAR observed <%= weather.observed_at.strftime("%d %b %Y %H:%M UTC") %><% end %>
+  </p>
+  <%= render "safety_dashboards/retry", source: "metar", label: "METAR" if weather.station %>
+<% else %>
+  <% light_wind = weather.mph && weather.mph <= 3 && weather.air <= 50 %>
+  <% heat = weather.heat %>
+  <% cold = weather.cold %>
+  <% heat_status = heat ? "CAP #{heat}" : (weather.heat_index ? "Below CAP heat range" : "Below heat threshold") %>
+  <% cold_status = cold ? "CAP #{cold}" : (weather.air > 50 ? "Above cold threshold" : "Above CAP cold range") %>
+  <% metrics = [
+    ["Estimated outdoor WBGT", weather.wbgt, flag, weather.wbgt && (flag ? "#{flag} flag · DoD" : "Below flag range"),
+      "Requires wind, humidity, modeled sunlight and pressure, and nonfreezing sensors. Flags start at 78°F."],
+    ["Heat index in shade", weather.heat_index, heat, weather.humidity && heat_status,
+      "Shown when the preliminary heat index reaches 80°F. CAP heat precautions start at 85°F."],
+    [light_wind ? "Air temperature · light wind" : "Wind chill", light_wind ? weather.air.round(1) : weather.wind_chill,
+      cold, (weather.mph || weather.air > 50) && cold_status,
+      "Applies at 50°F or colder with wind above 3 mph. In lighter winds, CAP cold precautions use air temperature."]
+  ] %>
+  <dl class="grid gap-2 sm:grid-cols-3">
+    <% metrics.each do |label, value, risk, description, criteria| %>
+      <div class="rounded-lg border border-slate-300 bg-white p-3 text-slate-900">
+        <dt class="text-sm font-semibold"><%= label %></dt>
+        <dd class="mt-1 flex flex-wrap items-center justify-between gap-2">
+          <strong class="text-xl"><%= value ? "#{value}°F" : "—" %></strong>
+          <span class="rounded border px-2 py-1 text-sm font-bold <%= colors.fetch(risk, "bg-slate-100 text-slate-800") %>">
+            <%= description || "Unavailable" %>
+          </span>
+        </dd>
+        <dd class="mt-2 text-sm text-slate-600"><%= criteria %></dd>
+      </div>
+    <% end %>
+  </dl>
+  <%= render "safety_dashboards/observation", weather: weather %>
+  <% if !weather.humidity || !weather.mph || !weather.raw_metar %>
+    <%= render "safety_dashboards/retry", source: "metar", label: "METAR" %>
+  <% end %>
+  <% if weather.air >= 32 && weather.humidity && weather.mph && !weather.wbgt %>
+    <%= render "safety_dashboards/retry", source: "solar", label: "solar data" %>
+  <% end %>
+  <%= render "safety_dashboards/guidance", heat: heat, cold: cold %>
+  <div class="mt-4 space-y-2 text-sm">
+    <p>Use an on-site WBGT meter for activity decisions. The estimate combines
+      <%= link_to "station weather", "https://aviationweather.gov/data/metar/?id=#{weather.station}", class: "underline" %>
+      with modeled sunlight and pressure from
+      <%= link_to "Open-Meteo", "https://open-meteo.com/", class: "underline" %>
+      (<%= link_to "CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/", class: "underline" %>).
+      <% if weather.wbgt %>
+        Model time <%= weather.solar_at.strftime("%d %b %H:%M UTC") %> at <%= weather.latitude.to_f.round(2) %>, <%= weather.longitude.to_f.round(2) %>.
+      <% else %>
+        WBGT requires current solar data, wind, humidity and nonfreezing sensor temperatures.
+      <% end %>
+    </p>
+    <p><%= link_to "DoD WBGT flags", "https://health.mil/Reference-Center/Reports/2026/05/01/MSMR-Article-3-Table-3", class: "underline" %>
+      begin at 78°F white, 82°F green, 85°F yellow, 88°F red and 90°F black.</p>
+  </div>
+<% end %>
+<% unless compact %>
+  <p class="mt-3 text-sm"><%= link_to "CAP cadet weather guidance", Weather::Conditions::CAP, class: "font-bold underline" %>
+    · Check at least every three hours and whenever conditions change. Verify missing readings locally.</p>
+<% end %>

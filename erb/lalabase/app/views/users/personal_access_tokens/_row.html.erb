@@ -1,0 +1,64 @@
+<%# locals: (token:) %>
+<%# One token of the list. In a narrow list the scope, then the two dates leave their
+    columns and stand under the name (components/personal_access_tokens.css). %>
+<% i18n = 'views.users.personal_access_tokens.index' %>
+<% sliding = token.app_session? && token.active? %>
+<% scope = capture { render 'scope_summary', token: token } %>
+<% expires = capture do %>
+  <% if sliding %>
+    <%# A device's expiry moves with its use, so the rule says more than today's date; the
+        days come from the model, never from the text. A device that is over says when it
+        ended, like every token. %>
+    <%= t("#{i18n}.expires_after_last_use", days: PersonalAccessToken::MAX_LIFETIME.in_days.to_i) %>,
+    <span class="whitespace-nowrap"><%= t("#{i18n}.ends_at", date: l(token.ends_at.to_date)) %></span>
+  <% else %>
+    <%= tag.time l(token.expires_at.to_date), datetime: token.expires_at.iso8601, title: l(token.expires_at, format: :numeric),
+                                              class: 'tabular-nums' %>
+  <% end %>
+<% end %>
+<% used = token.last_used_at ? t('views.common.relative_time_ago', time: time_ago_in_words(token.last_used_at)) : t("#{i18n}.never_used") %>
+<tr data-token-row>
+  <td>
+    <p class="text-sm font-medium" data-token-name><%= token.name %></p>
+    <p class="text-xs text-muted">
+      <span class="whitespace-nowrap"><span class="font-mono"><%= token.token_prefix %>…</span> ·</span>
+      <% if token.app_session? %>
+        <%# A device signed in through an app, not a token its owner made here. %>
+        <span class="whitespace-nowrap">
+          <span data-token-kind="app_session"><i class="bi bi-phone" aria-hidden="true"></i> <%= t("#{i18n}.kind_app_session") %></span> ·
+        </span>
+      <% end %>
+      <span class="whitespace-nowrap"><%= t("#{i18n}.created_on", date: l(token.created_at.to_date)) %></span>
+    </p>
+    <dl class="token-list__under-name text-xs text-muted">
+      <% { col_scope: scope, col_expires: expires, col_last_used: used }.each do |label, value| %>
+        <%= tag.div class: ('token-list__scope-line' if label == :col_scope) do %>
+          <dt class="inline"><%= t("#{i18n}.#{label}") %>:</dt>
+          <dd class="inline"><%= value %></dd>
+        <% end %>
+      <% end %>
+    </dl>
+  </td>
+  <td class="token-list__scope"><%= scope %></td>
+  <td class="token-list__status"><%= render 'status_badge', token: token %></td>
+  <%= tag.td expires, class: 'token-list__expires text-muted', data: { token_expiry: (sliding ? 'sliding' : 'fixed') } %>
+  <td class="token-list__used text-muted"><%= used %></td>
+  <td class="token-list__menu">
+    <% if token.active? %>
+      <details class="more-menu" data-controller="details-autoclose">
+        <summary class="more-menu__trigger" title="<%= t("#{i18n}.more_actions", name: token.name) %>"
+                 aria-label="<%= t("#{i18n}.more_actions", name: token.name) %>">
+          <i class="bi bi-three-dots" aria-hidden="true"></i>
+        </summary>
+        <div class="more-menu__items">
+          <%# No rename for a device token: the policy refuses it. %>
+          <% if policy(token).edit? %>
+            <%= link_to t("#{i18n}.edit"), edit_users_personal_access_token_path(token) %>
+          <% end %>
+          <%= link_to t("#{i18n}.revoke"), users_personal_access_token_path(token), class: 'more-menu__danger',
+                      data: { turbo_method: :delete, turbo_confirm: t("#{i18n}.revoke_confirm") } %>
+        </div>
+      </details>
+    <% end %>
+  </td>
+</tr>

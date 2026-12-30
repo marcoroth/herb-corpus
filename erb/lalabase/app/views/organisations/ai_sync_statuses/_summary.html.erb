@@ -44,6 +44,7 @@
     name a defect the counts do not show. Its own heading, so the red dot keeps meaning
     "act on this" without the sentence claiming the wrong reason. %>
 <% heading_key = { ok: 'clear', working: 'pending', alert: 'failed', paused: 'paused' }[state] %>
+<% heading_key = 'unavailable' if @index_health.pause_reason %>
 <% heading_key = 'stalled' if state == :alert && @index_health.failed.zero? && stalled %>
 <% heading = t("views.organisations.ai_overview.index_summary.heading_#{heading_key}") %>
 <% switch_running = @switch_progress.present? && @switch_progress.in_progress? %>
@@ -61,7 +62,11 @@
         <%# The counts stay VISIBLE while paused — they are true, they are just not a
             backlog anybody owes. Hiding them would trade one wrong impression for
             another, namely that there is nothing here at all. %>
-        <% if paused %>
+        <% if @index_health.pause_reason == :quota %>
+          <p><%= t('services.embedding_reprocessing.quota_exhausted') %></p>
+        <% elsif @index_health.pause_reason %>
+          <p><%= t('views.organisations.ai_overview.index_summary.body_unavailable') %></p>
+        <% elsif paused %>
           <p><%= t('views.organisations.ai_overview.index_summary.body_paused') %></p>
         <% end %>
         <% if @index_health.clear? && !paused %>
@@ -156,7 +161,11 @@
       </div>
 
       <p class="mt-2 text-xs text-muted">
-        <%= if paused
+        <%= if @index_health.pause_reason == :quota
+              link_to t('views.organisations.ai_overview.index_summary.quota_hint'), organisation_ai_overview_path(@current_organisation), class: 'underline'
+            elsif @index_health.pause_reason
+              link_to t('views.organisations.ai_overview.index_summary.access_hint'), organisation_ai_settings_path(@current_organisation), class: 'underline'
+            elsif paused
               t('views.organisations.ai_overview.index_summary.paused_hint')
             elsif @index_health.clear?
               t('views.organisations.ai_overview.index_summary.nothing_to_do')

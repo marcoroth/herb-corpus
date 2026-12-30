@@ -1,69 +1,66 @@
-<%# The numbers and the list of the app seats (AppSeats::Roster). One block, drawn
-    again as a whole by every answer to a switch: a seat given or released changes
-    what the other rows may do.
-
-    locals: account, roster, notice, alert, focus_person_id (the person whose
-    switch was just used; it gets the focus back after the block was replaced). %>
-<% notice = local_assigns[:notice] %>
-<% alert = local_assigns[:alert] %>
-<% focus_person_id = local_assigns[:focus_person_id] %>
-<%# The switch that was used takes the focus back (_row). Where it is gone (a seat
-    that opened nothing was released) or cannot be pressed (every seat is taken),
-    the message takes it: Turbo focuses the first [autofocus] it can, and without
-    one the focus falls to the body and a keyboard starts again from the top. %>
+<%# locals: (account:, roster:, notice: nil, alert: nil, focus_person_id: nil) %>
+<%# After a change, return focus to the box or, when it is gone or disabled,
+    to the message. The last release without a contract leaves the page. %>
 <% focus_row = focus_person_id && roster.rows.find { |row| row.person.id == focus_person_id } %>
 <% focus_message = focus_person_id.present? && (focus_row.nil? || (roster.full? && !focus_row.seat?)) %>
-<div id="app_seats_roster">
-  <% if alert.present? %>
-    <%= tag.p alert, role: 'alert', tabindex: (-1 if focus_message), autofocus: focus_message,
-                     class: 'border border-cream-300 bg-amber-50 rounded-lg p-4 mb-4 text-sm text-cream-900' %>
-  <% elsif notice.present? %>
-    <%= tag.p notice, role: 'status', tabindex: (-1 if focus_message), autofocus: focus_message,
-                      class: 'border border-cream-300 bg-surface-raised rounded-lg p-4 mb-4 text-sm text-cream-900' %>
-  <% end %>
-
-  <div class="border border-cream-300 rounded-lg bg-surface-raised p-5 mb-4">
-    <% if roster.contracted? %>
-      <p class="text-lg font-black <%= roster.over? ? 'text-red-700' : 'text-cream-900' %>">
+<%= turbo_frame_tag 'app_seats_roster', target: '_top', class: 'block width-capped--wide text-sm text-body' do %>
+  <% if roster.contracted? %>
+    <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <h2 class="text-base font-semibold tabular-nums <%= roster.over? ? 'text-red-700' : 'text-heading' %>">
         <%= t('views.billing_accounts.app_seats.count', taken: roster.taken, booked: roster.booked) %>
-      </p>
-      <p class="text-sm text-cream-600 mt-1"><%= app_seat_period(roster.contract) %></p>
-    <% else %>
-      <p class="text-lg font-black text-cream-900">
-        <%= t('views.billing_accounts.app_seats.taken_without_contract', count: roster.taken) %>
-      </p>
-      <p class="text-sm text-cream-600 mt-1 width-text"><%= t('views.billing_accounts.app_seats.no_contract') %></p>
+      </h2>
+      <p class="text-muted"><%= app_seat_period(roster.contract) %></p>
+    </div>
+    <% if roster.rows.any? %>
+      <p class="mt-2 text-muted"><%= t('views.billing_accounts.app_seats.autosave') %></p>
     <% end %>
-    <% if roster.hidden.positive? %>
-      <p class="text-sm text-cream-600 mt-1">
-        <%= t('views.billing_accounts.app_seats.hidden', count: roster.hidden) %>
-      </p>
-    <% end %>
-  </div>
-
+  <% else %>
+    <h2 class="text-base font-semibold text-heading">
+      <%= t('views.billing_accounts.app_seats.taken_without_contract', count: roster.taken) %>
+    </h2>
+    <p class="width-text mt-2 text-muted"><%= t('views.billing_accounts.app_seats.no_contract') %></p>
+  <% end %>
+  <% if roster.hidden.positive? %>
+    <p class="mt-2 text-muted"><%= t('views.billing_accounts.app_seats.hidden', count: roster.hidden) %></p>
+  <% end %>
   <% if roster.over? %>
-    <p class="border border-cream-300 bg-amber-50 rounded-lg p-4 mb-4 text-sm text-cream-900">
+    <p class="width-text mt-2 text-red-700">
       <%= t('views.billing_accounts.app_seats.over_limit', taken: roster.taken, booked: roster.booked) %>
     </p>
   <% end %>
+  <% if alert.present? || notice.present? %>
+    <%= tag.p alert || notice, role: (alert ? 'alert' : 'status'), tabindex: (-1 if focus_message), autofocus: focus_message,
+                               class: class_names('width-text mt-3 border-s-2 ps-3', alert ? 'border-red-700 text-red-700' : 'border-ink text-heading') %>
+  <% end %>
 
   <% if roster.rows.empty? %>
-    <p class="text-sm text-cream-700 py-3"><%= t('views.billing_accounts.app_seats.empty') %></p>
+    <p class="py-6 text-muted"><%= t('views.billing_accounts.app_seats.empty') %></p>
   <% else %>
-    <ul class="border-t border-cream-200">
-      <% roster.rows.each do |row| %>
-        <%= render 'billing_accounts/app_seats/row', account: account, row: row, full: roster.full?,
-                                                      focus: row.person.id == focus_person_id %>
-      <% end %>
-    </ul>
+    <table class="list-table mt-3.5 w-full table-fixed" aria-label="<%= t('views.billing_accounts.app_seats.title') %>">
+      <thead>
+        <tr>
+          <th scope="col" class="column-head ps-[var(--row-inset)] text-start"><%= t('views.billing_accounts.app_seats.person') %></th>
+          <th scope="col" class="column-head w-32 pe-[var(--row-inset)] text-end"><%= t('views.billing_accounts.app_seats.row.seat') %></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% roster.rows.each do |row| %>
+          <%= render 'billing_accounts/app_seats/row', account: account, row: row, full: roster.full?,
+                                                        focus: row.person.id == focus_person_id %>
+        <% end %>
+      </tbody>
+    </table>
   <% end %>
 
   <% if roster.contracted? %>
-    <p class="text-xs text-cream-600 mt-4 width-text">
-      <%= t('views.billing_accounts.app_seats.release_note', days: AppSeat::RELEASE_GRACE_DAYS) %>
-    </p>
-    <p class="text-xs text-cream-600 mt-2 width-text">
-      <%= t('views.billing_accounts.app_seats.apple_note') %>
-    </p>
+    <div class="width-text mt-4 space-y-2 text-[13px] text-muted">
+      <details>
+        <summary class="w-fit cursor-pointer py-1 hover:text-heading"><%= t('views.billing_accounts.app_seats.explainer') %></summary>
+        <p><%= t('views.billing_accounts.app_seats.features') %></p>
+        <p class="mt-1"><%= t(roster.reach.whole_account? ? 'views.billing_accounts.app_seats.intro' : 'views.billing_accounts.app_seats.intro_admin') %></p>
+      </details>
+      <p><%= t('views.billing_accounts.app_seats.release_note', days: AppSeat::RELEASE_GRACE_DAYS) %></p>
+      <p><%= t('views.billing_accounts.app_seats.apple_note') %></p>
+    </div>
   <% end %>
-</div>
+<% end %>

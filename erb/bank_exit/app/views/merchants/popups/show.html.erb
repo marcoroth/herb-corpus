@@ -35,9 +35,17 @@
                 data: { map__popup_target: "merchantLink" } %>
         </h3>
 
-        <%= merchant_category_badge(@merchant,
-              size: :sm,
-              color: "badge-secondary") %>
+        <div class="flex flex-wrap gap-1">
+          <%= merchant_category_badge(@merchant,
+                size: :sm,
+                color: "badge-secondary") %>
+          <%= recently_added_badge(@merchant) %>
+        </div>
+
+        <%# Shown by `map_controller.js` when located. %>
+        <%= render "maps/nearby_badge",
+              data: { nearby_distance: true },
+              hidden: true %>
       </div>
     </header>
 
@@ -46,7 +54,7 @@
         <%= t(".payment_methods") %>
       </div>
 
-      <%= group_coins_list(@merchant.coins, size: "w-7") do %>
+      <%= group_coins_list(@merchant.displayed_coin_names, size: "w-7") do %>
         <% unless @merchant.ask_kyc.nil? %>
           <% if @merchant.ask_kyc? %>
             <%= kyc_badge(size: :xs) %>
@@ -57,28 +65,31 @@
       <% end %>
     </div>
 
-    <% if @merchant.comments_count > 0 %>
+    <% if allowed_to?(:index?, Comment) && @merchant.comments_count.positive? %>
       <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <div class="text-xs text-base-content/70">
           <%= t(".notes_and_comments") %>
         </div>
 
         <div class="flex items-center gap-3">
-          <div class="flex items-center gap-1">
-            <div class="rating rating-xs">
-              <div
-                class="mask mask-star bg-primary"
-                aria-label="<%= @merchant.average_rating %> star"
-                aria-current="true"
-              ></div>
-            </div>
+          <%# No rating when every comment is flagged. %>
+          <% if @merchant.average_rating %>
+            <div class="flex items-center gap-1">
+              <div class="rating rating-xs">
+                <div
+                  class="mask mask-star bg-primary"
+                  aria-label="<%= @merchant.average_rating %> star"
+                  aria-current="true"
+                ></div>
+              </div>
 
-            <%= number_with_precision(
-                  @merchant.average_rating,
-                  strip_insignificant_zeros: true,
-                  precision: 1
-                ) %>/5
-          </div>
+              <%= number_with_precision(
+                    @merchant.average_rating,
+                    strip_insignificant_zeros: true,
+                    precision: 1
+                  ) %>/5
+            </div>
+          <% end %>
 
           <div
             class="flex items-center gap-1"
@@ -92,7 +103,11 @@
     <% end %>
 
     <% if @merchant.address? || @merchant.opening_hours.present? || @merchant.delivery.present? %>
-      <ul class="space-y-2 border-t border-base-content/20 pt-3">
+      <ul
+        class="
+          space-y-2 border-t border-base-content/20 pt-3 not-has-[li]:hidden
+        "
+      >
         <% if @merchant.address? %>
           <li class="flex items-start gap-2">
             <%= lucide_icon "home", class: "size-4 mt-0.5 shrink-0" %>
@@ -110,7 +125,7 @@
         <% end %>
 
         <% if @merchant.opening_hours.present? %>
-          <li class="flex items-start gap-2">
+          <li class="flex items-start gap-2" data-popup-details>
             <%= render "merchants/opening_hours_icon", merchant: @merchant %>
 
             <div class="min-w-0 grow">
@@ -120,7 +135,7 @@
         <% end %>
 
         <% if @merchant.delivery.present? %>
-          <li class="flex items-start gap-2">
+          <li class="flex items-start gap-2" data-popup-details>
             <%= lucide_icon "truck", class: "size-4 mt-0.5 shrink-0" %>
 
             <div class="min-w-0 wrap-anywhere">
@@ -142,6 +157,7 @@
       sticky bottom-0 flex flex-wrap gap-2 border-t border-base-content/20
       bg-base-100 p-3 print:hidden
     "
+    data-popup-details
   >
     <%= link_to merchant_path(@merchant),
           class: "btn btn-primary flex-1",
@@ -160,7 +176,7 @@
     <% end %>
   </div>
 
-  <div class="px-3 pb-3">
+  <div class="px-3 pb-3" data-popup-details>
     <%= render "merchants/last_survey_on", merchant: @merchant %>
   </div>
 </div>

@@ -38,9 +38,8 @@
     .housing { font-size: 1.55em; margin: 1.45em 0 .8em; }
     footer { display: flex; align-items: center; justify-content: center; flex-direction: column;
       gap: 1mm; margin-top: 3mm; font-size: .85em; letter-spacing: .13em; }
-    canvas { display: block; width: 44mm; height: 9mm; image-rendering: pixelated; }
+    canvas { display: block; }
     .matrix { flex-direction: row; gap: 4mm; margin-top: 4mm; }
-    .matrix canvas { width: 13mm; height: 13mm; }
     .luggage footer { margin-top: 7mm; font-size: 1em; }
     @media print { body { background: white; } }
   </style>
@@ -63,7 +62,9 @@
     <% if @checklist %>
       <div class="details">
         <div>Dorm: <%= @profile.building_name || "TBD" %></div><div>Room: <%= @profile.room_name || "TBD" %></div>
-        <div class="roommate">Roommate: <%= @profile.roommates.join(", ") %></div>
+        <% if @profile.roommates.any? %>
+          <div class="roommate">Roommate: <%= @profile.roommates.join(", ") %></div>
+        <% end %>
       </div>
       <% if @profile.apparel_labels.any? %>
         <div class="apparel">
@@ -85,17 +86,20 @@
       </ul>
     <% else %>
       <div class="housing">Dorm: <%= @profile.building_name || "TBD" %> / Room: <%= @profile.room_name || "TBD" %></div>
-      <div class="roommate">Roommate: <%= @profile.roommates.join(", ") %></div>
+      <% if @profile.roommates.any? %>
+        <div class="roommate">Roommate: <%= @profile.roommates.join(", ") %></div>
+      <% end %>
       <div>Return to encampment staff if found</div>
     <% end %>
     <% if @profile.capid.present? %>
-      <footer class="<%= 'matrix' if %w[datamatrix qrcode].include?(@barcode_type) %>">
-        <canvas data-format="<%= @barcode_type %>" data-capid="<%= @profile.capid %>" aria-hidden="true"></canvas>
+      <% settings = @event.barcode_settings(@checklist ? :checklist : :luggage) %>
+      <footer class="<%= 'matrix' if %w[datamatrix qrcode].include?(settings[:barcode_type]) %>">
+        <canvas data-settings="<%= settings.to_json %>" data-format="<%= settings[:barcode_type] %>" data-capid="<%= @profile.capid %>" aria-hidden="true"></canvas>
         CAPID <%= @profile.capid %>
       </footer>
     <% end %>
   </article>
-  <%= javascript_include_tag "label_barcodes" if @profile.capid.present? %>
+  <%= javascript_include_tag "label_barcodes", "label_renderer" if @profile.capid.present? %>
   <script>
     function warnOperator(message) {
       const warning = document.createElement("p")
@@ -108,11 +112,7 @@
       const canvas = document.querySelector("canvas")
       if (canvas) {
         try {
-          const { format, capid } = canvas.dataset
-          const options = { text: capid, scale: 6, backgroundcolor: "FFFFFF" }
-          // Code 93 scanners require the C and K check characters.
-          if (format === "code93") options.includecheck = true
-          LabelBarcodes[format](canvas, options)
+          renderLabelBarcode(canvas, JSON.parse(canvas.dataset.settings))
         } catch {
           warnOperator("Barcode unavailable. Reload before printing.")
           return

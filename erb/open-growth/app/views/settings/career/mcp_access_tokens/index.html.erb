@@ -42,7 +42,7 @@
       <% end %>
 
       <%= form_with scope: :career_mcp_access_token,
-          url: settings_career_mcp_access_tokens_path, method: :post, local: true,
+          url: settings_career_mcp_access_tokens_path, method: :post, data: { turbo: false },
           class: "mt-4 space-y-4" do |form| %>
         <div class="space-y-1">
           <%= form.label :name, t("settings.mcp_access.name_label"), class: "text-sm font-medium" %>
@@ -53,26 +53,19 @@
             ) %>
         </div>
 
-        <div class="flex items-start gap-3">
-          <%= hidden_field_tag "career_mcp_access_token[scopes][]", "career:read" %>
-          <%= check_box_tag "career_mcp_access_token[scopes][]", "career:write",
-              @credential.scopes.include?("career:write"), id: "career_mcp_access_token_write",
-              class: "mt-1 size-4 rounded border-input text-primary focus:ring-ring" %>
-          <div>
-            <%= label_tag "career_mcp_access_token_write", t("settings.mcp_access.write_label"), class: "text-sm font-medium" %>
-            <p class="text-sm text-muted-foreground"><%= t("settings.mcp_access.write_description") %></p>
-          </div>
-        </div>
-
-        <% if @account_membership.owner? %>
-          <div class="flex items-start gap-2">
-            <%= check_box_tag "career_mcp_access_token[scopes][]", "career:application", @credential.scopes.include?("career:application"), id: "career_mcp_application" %>
-            <%= label_tag "career_mcp_application", "Read full Career profile, including compensation" %>
-          </div>
-          <div class="flex items-start gap-2">
-            <%= check_box_tag "career_mcp_access_token[scopes][]", "career:application:write", @credential.scopes.include?("career:application:write"), id: "career_mcp_application_write" %>
-            <%= label_tag "career_mcp_application_write", "Edit Career profile (requires profile read access)" %>
-          </div>
+        <% scopes = OpenGrowthMcp::Configuration.scopes_for(@account_membership) %>
+        <% scopes.group_by { |scope| scope.split(":").first }.each do |area, permissions| %>
+          <fieldset class="space-y-2">
+            <legend class="mb-1 font-medium"><%= t("settings.mcp_access.areas.#{area}") %></legend>
+            <% permissions.each do |permission| %>
+              <% id = "mcp_permission_#{permission.tr(':', '_')}" %>
+              <div class="flex items-start gap-3">
+                <%= check_box_tag "career_mcp_access_token[scopes][]", permission, @credential.scopes.include?(permission),
+                  id: id, class: "mt-1 size-4 rounded border-input text-primary focus:ring-ring" %>
+                <%= label_tag id, t("settings.mcp_access.permissions.#{permission.tr(':', '_')}"), class: "text-sm" %>
+              </div>
+            <% end %>
+          </fieldset>
         <% end %>
         <%= render Ui::ButtonComponent.new(label: t("settings.mcp_access.create_button"), type: "submit") %>
       <% end %>
@@ -96,8 +89,11 @@
                 </div>
                 <code class="text-sm text-muted-foreground"><%= credential.token_prefix %>…</code>
                 <p class="text-sm text-muted-foreground">
-                  <%= t("settings.mcp_access.scopes_label") %>: <%= (credential.scopes & Career::McpConfiguration::SCOPES).join(", ") %>
+                  <%= t("settings.mcp_access.scopes_label") %>: <%= (credential.scopes & OpenGrowthMcp::Configuration::SCOPES).join(", ") %>
                 </p>
+                <% if credential.audience != @endpoint %>
+                  <p class="break-all text-sm text-muted-foreground"><%= t("settings.mcp_access.original_endpoint") %> <%= credential.audience %></p>
+                <% end %>
                 <p class="text-sm text-muted-foreground"><%= t("settings.mcp_access.expires_on", date: l(credential.expires_at, format: :long)) %></p>
               </div>
               <% unless credential.revoked? %>

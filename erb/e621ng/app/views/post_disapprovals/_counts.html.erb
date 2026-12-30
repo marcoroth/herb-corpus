@@ -1,30 +1,25 @@
 <% if CurrentUser.can_approve_posts? && disapprovals.length > 0 %>
-  <% quality_dis = disapprovals.map(&:reason).grep("borderline_quality").count %>
-  <% relevancy_dis = disapprovals.map(&:reason).grep("borderline_relevancy").count %>
-  <% custom_dis = disapprovals.select(&:message) %>
+  <% reason_counts = disapprovals.map(&:reason).tally %>
+  <% custom_dis = disapprovals.select { |disapproval| disapproval.message.present? } %>
   <p>
     It has been reviewed by <%= link_to pluralize(disapprovals.length, "approver"), staff_post_disapprovals_path(search: { post_id: post.id }) %>:
 
     <ul>
-      <% if quality_dis > 0 %>
-        <li><%= pluralize(quality_dis, "approver") %> <%= quality_dis > 1 ? "believe" : "believes" %> it does not meet the quality standards.</li>
+      <% PostDisapproval.reasons.each do |reason| %>
+        <% count = reason_counts[reason[:key]].to_i %>
+        <% next if count == 0 || reason[:summary].blank? %>
+        <li><%= pluralize(count, "approver") %> <%= count > 1 ? "believe" : "believes" %> <%= reason[:summary] %>.</li>
       <% end %>
 
-      <% if relevancy_dis > 0 %>
-        <li><%= pluralize(relevancy_dis, "approver") %> <%= relevancy_dis > 1 ? "believe" : "believes" %> it is not relevant to the site.</li>
-      <% end %>
-
-      <% if custom_dis.count > 0 %>
-        <% custom_dis.each do |disapproval| %>
-          <li><%= link_to_user disapproval.user %>: <%= format_text(disapproval.message, inline: true).html_safe %></li>
-        <% end %>
+      <% custom_dis.each do |disapproval| %>
+        <li><%= link_to_user disapproval.user %>: <%= format_text(disapproval.message, inline: true).html_safe %></li>
       <% end %>
     </ul>
 
     <% @our_disapproval = disapprovals.select {|x| x.user_id == CurrentUser.id }.first %>
     <% if @our_disapproval.present? %>
       <div>
-        You are currently disapproving of this post for the following reason: <strong><%= @our_disapproval.reason %></strong>
+        You are currently disapproving of this post for the following reason: <strong><%= @our_disapproval.reason_label %></strong>
       </div>
     <% end %>
   </p>

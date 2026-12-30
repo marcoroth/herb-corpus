@@ -1,19 +1,15 @@
 <%# Detail Settings Modal - gear feature for ticket-header configuration %>
-<%# Locals: current_organisation, project, view_config, show_time (Boolean), hide_trigger (optional) %>
+<%# Locals: current_organisation, project, view_config, show_time (Boolean) %>
 
+<%# What the head shows now: the reader's own list or the default, in its order. The script sends a
+    list only once a field was switched here, so the default stays the default until then. %>
+<% header_cols = view_config.shown_header_columns %>
+<% all_header_columns = view_config.available_header_columns %>
+<% field_mode = ->(key) { header_cols.include?(key) ? view_config.custom_field_display_mode(key) : 'off' } %>
 <div data-controller="detail-settings-modal"
      data-detail-settings-modal-update-url-value="<%= organisation_project_view_configuration_path(current_organisation, project) %>"
+     data-detail-settings-modal-shown-value="<%= header_cols.to_json %>"
      data-action="keydown@window->detail-settings-modal#closeOnEscape">
-
-  <%# Trigger Button — hidden when opened from external menu %>
-  <% unless local_assigns[:hide_trigger] %>
-    <button type="button"
-            class="h-8 w-8 inline-flex items-center justify-center text-gray-400 hover:text-cream-900 hover:bg-gray-200 rounded transition-colors duration-200"
-            data-action="click->detail-settings-modal#open"
-            title="<%= t('views.organisations.tickets.ticket_header_show.detail_settings') %>">
-      <i class="bi bi-gear"></i>
-    </button>
-  <% end %>
 
   <%# The chrome-row "..." menu renders INSIDE this controller scope via
       render layout: (block -> yield below), so its settings item can address
@@ -113,45 +109,44 @@
                       data-preview-mode="off">
                 </span>
 
-                <%# Custom field previews with text/colored variants %>
-                <% header_cols_for_preview = view_config.header_columns || ViewConfiguration::DEFAULT_HEADER_COLUMNS %>
-
-                <%# Status — text mode %>
-                <span class="inline-flex items-center gap-1 <%= 'hidden' unless header_cols_for_preview.include?('custom_status') && view_config.custom_field_display_mode('custom_status') == 'text' %>"
-                      data-preview-field="custom_status"
-                      data-preview-custom-mode="text">
-                  <i class="bi bi-circle-fill" style="font-size: 6px;"></i>
-                  <%= t('views.organisations.tickets.detail_settings_modal.preview.status_new') %>
-                </span>
-                <%# Status — colored mode %>
-                <span class="inline-flex items-center gap-1 <%= 'hidden' unless header_cols_for_preview.include?('custom_status') && view_config.custom_field_display_mode('custom_status') == 'colored' %>"
-                      data-preview-field="custom_status"
-                      data-preview-custom-mode="colored">
-                  <span class="px-2 py-0.5 rounded text-xs font-medium bg-cobalt-400 text-ink"><%= t('views.organisations.tickets.detail_settings_modal.preview.status_new') %></span>
-                </span>
-
-                <%# Priority — text mode %>
-                <span class="inline-flex items-center gap-1 <%= 'hidden' unless header_cols_for_preview.include?('custom_priority') && view_config.custom_field_display_mode('custom_priority') == 'text' %>"
-                      data-preview-field="custom_priority"
-                      data-preview-custom-mode="text">
-                  <i class="bi bi-flag-fill" style="font-size: 10px;"></i>
-                  <%= t('views.organisations.tickets.detail_settings_modal.preview.priority_high') %>
-                </span>
-                <%# Priority — colored mode %>
-                <span class="inline-flex items-center gap-1 <%= 'hidden' unless header_cols_for_preview.include?('custom_priority') && view_config.custom_field_display_mode('custom_priority') == 'colored' %>"
-                      data-preview-field="custom_priority"
-                      data-preview-custom-mode="colored">
-                  <span class="px-2 py-0.5 rounded text-xs font-medium bg-red-400 text-ink"><%= t('views.organisations.tickets.detail_settings_modal.preview.priority_high') %></span>
-                </span>
-                <span class="inline-flex items-center gap-1 <%= 'hidden' unless header_cols_for_preview.include?('created_at') %>"
+                <%# The project's status, priority and due date, whatever their names are. The first
+                    two have a look per mode; a date looks the same in both. %>
+                <% samples = {
+                     status: [t('views.organisations.tickets.detail_settings_modal.preview.status_new'), 'bg-cobalt-400'],
+                     priority: [t('views.organisations.tickets.detail_settings_modal.preview.priority_high'), 'bg-red-400']
+                   } %>
+                <% ViewConfiguration.head_fields(project.ticket_attribute_definitions.active.ordered).each do |role, field| %>
+                  <% key = "custom_#{field.name}" %>
+                  <% if role == :due_date %>
+                    <span class="inline-flex items-center gap-1 <%= 'hidden' if field_mode.call(key) == 'off' %>"
+                          data-preview-field="<%= key %>">
+                      <i class="bi <%= ticket_head_icon(role, nil) %>" aria-hidden="true"></i>
+                      <%= l(Date.new(2026, 3, 12)) %>
+                    </span>
+                  <% else %>
+                    <% sample, fill = samples.fetch(role) %>
+                    <span class="inline-flex items-center gap-1 <%= 'hidden' unless field_mode.call(key) == 'text' %>"
+                          data-preview-field="<%= key %>"
+                          data-preview-custom-mode="text">
+                      <i class="bi <%= ticket_head_icon(role, nil) %>" aria-hidden="true"></i>
+                      <%= sample %>
+                    </span>
+                    <span class="inline-flex items-center gap-1 <%= 'hidden' unless field_mode.call(key) == 'colored' %>"
+                          data-preview-field="<%= key %>"
+                          data-preview-custom-mode="colored">
+                      <span class="px-2 py-0.5 rounded text-xs font-medium <%= fill %> text-ink"><%= sample %></span>
+                    </span>
+                  <% end %>
+                <% end %>
+                <span class="inline-flex items-center gap-1 <%= 'hidden' unless header_cols.include?('created_at') %>"
                       data-preview-field="created_at">
                   <i class="bi bi-calendar" style="font-size: 10px;"></i>
-                  01.03.2026
+                  <%= l(Date.new(2026, 3, 1)) %>
                 </span>
-                <span class="inline-flex items-center gap-1 <%= 'hidden' unless header_cols_for_preview.include?('updated_at') %>"
+                <span class="inline-flex items-center gap-1 <%= 'hidden' unless header_cols.include?('updated_at') %>"
                       data-preview-field="updated_at">
                   <i class="bi bi-pencil" style="font-size: 10px;"></i>
-                  03.03.2026
+                  <%= l(Date.new(2026, 3, 3)) %>
                 </span>
 
                 <%# Time: compact %>
@@ -160,7 +155,7 @@
                         data-detail-settings-modal-target="previewTime"
                         data-preview-mode="compact">
                     <i class="bi bi-clock" style="font-size: 12px;"></i>
-                    2,50h
+                    <%= t('views.organisations.tickets.detail_settings_modal.preview.time_compact') %>
                   </span>
 
                   <%# Time: verbose %>
@@ -180,11 +175,11 @@
                 <% end %>
 
                 <%# Tags (controlled via header_columns checkbox) %>
-                <span class="<%= 'hidden' unless header_cols_for_preview.include?('tags') %>"
+                <span class="<%= 'hidden' unless header_cols.include?('tags') %>"
                       data-preview-field="tags">
                   <span class="inline-flex flex-wrap gap-1">
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 border border-yellow-300">Bug</span>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 border border-yellow-300">Frontend</span>
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 border border-yellow-300"><%= t('views.organisations.tickets.detail_settings_modal.preview.tag_bug') %></span>
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 border border-yellow-300"><%= t('views.organisations.tickets.detail_settings_modal.preview.tag_frontend') %></span>
                   </span>
                 </span>
               </div>
@@ -194,7 +189,7 @@
 
               <%# Content %>
               <div class="text-cream-800 text-xs leading-relaxed">
-                Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo dolores et ea rebum. Stet clita kasd gubergren, no sea takimata sanctus est Lorem ipsum dolor sit amet.
+                <%= t('views.organisations.tickets.detail_settings_modal.preview.sample_text') %>
               </div>
 
               <%# Separator %>
@@ -209,10 +204,10 @@
                     <i class="bi bi-bell-fill" style="font-size: 10px;"></i> <%= t('views.organisations.tickets.detail_settings_modal.preview.subscriber_you') %>
                   </span>
                   <span class="inline-flex items-center gap-1 px-2 py-1 bg-cream-100 border border-cream-300 rounded-full text-cream-700">
-                    <i class="bi bi-bell" style="font-size: 10px;"></i> Anna Müller
+                    <i class="bi bi-bell" style="font-size: 10px;"></i> <%= viewer_display_name(demo_assignees.first) %>
                   </span>
                   <span class="inline-flex items-center gap-1 px-2 py-1 bg-cream-100 border border-cream-300 rounded-full text-cream-700">
-                    <i class="bi bi-bell" style="font-size: 10px;"></i> Ben Schmidt
+                    <i class="bi bi-bell" style="font-size: 10px;"></i> <%= viewer_display_name(demo_assignees.last) %>
                   </span>
                 </div>
               </div>
@@ -295,7 +290,7 @@
               </div>
             </div>
 
-            <% any_colored = view_config.available_header_columns.select { |c| c[:custom] }.any? { |col| view_config.custom_field_display_mode(col[:key]) == 'colored' && (view_config.header_columns || ViewConfiguration::DEFAULT_HEADER_COLUMNS).include?(col[:key]) } %>
+            <% any_colored = all_header_columns.any? { |col| col[:custom] && field_mode.call(col[:key]) == 'colored' } %>
             <p class="text-xs text-cream-500 mt-2 leading-relaxed <%= 'hidden' unless any_colored %>"
                data-detail-settings-modal-target="colorHint">
               <i class="bi bi-info-circle mr-1"></i><%= t('views.organisations.tickets.detail_settings_modal.color_hint') %>
@@ -305,8 +300,6 @@
           <%# Right: Settings Panel %>
           <div class="w-1/2 pl-8 space-y-6">
 
-            <% header_cols = view_config.header_columns || ViewConfiguration::DEFAULT_HEADER_COLUMNS %>
-            <% all_header_columns = view_config.available_header_columns %>
             <% simple_fields = all_header_columns.select { |c| c[:key] == 'tags' } %>
             <% date_fields = all_header_columns.select { |c| %w[created_at updated_at].include?(c[:key]) } %>
             <% custom_fields = all_header_columns.select { |c| c[:custom] } %>
@@ -391,9 +384,6 @@
                 <legend class="text-sm font-bold mb-3"><%= t('views.organisations.tickets.detail_settings_modal.custom_fields.label') %></legend>
                 <div class="space-y-2">
                   <% custom_fields.each do |col| %>
-                    <% current_mode = view_config.custom_field_display_mode(col[:key]) %>
-                    <% is_in_header = header_cols.include?(col[:key]) %>
-                    <% effective_mode = is_in_header ? current_mode : 'off' %>
                     <div class="flex items-center justify-between">
                       <span class="text-sm text-cream-800"><%= col[:label] %></span>
                       <div class="inline-flex flex-shrink-0 whitespace-nowrap rounded-lg border border-cream-300 overflow-hidden">
@@ -404,7 +394,7 @@
                                    name="custom_field_display[<%= col[:key] %>]"
                                    value="<%= option %>"
                                    class="sr-only"
-                                   <%= 'checked' if effective_mode == option %>
+                                   <%= 'checked' if field_mode.call(col[:key]) == option %>
                                    data-action="change->detail-settings-modal#onChange"
                                    data-custom-field-key="<%= col[:key] %>">
                             <%= t("views.organisations.tickets.detail_settings_modal.custom_fields.#{option}") %>

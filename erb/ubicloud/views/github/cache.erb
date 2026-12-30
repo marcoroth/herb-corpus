@@ -2,142 +2,119 @@
 
 <%== render("github/tabbar") %>
 
-<div class="grid grid-cols-1 gap-6">
-  <div class="overflow-hidden rounded-lg shadow ring-1 ring-black ring-opacity-5 bg-white divide-y divide-gray-200">
-    <% if @entries_by_repo.count > 0 %>
-      <div class="px-4 py-3 flex justify-end">
-        <% form(action: "#{path(@installation)}/cache/delete", method: :post, id: "delete-selected-form") do %>
-          <%== part("components/button", text: "Delete Selected Cache Entries", type: "danger", icon: "hero-trash") %>
+<% cache_path = "#{path(@installation)}/cache"
+   empty = @repository ? @entries.empty? : @repositories_with_cache.empty? %>
+
+<div id="caches">
+  <div>
+    <%== part("github/repository_picker", path: cache_path) %>
+  </div>
+
+  <div class="card">
+    <% if @repository %>
+      <div id="cache-repository">
+        <%== part("github/cache_usage", count: @entries.size, size: @entries.sum { it.size.to_i }, limit_gib: @repository.cache_storage_gib) %>
+
+        <% unless empty %>
+          <div>
+            <% form(action: "#{cache_path}/delete", method: :post, id: "delete-selected-form") do %>
+              <%== hidden_inputs("repository" => @repository.ubid) %>
+              <%== part("components/button", text: "Delete Selected Cache Entries", type: "danger", icon: "hero-trash") %>
+            <% end %>
+
+            <%== part("github/cache_delete_all", repository: @repository, hidden_inputs: {"repository" => @repository.ubid}) %>
+          </div>
         <% end %>
       </div>
     <% end %>
 
-    <div class="overflow-x-auto">
-      <table id="cache-entries" class="min-w-full divide-y divide-gray-300">
-        <tbody class="divide-y divide-gray-200 bg-white">
-          <% if @entries_by_repo.count > 0 %>
-            <% @entries_by_repo.each do |repository, entries| %>
-              <tr class="cache-group-row cursor-pointer group" data-repository="<%= repository.ubid %>">
-                <th
-                  scope="colgroup"
-                  class="py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-900 w-full group-[.active]:bg-gray-50"
-                  colspan="2"
-                >
-                  <div class="flex">
-                    <%== part("components/icon", name: "hero-chevron-right", classes: "w-5 h-5 group-[.active]:rotate-90") %>
-                    <%= repository.name %>
+    <div>
+      <% if empty %>
+        <div id="no-cache-entries">
+          <h3>No cache entries</h3>
+
+          <p>
+            Check out
+            <a href="https://www.ubicloud.com/docs/github-actions-integration/ubicloud-cache">our documentation</a> to
+            use Ubicloud Cache for faster caching.
+          </p>
+        </div>
+      <% elsif @repository %>
+        <table id="cache-entries">
+          <tbody>
+            <% @entries.each do |entry| %>
+              <tr id="entry-<%= entry.ubid %>">
+                <td>
+                  <input
+                    type="checkbox"
+                    name="ubids[]"
+                    value="<%= entry.ubid %>"
+                    form="delete-selected-form"
+                    id="delete-cache-entry-<%= entry.ubid %>"
+                  >
+
+                  <label for="delete-cache-entry-<%= entry.ubid %>" class="cache-entry-overlay"></label>
+                </td>
+
+                <td scope="row">
+                  <div><%= entry.key %></div>
+
+                  <div>
+                    created <%== part("components/time_ago", time: entry.created_at) %>
                   </div>
-                </th>
+                </td>
 
-                <th
-                  scope="colgroup"
-                  class="
-                    py-3.5 pl-3 pr-3 text-right text-sm font-semibold text-gray-900 whitespace-nowrap
-                    group-[.active]:bg-gray-50
-                  "
-                  colspan="2"
-                >
-                  <%= entries.count %> cache entries
-                </th>
+                <td>
+                  <div><%= entry.scope %></div>
+                </td>
 
-                <th
-                  scope="colgroup"
-                  class="
-                    py-3.5 pl-3 pr-3 text-right text-sm font-semibold text-gray-900 whitespace-nowrap
-                    group-[.active]:bg-gray-50
-                  "
-                >
-                  <%= humanize_size(entries.sum { it.size.to_i }) %> used of <%= repository.cache_storage_gib %> GB
-                </th>
+                <td>
+                  <div title="<%= entry.size %> bytes">
+                    <%= humanize_size(entry.size) %>
+                  </div>
+                </td>
 
-                <th
-                  scope="colgroup"
-                  class="
-                    py-3.5 pl-3 pr-4 text-right text-sm font-normal text-gray-900 whitespace-nowrap
-                    group-[.active]:bg-gray-50
-                  "
-                >
-                  <%== part(
-                  "components/delete_button",
-                  url: "#{path(@installation)}/repository/#{repository.ubid}/cache",
-                  text: "Delete All",
-                  attributes: {id: "delete-all-#{repository.ubid}"},
-                  confirmation: "delete all",
-                  confirmation_message: "Are you sure you want to delete all cache entries for this repository?"
-                ) %>
-                </th>
+                <td>
+                  <% if entry.last_accessed_at %>
+                    <div>Last used</div>
+                    <div><%== part("components/time_ago", time: entry.last_accessed_at) %></div>
+                  <% else %>
+                    <div>Never used</div>
+                  <% end %>
+                </td>
               </tr>
-
-              <% entries.each do |entry| %>
-                <tr id="entry-<%= entry.ubid %>" class="hidden cache-group cache-group-<%= repository.ubid %>">
-                  <td class="whitespace-nowrap py-3 pl-3 pr-4 text-sm text-right">
-                    <input
-                      type="checkbox"
-                      name="ubids[]"
-                      value="<%= entry.ubid %>"
-                      form="delete-selected-form"
-                      class="h-4 w-4 rounded border-gray-300 text-orange-600 focus:ring-orange-600"
-                      id="delete-cache-entry-<%= entry.ubid %>"
-                    >
-
-                    <label for="delete-cache-entry-<%= entry.ubid %>" class="cache-group-overlay"></label>
-                  </td>
-
-                  <td class="py-3 pl-4 pr-3 text-sm sm:pl-6 w-full" scope="row">
-                    <div class="font-medium text-gray-900 break-all"><%= entry.key %></div>
-
-                    <div class="mt-1 text-gray-500 text-xs">
-                      created
-                      <span title="<%= entry.created_at.strftime("%Y-%m-%d %H:%M UTC") %>"><%= humanize_time(entry.created_at) %></span>
-                    </div>
-                  </td>
-
-                  <td class="px-3 py-3 text-sm text-gray-500">
-                    <div><%= entry.scope %></div>
-                  </td>
-
-                  <td class="whitespace-nowrap px-3 py-3 text-sm text-gray-500">
-                    <div
-                      class="
-                        inline-flex items-baseline rounded-md px-2 text-xs font-medium leading-5 bg-slate-100
-                        text-slate-800
-                      "
-                      title="<%= entry.size %> bytes"
-                    >
-                      <%= humanize_size(entry.size) %>
-                    </div>
-                  </td>
-
-                  <td class="whitespace-nowrap px-3 py-3 text-sm text-gray-500" colspan="2">
-                    <% if entry.last_accessed_at %>
-                      <div>Last used</div>
-                      <div title="<%= entry.last_accessed_at.strftime("%Y-%m-%d %H:%M UTC") %>">
-                        <%= humanize_time(entry.last_accessed_at) %>
-                      </div>
-                    <% else %>
-                      <div>Never used</div>
-                    <% end %>
-                  </td>
-                </tr>
-              <% end %>
             <% end %>
-          <% else %>
+          </tbody>
+        </table>
+      <% else %>
+        <table id="cache-repositories">
+          <thead>
             <tr>
-              <td colspan="6">
-                <div class="text-center py-4 px-8 lg:px-32">
-                  <h3 class="text-xl leading-10 font-medium mb-3">No cache entries</h3>
-
-                  <p class="leading-6">
-                    Check out
-                    <a href="https://www.ubicloud.com/docs/github-actions-integration/ubicloud-cache" class="text-orange-500 font-medium">our documentation</a>
-                    to use Ubicloud Cache for faster caching.
-                  </p>
-                </div>
-              </td>
+              <th scope="col">Repository</th>
+              <th scope="col">Storage</th>
+              <th scope="col"><span class="sr-only">Actions</span></th>
             </tr>
-          <% end %>
-        </tbody>
-      </table>
+          </thead>
+
+          <tbody>
+            <% @repositories_with_cache.each do |repository| %>
+              <tr id="cache-repository-<%= repository.ubid %>">
+                <td>
+                  <a href="<%= cache_path %>?repository=<%= repository.ubid %>"><%= repository.name %></a>
+                </td>
+
+                <td>
+                  <%== part("github/cache_usage", count: repository[:cache_entry_count], size: repository[:cache_size].to_i, limit_gib: repository.cache_storage_gib) %>
+                </td>
+
+                <td class="actions">
+                  <%== part("github/cache_delete_all", repository:) %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      <% end %>
     </div>
   </div>
 </div>

@@ -1,11 +1,22 @@
 <div class="space-y-6">
   <div>
-    <h1 class="text-3xl font-bold"><%= @plan ? @plan.name : "Unassigned planned transactions" %></h1>
+    <h1 class="text-3xl font-bold"><%= @plan ? @plan.name : "Planned transactions" %></h1>
     <p class="mt-1 text-muted-foreground">Expectations remain separate from actual financial entries.</p>
   </div>
 
+  <% unless @plan %>
+    <nav aria-label="Planned transaction filters" class="flex border-b border-border">
+      <% [["All", nil], ["Unassigned", "unassigned"]].each do |label, filter| %>
+        <% current = @unassigned_only == (filter == "unassigned") %>
+        <%= link_to label, finance_planned_transactions_path(filter: filter),
+          class: "whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium #{current ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}",
+          aria: { current: ("page" if current) } %>
+      <% end %>
+    </nav>
+  <% end %>
+
   <% if @planned_transactions.empty? %>
-    <p class="rounded-xl border border-border bg-muted/20 p-6 text-muted-foreground">No planned transactions here.</p>
+    <p class="rounded-xl border border-border bg-muted/20 p-6 text-muted-foreground"><%= @unassigned_only ? "No unassigned planned transactions." : "No planned transactions here." %></p>
   <% else %>
     <div class="space-y-3">
       <% @planned_transactions.each do |transaction| %>
@@ -15,7 +26,9 @@
               <h2 class="font-semibold"><%= transaction.description %></h2>
               <p class="text-sm text-muted-foreground"><%= transaction.kind.humanize %> · <%= number_to_currency(transaction.amount) %> · <%= transaction.execution_status.humanize %></p>
             </div>
-            <% if transaction.execution_status == "pending" %>
+            <% if !@plan && transaction.plan %>
+              <%= link_to transaction.plan.name, finance_plan_path(transaction.plan), class: "text-sm text-primary underline" %>
+            <% elsif transaction.execution_status == "pending" %>
               <%= render Financial::InstallmentPaymentFormComponent.new(transaction: transaction) %>
               <% unless @plan %>
                 <%= form_with url: move_finance_planned_transaction_path(transaction), method: :patch, class: "mt-2 flex items-end gap-2" do %>

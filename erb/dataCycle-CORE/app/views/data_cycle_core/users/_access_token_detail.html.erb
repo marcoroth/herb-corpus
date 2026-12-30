@@ -1,0 +1,54 @@
+<%# Only the token's digest is stored (#52828): the token itself shows up once, as +access_token+ in
+    the response that created it, and the buttons replace this row through a turbo stream, so a
+    reload of the page shows it no more. %>
+<% token_stored = user.access_token_digest? %>
+
+<div class="detail-type access_token shown-once" id="<%= dom_id(user, :access_token) %>">
+  <%= tag.span(user.class.human_attribute_name(:access_token, locale: active_ui_locale), class: 'detail-label') %>
+
+  <span class="detail-content">
+    <span class="access-token-row">
+      <%# shown_once_secret_init.js swaps a shown token for this status before the browser keeps the page
+          for its Back button %>
+      <% if local_assigns[:access_token].present? %>
+        <%= render 'data_cycle_core/shared/masked_secret', name: "access_token_#{user.id}", secret: access_token %>
+      <% end %>
+      <%= tag.span(t("user.access_token.#{token_stored ? 'present' : 'missing'}", locale: active_ui_locale), class: 'shown-once-status', hidden: local_assigns[:access_token].present?) %>
+
+      <% if can?(:generate_access_token, user) %>
+        <% create_label = t("user.access_token.#{token_stored ? 'regenerate' : 'create'}", locale: active_ui_locale) %>
+
+        <%# a new token replaces the stored one, which signs in no more: only that asks first %>
+        <%= button_to safe_join([tag.i(class: 'fa fa-key', aria_hidden: true), create_label], ' '),
+          access_token_user_path(user),
+          method: :post,
+          class: 'button small hollow create-access-token',
+          form: {
+            data: {
+              turbo: true,
+              turbo_stream: true,
+              turbo_confirm: (t('user.access_token.confirm_regenerate', locale: active_ui_locale) if token_stored),
+              confirmation_text: (create_label if token_stored),
+              confirmation_header_text: (create_label if token_stored)
+            }
+          } %>
+
+        <%= button_to safe_join([tag.i(class: 'fa fa-trash', aria_hidden: true), t('user.access_token.destroy', locale: active_ui_locale)], ' '),
+          access_token_user_path(user),
+          method: :delete,
+          class: 'button small hollow alert destroy-access-token',
+          form: {
+            data: {
+              turbo: true,
+              turbo_stream: true,
+              turbo_confirm: t('user.access_token.confirm_destroy', locale: active_ui_locale),
+              confirmation_text: t('user.access_token.destroy', locale: active_ui_locale),
+              confirmation_header_text: t('user.access_token.destroy', locale: active_ui_locale)
+            }
+          } if token_stored %>
+      <% end %>
+    </span>
+
+    <%= tag.div(t('user.access_token.shown_once', locale: active_ui_locale), class: 'callout warning compact shown-once-warning') if local_assigns[:access_token].present? %>
+  </span>
+</div>

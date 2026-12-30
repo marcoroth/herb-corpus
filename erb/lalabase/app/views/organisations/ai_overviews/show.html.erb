@@ -25,7 +25,7 @@
 <%# The main action: one lime button, or none. Access before switch, because choosing
     who processes the content is the step that carries legal weight. %>
 <% title_action = capture do %>
-  <% if !@access_chosen %>
+  <% if !@access_chosen || (!ai_on && !@activation_ready) %>
     <%= render Neo::Buttons::ButtonComponent.new(
       variant: :primary, size: :medium,
       url: organisation_ai_settings_path(@organisation)
@@ -96,10 +96,12 @@
                          date: l(@organisation.ai_connection_checked_at, format: :long))
                      elsif switch_running
                        t('views.organisations.ai_overview.rows.access.description_switching')
+                     elsif @chat_problems.any? && (@package || @organisation.ai_custom_access_configured?)
+                       ai_chat_problem_hint(@chat_problems)
                      elsif @package
                        t('views.organisations.ai_overview.rows.access.description_package',
                          jurisdiction: t("views.organisations.ai_settings.packages.jurisdictions.#{@package.effective_jurisdiction.presence || 'blank'}"),
-                         tier: @tier&.label.presence || t('views.organisations.ai_overview.rows.access.no_tier'))
+                         tier: ai_overview_tier_label(@organisation, @package))
                      elsif @organisation.ai_custom_access_configured?
                        t('views.organisations.ai_overview.rows.access.description_custom')
                      else
@@ -150,7 +152,9 @@
         path: organisation_ai_sync_status_path(@organisation),
         locked: !ai_on,
         title: t('views.organisations.ai_overview.rows.index.title'),
-        value: if @index_health.failed.positive?
+        value: if @model_overview
+                 tag.span(embedding_review_text("states.#{@model_overview.state}.title"), data: { generation_state: @model_overview.state })
+               elsif @index_health.failed.positive?
                  t('views.organisations.ai_overview.rows.index.value_failed_html',
                    failed: ai_overview_figure(number_with_delimiter(@index_health.failed)))
                elsif @index_health.pending.positive?
@@ -161,7 +165,12 @@
                end,
         state: index_state,
         state_title: index_state_title,
-        description: if @index_health.paused?
+        description: if @model_overview
+                       tag.span(embedding_review_models(@model_overview).map { |role, model| "#{embedding_review_text("models.#{role}")} · #{model.model}" }.join(' · '),
+                         data: { generation_state: @model_overview.state }, class: 'break-words')
+                     elsif @index_health.pause_reason
+                       t('views.organisations.ai_overview.index_summary.heading_unavailable')
+                     elsif @index_health.paused?
                        t('views.organisations.ai_overview.rows.index.description_paused')
                      elsif @index_health.failed.positive? && @index_health.pending.positive?
                        t('views.organisations.ai_overview.rows.index.description_failed_pending',

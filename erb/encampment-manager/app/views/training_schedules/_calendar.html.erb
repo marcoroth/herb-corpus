@@ -1,0 +1,84 @@
+<% content_for :head do %>
+  <%= stylesheet_link_tag "training_calendar" %>
+<% end %>
+<section class="planner<%= " planner-published" unless @draft %>" data-controller="training-calendar"
+  data-training-calendar-snapshot-value="<%= (@draft ? @calendar.snapshot : @calendar.published_snapshot).to_json %>"
+  data-training-calendar-units-value="<%= @units.map { |id, label| { id: id, label: label, parent: @review.parent_id(id) } }.to_json %>"
+  <% if @draft %>data-training-calendar-url-value="<%= event_training_sessions_path(@event) %>"<% end %>>
+  <div class="planner-meta flex flex-wrap items-center gap-3 mb-3 text-sm">
+    <strong class="text-cap"><%= @draft ? "Staff draft" : "Published" %></strong>
+    <span><%= @event.name %> · <%= @event.meal_time_zone %></span>
+    <% if @draft %>
+      <% if @event.training_published_at %>
+        <%= link_to "View published", event_training_schedule_path(@event, view: "calendar"), class: "underline" %>
+      <% end %>
+      <%= link_to "Add session", new_event_training_session_path(@event, unit: @unit), class: "accountability-button ml-auto",
+        data: { action: "training-calendar#add" } %>
+    <% else %>
+      <span>Last published <%= @event.training_published_at.strftime("%d %b %H:%M %Z") %></span>
+      <% if @can_preview %>
+        <%= link_to "View staff draft", event_training_schedule_path(@event, draft: 1), class: "underline" %>
+      <% end %>
+    <% end %>
+  </div>
+  <div class="planner-bar">
+    <button type="button" data-action="training-calendar#previous" aria-label="Previous period">‹</button>
+    <input type="date" value="<%= @date %>" aria-label="Calendar date" data-training-calendar-target="date" data-action="change->training-calendar#draw">
+    <button type="button" data-action="training-calendar#next" aria-label="Next period">›</button>
+    <select aria-label="Calendar view" data-training-calendar-target="view" data-action="change->training-calendar#draw">
+      <option value="day">Day</option>
+      <option value="week" <%= "selected" if @draft && @review.mode == "all" %>>7 days</option>
+    </select>
+    <select aria-label="Calendar audience" data-training-calendar-target="audience" data-action="change->training-calendar#draw" <%= "hidden" if @units.empty? %>>
+      <option value="">All organizations</option>
+      <%= options_for_select(@units.invert, @unit) %>
+    </select>
+    <% if @draft %>
+      <button type="button" data-training-calendar-target="undo" data-action="training-calendar#undo" disabled>Undo</button>
+      <button type="button" data-action="training-calendar#toggle">Activities</button>
+      <% if @event.training_published_at %>
+        <button type="button" data-action="training-calendar#revert" data-url="<%= revert_event_training_schedule_path(@event) %>"
+          data-publication="<%= @event.training_published_at.iso8601(6) %>">Revert to published</button>
+      <% end %>
+    <% end %>
+  </div>
+  <div class="planner-info">
+    <% if @draft %>
+      <details>
+        <summary class="font-bold" data-training-calendar-target="summary">Contact hours</summary>
+        <div data-training-calendar-target="totals"></div>
+      </details>
+    <% end %>
+    <span role="status" data-training-calendar-target="status"></span>
+  </div>
+  <div class="planner-workspace">
+    <% if @draft %>
+      <aside data-training-calendar-target="library">
+        <input type="search" aria-label="Find activity" placeholder="Find activity…" data-action="input->training-calendar#filter">
+        <div data-action="click->training-calendar#selectLesson dragstart->training-calendar#dragLesson dragend->training-calendar#clearLesson">
+          <% @edition.lessons.each do |lesson| %>
+            <button type="button" draggable="true" data-code="<%= lesson["code"] %>" data-block="<%= lesson["block"] %>"
+              data-minutes="<%= lesson["minutes"].presence || 30 %>" aria-pressed="false">
+              <strong><%= lesson["code"] %></strong> <%= lesson["title"] %>
+              <% if lesson["minutes"].present? %><small> · <%= lesson["minutes"] %>m</small><% end %>
+            </button>
+          <% end %>
+        </div>
+      </aside>
+    <% end %>
+    <div class="planner-scroll" data-training-calendar-target="grid"
+      data-action="<%= @draft ? "pointerdown->training-calendar#begin pointermove->training-calendar#move pointerup->training-calendar#end pointercancel->training-calendar#cancel keydown.esc@window->training-calendar#cancel click->training-calendar#activate dragover->training-calendar#hover drop->training-calendar#drop" : "click->training-calendar#inspectSession" %>">
+    </div>
+  </div>
+  <% if @draft %>
+    <%= render "calendar_editor" %>
+  <% else %>
+    <dialog aria-labelledby="session-name" data-training-calendar-target="dialog">
+      <div class="flex items-center justify-between gap-3">
+        <h2 id="session-name" class="min-w-0 break-words" data-training-calendar-target="heading"></h2>
+        <button type="button" class="p-2 font-bold" data-action="training-calendar#close">Close</button>
+      </div>
+      <dl class="mt-3 space-y-2 break-words" data-training-calendar-target="details"></dl>
+    </dialog>
+  <% end %>
+</section>

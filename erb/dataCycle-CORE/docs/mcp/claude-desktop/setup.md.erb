@@ -1,0 +1,87 @@
+<% base = root_url.chomp('/') %># dataCycle-MCP-Server in Claude Desktop einrichten
+
+Diese Seite ergänzt [MCP-Server einrichten](/docs/mcp/setup) um den Client Claude Desktop. Server, URLs und Token stehen dort.
+
+Claude Desktop bindet einen Server über HTTP nur als Connector ohne eigenen `Authorization`-Header an, und einen Eintrag mit `"type": "http"` in seiner Konfiguration verwirft es stillschweigend. Deshalb läuft die Verbindung über eine kleine Brücke: ein Python-Skript, das Claude Desktop als lokalen Server startet und das jede Nachricht samt Token an den dataCycle-Server weiterreicht.
+
+## Schritt 1: Brücke herunterladen
+
+Das Skript [`mcp-http-bridge.py`](https://github.com/datacycle-engine/dataCycle-CORE/blob/master/docs/mcp/claude-desktop/mcp-http-bridge.py) braucht nur Python 3.9 oder neuer, ohne weitere Pakete; unter macOS genügt das mitgelieferte `/usr/bin/python3`. Am besten an einem festen Ort ablegen, etwa `~/.claude/bin/mcp-http-bridge.py`.
+
+## Schritt 2: Konfiguration schreiben
+
+| System | Datei |
+|---|---|
+| macOS | `~/Library/Application Support/Claude/claude_desktop_config.json` |
+| Windows | `%APPDATA%\Claude\claude_desktop_config.json` |
+
+Ein Eintrag je Server. Beispiel für den globalen Server, `<TOKEN>` ist das eigene Token (siehe [Zugang](/docs/mcp/setup#zugang)):
+
+```json
+{
+  "mcpServers": {
+    "datacycle": {
+      "command": "/usr/bin/python3",
+      "args": ["/Users/<BENUTZERNAME>/.claude/bin/mcp-http-bridge.py"],
+      "env": {
+        "MCP_URL": "<%= base %>/api/mcp",
+        "MCP_TOKEN": "<TOKEN>"
+      }
+    }
+  }
+}
+```
+
+Ein Endpunkt-Server unterscheidet sich nur in der URL: `<%= base %>/api/v4/endpoints/<ENDPUNKT-ID>/mcp`. Unter Windows steht in `command` der Pfad zur eigenen `python.exe`.
+
+Weitere Einstellungen der Brücke:
+
+| Variable | Standard | Wofür |
+|---|---|---|
+| `MCP_URL` | – | Pflicht: die volle URL des MCP-Servers |
+| `MCP_TOKEN` | – | wird als `Authorization: Bearer …` gesendet |
+| `MCP_TIMEOUT` | `120` | Sekunden je Anfrage |
+| `MCP_STARTUP_WAIT` | `120` | Sekunden, die der Verbindungsaufbau beim Start auf einen nicht erreichbaren Server wartet |
+| `MCP_RETRY_WAIT` | `45` | Sekunden, die eine Anfrage einen kurz nicht erreichbaren Server abwartet |
+
+Wiederholt wird nur, was vorübergehend ist: Verbindungsfehler und die Antworten 502, 503 und 504. Ein 401 oder ein anderer Fehler kommt sofort zurück.
+
+## Schritt 3: Claude Desktop neu starten
+
+Claude Desktop startet die Server beim App-Start und merkt sich ihre Werkzeuge. Nach jeder Änderung an der Konfiguration die App komplett beenden und neu starten; das Fenster zu schließen reicht nicht. Ist der dataCycle-Server beim Start länger nicht erreichbar als `MCP_STARTUP_WAIT`, versucht Claude Desktop es bis zum nächsten Neustart nicht wieder.
+
+## Schritt 4: Verbindung prüfen
+
+Die Brücke lässt sich ohne Claude Desktop im Terminal testen:
+
+```bash
+MCP_URL="<%= base %>/api/mcp" MCP_TOKEN="<TOKEN>" python3 ~/.claude/bin/mcp-http-bridge.py <<'EOF'
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"tools/list"}
+EOF
+```
+
+Erwartet: eine Antwort mit `serverInfo` und danach die Liste der Werkzeuge. Die Zeile `[mcp-http-bridge] verbinde mit … (Token: ja)` zeigt, dass das Token ankommt; steht dort `Token: nein`, greift `MCP_TOKEN` nicht.
+
+## Prompts und Resources
+
+Neben Werkzeugen bieten die Server auch MCP-Prompts und -Resources an. In Claude Desktop stehen sie hinter dem **+** neben dem Eingabefeld, je Server gelistet. Prompts sind keine Slash-Befehle: Als `/name` getippt, erreicht der Aufruf den Server nicht.
+
+## Fehlerbehebung
+
+| Symptom | Ursache | Prüfen |
+|---|---|---|
+| Server fehlt, ohne Fehlermeldung | `"type": "http"` in der Konfiguration | `main.log`: `Skipped invalid MCP server config entries` |
+| Server fehlt nach dem Start | dataCycle war beim Start von Claude Desktop nicht erreichbar | `mcp-server-<name>.log`: `Connection refused`; App neu starten |
+| 401 | Token fehlt, ist fremd oder ungültig | Die Brücke meldet `HTTP 401 … (Token pruefen: MCP_TOKEN)` |
+| Werkzeuge fehlen oder sind veraltet | Claude Desktop merkt sich die Werkzeuge | App komplett beenden und neu starten |
+| Prompt getippt, nichts passiert | Prompts sind keine Slash-Befehle | [Prompts und Resources](#prompts-und-resources) |
+
+Die Logs von Claude Desktop liegen unter macOS in `~/Library/Logs/Claude/`, unter Windows in `%APPDATA%\Claude\logs\`:
+
+| Datei | Inhalt |
+|---|---|
+| `main.log` | App-Start und verworfene Einträge der Konfiguration |
+| `mcp.log` | alle Server gemeinsam, je Nachricht eine Zeile |
+| `mcp-server-<name>.log` | ein Server einzeln, samt den Meldungen der Brücke |

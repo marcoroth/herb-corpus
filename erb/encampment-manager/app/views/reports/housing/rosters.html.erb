@@ -4,44 +4,59 @@
   <% if @report.buildings.any? %>
     <div data-controller="print-report">
       <% @report.buildings.each do |building, rooms| %>
-        <% beds = rooms.flat_map(&:dorm_beds) %>
+        <% beds = rooms.flat_map { |room| @report.beds_for(room).to_a } %>
         <% occupied = beds.count(&:person_id) %>
         <section class="dorm-roster panel mb-5">
           <div class="overflow-x-auto">
             <table>
               <thead>
-                <tr><th colspan="7" class="dorm-heading">
+                <tr><th colspan="<%= @columns.size %>" class="dorm-heading">
                   <div class="flex flex-wrap justify-between gap-1 text-sm">
                     <span><%= @event.name %></span>
                     <span>Dormitory roster · <%= Time.current.utc.strftime("%d %b %Y %H:%M UTC") %></span>
                   </div>
                   <h2>Building <%= building.name %></h2>
-                  <% if @report.scoped? %><p>Only rooms with an occupant in your assigned scope are included.</p><% end %>
-                  <p><%= pluralize(rooms.size, "room") %> · <%= occupied %> occupied · <%= beds.size - occupied %> vacant · <%= beds.size %> beds</p>
+                  <% if @report.organization_id %>
+                    <p><%= @report.organizations.fetch(@report.organization_id) %> and subordinates</p>
+                  <% elsif @report.scoped? %>
+                    <p>Only rooms with an occupant in your assigned scope are included.</p>
+                  <% end %>
+                  <% if @report.organization_id || @report.scoped? %>
+                    <p><%= @report.roommates ? "Outside roommates included" : "Assigned organization members only" %></p>
+                  <% end %>
+                  <% if @report.filtered_beds? %>
+                    <p><%= "#{Reports::Housing::AUDIENCES.fetch(@report.audience)} only · " if @report.single_type? %><%= pluralize(rooms.size, "room") %> · <%= occupied %> occupied beds shown</p>
+                  <% else %>
+                    <p><%= pluralize(rooms.size, "room") %> · <%= occupied %> occupied · <%= beds.size - occupied %> vacant · <%= beds.size %> beds</p>
+                  <% end %>
                 </th></tr>
                 <tr>
-                  <% ["Room", "Suite", "Status", "Bed", "Grade & name", "CAPID", "Assignment"].each do |label| %>
-                    <th scope="col"><%= label %></th>
+                  <% @columns.each do |key| %>
+                    <% if key == "gender" %>
+                      <th scope="col" class="dorm-gender" aria-label="Gender">M/F</th>
+                    <% else %>
+                      <th scope="col"><%= Reports::Housing::COLUMNS.fetch(key) %></th>
+                    <% end %>
                   <% end %>
                 </tr>
               </thead>
               <% rooms.each do |room| %>
                 <tbody>
-                  <% room.dorm_beds.each do |bed| %>
-                    <% occupant = @report.occupants[bed.person_id] %>
+                  <% @report.beds_for(room).each do |bed| %>
+                    <% row = @report.roster_row(room, bed) %>
                     <tr>
-                      <th scope="row"><%= room.name %></th>
-                      <td><%= room.suite %></td>
-                      <td><%= DormRoom::STATUSES.fetch(room.status) %></td>
-                      <td><%= bed.number %></td>
-                      <td><%= occupant ? occupant.name : "Vacant" %></td>
-                      <td><%= occupant&.capid %></td>
-                      <td><%= occupant&.off_roster ? "Off roster" : occupant&.assignment %></td>
+                      <% @columns.each do |key| %>
+                        <% if key == "room" %>
+                          <th scope="row"><%= row.fetch(key) %></th>
+                        <% else %>
+                          <%= tag.td row.fetch(key), class: ("dorm-gender" if key == "gender") %>
+                        <% end %>
+                      <% end %>
                     </tr>
                   <% end %>
                 </tbody>
               <% end %>
-              <tfoot><tr><td colspan="7"><%= render "shared/disclosure" %></td></tr></tfoot>
+              <tfoot><tr><td colspan="<%= @columns.size %>"><%= render "shared/disclosure" %></td></tr></tfoot>
             </table>
           </div>
         </section>

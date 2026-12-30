@@ -1,13 +1,17 @@
 <% if nds_layout? %>
-  <% self.title = t('titles.idv.personal_key') %>
-  <% content_for(:nds_header_progress) do %>
-    <%= nds_account_creation_progress(step: :verification, substep: 11) %>
+  <% self.title = t('forms.personal_key_partial.header') %>
+  <% unless nds_in_person_proofing_steps? %>
+    <% content_for(:nds_header_progress) do %>
+      <%= nds_account_creation_progress(step: :verification, substep: :personal_key) %>
+    <% end %>
   <% end %>
 
   <% content_for(:skip_layout_flash, 'true') %>
   <% content_for(:form_page_flash, 'true') %>
   <% if flash[:success].present? %>
-    <%= render NDS::ToastComponent.new(message: flash[:success]) %>
+    <%# Product Flows 1040:17348 words the secured-information toast "Verified information secured" and draws it text-only. %>
+    <% toast_message = flash[:success] == t('idv.messages.confirm') ? t('nds.personal_key.secured') : flash[:success] %>
+    <%= render NDS::ToastComponent.new(message: toast_message) %>
   <% end %>
 
   <%= simple_form_for('', url: idv_personal_key_path, html: { data: { nds_submit_gate: true } }) do |f| %>
@@ -17,63 +21,21 @@
         ) do |page| %>
       <% page.with_body do %>
         <%= render NDS::StackComponent.new(align: :stretch, gap: 16) do %>
-          <%= render NDS::CardComponent.new do %>
-            <%= render NDS::StackComponent.new(align: :stretch, gap: 24) do %>
-              <p class="copy--muted margin-0 text-center">
-                <%= t(
-                      'nds.personal_key.generated_on',
-                      date: I18n.l(@personal_key_generated_at || Time.zone.today, format: I18n.t('time.formats.event_date')),
-                    ) %>
-              </p>
-              <p class="heading-s margin-0 padding-y-2 text-center" aria-label="<%= t('forms.personal_key.confirmation_label') %>">
-                <%= @code.split('-').join(' - ') %>
-              </p>
-              <hr class="divider" />
-              <div class="display-flex">
-                <lg-clipboard-button class="flex-1 display-flex" clipboard-text="<%= @code %>" tooltip-text="<%= t('components.clipboard_button.tooltip') %>">
-                  <%= render ButtonComponent.new(type: :button, variant: :tertiary, size: :sm, class: 'flex-1') do %>
-                    <%= render NDS::IconComponent.new(icon: :copy, size: 20) %>
-                    <%= t('components.clipboard_button.label') %>
-                  <% end %>
-                </lg-clipboard-button>
-                <%= render ClickObserverComponent.new(event_name: 'IdV: download personal key', class: 'flex-1 display-flex') do %>
-                  <%= render ButtonComponent.new(
-                        url: "data:text/plain;charset=utf-8,#{ERB::Util.url_encode(@code)}",
-                        download: 'personal_key.txt',
-                        variant: :tertiary,
-                        size: :sm,
-                        class: 'flex-1',
-                      ) do %>
-                    <%= render NDS::IconComponent.new(icon: :download, size: 20) %>
-                    <%= t('components.download_button.label') %>
-                  <% end %>
-                <% end %>
-                <lg-print-button class="flex-1 display-flex">
-                  <%= render ButtonComponent.new(type: :button, variant: :tertiary, size: :sm, class: 'flex-1') do %>
-                    <%= render NDS::IconComponent.new(icon: :print, size: 20) %>
-                    <%= t('components.print_button.label') %>
-                  <% end %>
-                </lg-print-button>
-              </div>
-            <% end %>
-          <% end %>
+          <%= render NDS::PersonalKeyComponent.new(
+                code: @code,
+                generated_at: @personal_key_generated_at,
+              ) %>
 
-          <%= render NDS::CardComponent.new do %>
-            <%= render ClickObserverComponent.new(event_name: 'IdV: personal key acknowledgment toggled') do %>
-              <div class="checkbox-group">
-                <div class="checkbox">
-                  <%= f.check_box(
-                        :acknowledgment,
-                        { class: 'checkbox__input', required: true, autocomplete: 'off', aria: { invalid: false } },
-                        '1',
-                        '0',
-                      ) %>
-                  <%= f.label :acknowledgment, class: 'checkbox__label' do %>
-                    <span class="checkbox__label-text"><%= t('nds.personal_key.acknowledgment') %></span>
-                  <% end %>
-                </div>
-              </div>
-            <% end %>
+          <%= render ClickObserverComponent.new(event_name: 'IdV: personal key acknowledgment toggled') do %>
+            <%= render NDS::CheckboxComponent.new(
+                  form: f,
+                  attribute: :acknowledgment,
+                  label: t('nds.personal_key.acknowledgment'),
+                  variant: :bordered,
+                  required: true,
+                  autocomplete: 'off',
+                  aria: { invalid: false },
+                ) %>
           <% end %>
         <% end %>
       <% end %>
@@ -85,7 +47,7 @@
     <% end %>
   <% end %>
 
-  <%= javascript_packs_tag_once('clipboard_button_component', 'print_button_component', 'nds-auth-submit-gate', preload_links_header: false) %>
+  <%= javascript_packs_tag_once('nds-auth-submit-gate', preload_links_header: false) %>
 <% else %>
 <% content_for(:pre_flash_content) do %>
   <%= render StepIndicatorComponent.new(

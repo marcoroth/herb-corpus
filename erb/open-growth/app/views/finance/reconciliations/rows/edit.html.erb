@@ -1,0 +1,62 @@
+<% content_for :title, t("reconciliation.edit") %>
+<section class="mx-auto max-w-3xl space-y-4 p-4 sm:p-6">
+  <h1 class="text-2xl font-semibold"><%= t("reconciliation.edit") %></h1>
+  <% if @review_error %><p role="alert" class="text-destructive"><%= @review_error %></p><% end %>
+  <%= form_with url: finance_reconciliation_row_path(@draft, @row), method: :patch, class: "grid gap-5" do %>
+    <%= hidden_field_tag "reconciliation[revision]", @row.lock_version %>
+    <fieldset class="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-2">
+      <legend class="font-semibold"><%= t("reconciliation.statement") %></legend>
+      <% %w[date description amount reference direction kind].each do |field| %>
+        <% id = "bank_#{field}" %>
+        <% name = "reconciliation[bank][#{field}]" %>
+        <div class="space-y-1">
+          <%= label_tag id, t("reconciliation.fields.#{field}"), class: "text-sm font-medium" %>
+          <% if field.in?(%w[direction kind]) %>
+            <% choices = field == "direction" ? %w[credit debit] : Financial::ReconciliationDraft::BANK_TYPES.keys %>
+            <%= render Ui::SelectComponent.new(id: id, name: name,
+              options: choices.map { |value| [t("reconciliation.values.#{value}"), value] }, selected: @row.bank[field]) %>
+          <% else %>
+            <%= render Ui::InputComponent.new(id: id, name: name, value: @row.bank[field], type: field == "date" ? "date" : "text",
+              required: field != "reference") %>
+          <% end %>
+        </div>
+      <% end %>
+    </fieldset>
+    <fieldset class="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-2">
+      <legend class="font-semibold"><%= t("reconciliation.proposal") %></legend>
+      <p class="text-sm text-muted-foreground sm:col-span-2"><%= t("reconciliation.edit_help") %></p>
+      <div class="space-y-1">
+        <%= label_tag "proposal_action", t("reconciliation.proposal"), class: "text-sm font-medium" %>
+        <%= render Ui::SelectComponent.new(id: "proposal_action", name: "reconciliation[action]",
+          options: %w[link create correct].map { |action| [t("reconciliation.actions.#{action}"), action] }, selected: @row.proposal["action"]) %>
+      </div>
+      <div class="space-y-1">
+        <%= label_tag "proposal_entry", t("reconciliation.entry_id"), class: "text-sm font-medium" %>
+        <%= render Ui::InputComponent.new(id: "proposal_entry", name: "reconciliation[entry_id]", value: @row.proposal["entry_id"], type: "number", min: 1) %>
+      </div>
+      <% Financial::ReconciliationDraft::ENTRY_FIELDS.each do |field| %>
+        <% id = "proposal_#{field}" %>
+        <% name = "reconciliation[changes][#{field}]" %>
+        <% changes = @row.proposal.fetch("changes") %>
+        <% value = changes[field] %>
+        <div class="space-y-1">
+          <%= label_tag id, t("reconciliation.fields.#{field}"), class: "text-sm font-medium" %>
+          <% if @route_options.key?(field) %>
+            <%= render Ui::SelectComponent.new(id: id, name: name, include_blank: t("reconciliation.keep"),
+              options: [[t("reconciliation.clear"), "__clear__"]] + @route_options.fetch(field),
+              selected: changes.key?(field) && value.nil? ? "__clear__" : value&.to_s) %>
+          <% elsif field == "entry_type" %>
+            <%= render Ui::SelectComponent.new(id: id, name: name, options: Financial::Entry::ENTRY_TYPES.map { |type| [type.humanize, type] },
+              include_blank: t("reconciliation.keep"), selected: value) %>
+          <% else %>
+            <%= render Ui::InputComponent.new(id: id, name: name, value: value, type: field == "entry_date" ? "date" : "text") %>
+          <% end %>
+        </div>
+      <% end %>
+    </fieldset>
+    <div class="flex flex-wrap gap-2">
+      <%= render Ui::ButtonComponent.new(label: t("reconciliation.save"), type: "submit") %>
+      <%= render Ui::ButtonComponent.new(href: finance_reconciliation_path(@draft), label: t("reconciliation.back"), variant: :outline) %>
+    </div>
+  <% end %>
+</section>

@@ -1,4 +1,4 @@
-<% base = root_url.chomp('/'); ai_cockpit = DataCycleCore::Feature::AiCockpit.enabled? %># Authentifizierung über OAuth 2.0 / OpenID Connect
+<% base = DataCycleCore::UrlService.instance_url || root_url.chomp('/'); mcp = DataCycleCore::Feature::Mcp.enabled?; ai_cockpit = DataCycleCore::Feature::AiCockpit.enabled? %># Authentifizierung über OAuth 2.0 / OpenID Connect
 
 dataCycle kann als **OAuth-2.0-Autorisierungsserver** und **OpenID-Connect-Provider (OIDC)** fungieren. Externe Anwendungen können damit Benutzer über dataCycle anmelden (Single Sign-On) und deren Identitäts- bzw. Profilinformationen (z.B. E-Mail-Adresse, Name, Rollen, Gruppen) abrufen.
 
@@ -6,7 +6,7 @@ Die Implementierung basiert auf [Doorkeeper](https://doorkeeper.gitbook.io/) und
 
 Alle Endpunkte und Beispiele beziehen sich auf die Basis-URL dieser dataCycle-Instanz (```<%= base %>```).
 
-_Hinweis: Die über diesen Weg ausgestellten Access Tokens dienen der Anmeldung und dem Abruf von Identitätsinformationen (OpenID Connect). Der Zugriff auf die [Datenschnittstelle](/docs/api) erfolgt über eigene Authentifizierungs-Mechanismen (API-Token bzw. JWT, siehe [Authentifizierung der Datenschnittstelle](/docs/api#authentifizierung)) und ist von diesem OAuth-Flow unabhängig.<%= ' Ausnahmen sind die MCP-Endpunkte, die Kacheln des KI-Cockpits und das Anlegen von Benutzern, siehe [MCP-Zugang mit dem Access Token](#mcp-zugang-mit-dem-access-token) und [KI-Cockpit mit dem Access Token](#ki-cockpit-mit-dem-access-token).' if ai_cockpit %>_
+_Hinweis: Die über diesen Weg ausgestellten Access Tokens dienen der Anmeldung und dem Abruf von Identitätsinformationen (OpenID Connect). Der Zugriff auf die [Datenschnittstelle](/docs/api) erfolgt über eigene Authentifizierungs-Mechanismen (API-Token bzw. JWT, siehe [Authentifizierung der Datenschnittstelle](/docs/api#authentifizierung)), außer ein Access Token trägt den Scope ```api```, siehe [API-Zugang mit dem Access Token](#api-zugang-mit-dem-access-token).<% if mcp %> Weitere Ausnahmen sind die MCP-Endpunkte (siehe [MCP-Zugang mit dem Access Token](#mcp-zugang-mit-dem-access-token))<%= ', die Kacheln des KI-Cockpits und das Anlegen von Benutzern (siehe [KI-Cockpit mit dem Access Token](#ki-cockpit-mit-dem-access-token))' if ai_cockpit %>.<% end %>_
 
 
 ## Registrieren einer Anwendung (Client)
@@ -18,7 +18,7 @@ Die Verwaltung erfolgt in der Benutzeroberfläche unter **Administration → OAu
 Beim Anlegen einer Anwendung werden folgende Angaben benötigt:
 
 * **Name**: Anzeigename der Anwendung. Er erscheint u.a. im Zustimmungs-Dialog des Benutzers.
-* **Weiterleitungs-URI** (Redirect URI): Eine oder mehrere absolute ```https```-URLs (eine pro Zeile), an die nach der Autorisierung zurückgeleitet wird.
+* **Weiterleitungs-URI** (Redirect URI): Eine oder mehrere absolute ```https```-URLs (eine pro Zeile), an die nach der Autorisierung zurückgeleitet wird. Eine native App auf dem Rechner des Benutzers, etwa ein MCP-Client wie Claude Code, nimmt die Weiterleitung stattdessen unter ```http://localhost``` oder ```http://127.0.0.1``` entgegen, auf einem Port, den sie erst beim Anmelden wählt: Dort gilt jeder Port, ```http://localhost/callback``` passt also auch zu ```http://localhost:54321/callback```.
 * **Vertraulich** (Confidential): ```Ja``` für serverseitige Anwendungen, die das Client-Secret geheim halten können. ```Nein``` für Single-Page-Apps und native Apps.
 * **Vertrauenswürdig** (Trusted): ```Ja``` erspart den Benutzern den Zustimmungs-Dialog, etwa bei hauseigenen Anwendungen. Das wirkt nur bei vertraulichen Anwendungen: Die Identität einer nicht vertraulichen lässt sich nicht nachweisen, eine Anfrage in ihrem Namen kann also von jeder App kommen.
 * **Scopes**: Die Scopes, die die Anwendung anfordern darf. Bleibt das Feld leer, darf sie jeden der unten genannten anfordern.
@@ -34,8 +34,9 @@ Nach dem Speichern erhält die Anwendung eine **Client-ID (UID)** und ein **Clie
 * **```email```** (optional): E-Mail-bezogene Claims.
 * **```roles```** (optional): Ergänzt den Claim ```roles``` (Rollen des Benutzers).
 * **```groups```** (optional): Ergänzt den Claim ```groups``` (Benutzergruppen).
-<% if ai_cockpit %>* **```mcp```** (optional): Zugang zu den MCP-Endpunkten, siehe [MCP-Zugang mit dem Access Token](#mcp-zugang-mit-dem-access-token).
-* **```ai_cockpit```** (optional): Zugang zu den Kacheln der Startseite des KI-Cockpits, siehe [KI-Cockpit mit dem Access Token](#ki-cockpit-mit-dem-access-token).
+* **```api```** (optional): Zugang zur Datenschnittstelle und zu den MCP-Endpunkten, siehe [API-Zugang mit dem Access Token](#api-zugang-mit-dem-access-token).
+<% if mcp %>* **```mcp```** (optional): Zugang zu den MCP-Endpunkten, siehe [MCP-Zugang mit dem Access Token](#mcp-zugang-mit-dem-access-token).
+<% end %><% if ai_cockpit %>* **```ai_cockpit```** (optional): Zugang zu den Kacheln der Startseite des KI-Cockpits, siehe [KI-Cockpit mit dem Access Token](#ki-cockpit-mit-dem-access-token).
 <% end %>
 
 
@@ -48,6 +49,7 @@ Nach dem Speichern erhält die Anwendung eine **Client-ID (UID)** und ein **Clie
 * **Token-Informationen**: ```GET /oauth/token/info```
 * **UserInfo (OIDC)**: ```GET``` / ```POST /oauth/userinfo```
 * **Discovery (OIDC)**: ```GET /.well-known/openid-configuration```
+* **Metadaten des Autorisierungsservers ([RFC 8414](https://datatracker.ietf.org/doc/html/rfc8414))**: ```GET /.well-known/oauth-authorization-server```, mit demselben Inhalt wie das Discovery-Dokument
 * **Signaturschlüssel (JWKS)**: ```GET /oauth/discovery/keys```
 * **Anwendungen verwalten (Administration)**: ```/oauth/applications```
 * **Autorisierte Anwendungen (Benutzer)**: ```/oauth/authorized_applications```
@@ -59,8 +61,8 @@ OIDC-fähige Clients können über das **Discovery-Dokument** (```<%= base %>/.w
 
 dataCycle unterstützt:
 
-* **Authorization Code** (```response_type=code```) – empfohlen für serverseitige Anwendungen, die ein Client-Secret geheim halten können.
-* **OpenID Connect Implicit** (```response_type=id_token``` bzw. ```id_token token```) – für clientseitige Anwendungen (Single-Page-Apps).
+* **Authorization Code** (```response_type=code```) – empfohlen für serverseitige Anwendungen, die ein Client-Secret geheim halten können, und mit [PKCE](#pkce) für Single-Page-Apps und native Apps.
+* **OpenID Connect Implicit** (```response_type=id_token``` bzw. ```id_token token```) – nur für vertrauliche Anwendungen: Eine nicht vertrauliche wird ohne ```code_challenge``` abgelehnt (siehe [PKCE](#pkce)).
 
 _Hinweis: Es werden standardmäßig **keine Refresh Tokens** ausgegeben. Access Tokens sind kurzlebig (standardmäßig 2 Stunden gültig). Nach Ablauf muss der Autorisierungs-Flow erneut durchlaufen werden._
 
@@ -81,8 +83,10 @@ GET <%= base %>/oauth/authorize
 Ist der Benutzer noch nicht angemeldet, wird er zunächst auf die dataCycle-Anmeldung geleitet. Anschließend bestätigt er den Zugriff im Zustimmungs-Dialog. dataCycle leitet danach an die hinterlegte ```redirect_uri``` zurück:
 
 ```url
-https://IHRE_APP/callback?code=AUTH_CODE&state=ZUFAELLIGER_STATE
+https://IHRE_APP/callback?code=AUTH_CODE&state=ZUFAELLIGER_STATE&iss=<%= CGI.escape(base) %>
 ```
+
+```iss``` nennt den Aussteller (siehe [OpenID Connect](#openid-connect)), auch in einer Antwort mit ```error```, etwa wenn der Benutzer den Zugriff ablehnt. Eine Anwendung, die mehrere Anbieter nutzt, erkennt daran, dass die Antwort von dataCycle kommt ([RFC 9207](https://datatracker.ietf.org/doc/html/rfc9207)).
 
 **2. Token-Anfrage** – Die Anwendung tauscht den erhaltenen ```code``` serverseitig gegen ein Access Token:
 
@@ -117,6 +121,17 @@ Das Attribut ```id_token``` wird nur ausgeliefert, wenn der Scope ```openid``` a
 curl --url <%= base %>/oauth/userinfo \
      --header 'Authorization: Bearer ACCESS_TOKEN'
 ```
+
+### PKCE
+
+Der Authorization-Code-Flow unterstützt [PKCE](https://datatracker.ietf.org/doc/html/rfc7636) mit dem Verfahren ```S256```; ```plain``` wird abgelehnt. Die Anwendung erzeugt dazu je Anmeldung einen zufälligen ```code_verifier```, schickt in Schritt 1 dessen SHA-256-Hash (Base64url ohne Padding) mit
+
+```url
+      &code_challenge=CODE_CHALLENGE
+      &code_challenge_method=S256
+```
+
+und in Schritt 2 den Verifier selbst (```--data code_verifier=CODE_VERIFIER```). Ein so angeforderter Code lässt sich nur mit dem passenden Verifier einlösen. Für Anwendungen, die kein Client-Secret geheim halten können (**Vertraulich**: ```Nein```), ist PKCE Pflicht: Eine Autorisierungsanfrage ohne ```code_challenge``` wird abgelehnt.
 
 
 ## OpenID Connect
@@ -155,24 +170,36 @@ Ein bereits angemeldeter Benutzer muss sich nicht erneut anmelden, und einer Anw
 | --- | --- | --- |
 | Grafana | Grafana-Dashboards anzeigen (```grafana_dashboards```) | ```<%= base %>/grafana/login/generic_oauth``` |
 <% if ai_cockpit %>| Open WebUI | Chat-Oberfläche verwenden (```openwebui_chat```) | ```https://<OPENWEBUI_HOST>/oauth/oidc/callback``` |
+| n8n | Workflows verwenden (```n8n_workflows```) | ```<%= base %><%= DataCycleCore::Feature::AiCockpit.n8n_path %>rest/oauth2-credential/callback``` |
 <% end %>| KI-Plattform | keine, offen für jeden angemeldeten Benutzer | ```https://ai-platform.datacycle.cloud/sso/callback``` |
 
-Dieselbe Berechtigung steuert auch, wo dataCycle auf den Dienst verweist: bei Grafana den Menüpunkt<%= ', bei Open WebUI den Chat auf der Startseite des KI-Cockpits' if ai_cockpit %>. So laufen Link und Anmeldung nicht auseinander. Eine von Hand unter ```<%= base %>/oauth/applications``` registrierte Anwendung steht jedem angemeldeten Benutzer offen und zeigt den Zustimmungs-Dialog, außer sie ist als **Vertrauenswürdig** markiert. Die Einträge der mitgebrachten Dienste legt dataCycle selbst fest: Name, Weiterleitungs-URI, Scopes, **Vertraulich** und **Vertrauenswürdig** setzt es bei jedem Abgleich zurück, für Grafana<%= ', Open WebUI' if ai_cockpit %> und die KI-Plattform also bei jedem Start.
+Dieselbe Berechtigung steuert auch, wo dataCycle auf den Dienst verweist: bei Grafana den Menüpunkt<%= ', bei Open WebUI den Chat auf der Startseite des KI-Cockpits' if ai_cockpit %>. So laufen Link und Anmeldung nicht auseinander. Eine von Hand unter ```<%= base %>/oauth/applications``` registrierte Anwendung steht jedem angemeldeten Benutzer offen und zeigt den Zustimmungs-Dialog, außer sie ist als **Vertrauenswürdig** markiert. Die Einträge der mitgebrachten Dienste legt dataCycle selbst fest: Name, Weiterleitungs-URI, Scopes, **Vertraulich** und **Vertrauenswürdig** setzt es bei jedem Abgleich zurück, für Grafana<%= ', Open WebUI, n8n' if ai_cockpit %> und die KI-Plattform also bei jedem Start.
 
 <% if ai_cockpit %>
 Die Berechtigungen des KI-Cockpits, **Chat-Oberfläche (Open WebUI)** und **Workflows (n8n)**, erhält ein Benutzer gleich welcher Rolle über eine Benutzergruppe, die sie unter **Berechtigungen** vergibt. System-Administratoren geben einer Gruppe diese Berechtigungen und ändern die Mitglieder einer solchen Gruppe, auch ohne sie selbst zu haben. Andere Benutzer, die Benutzergruppen bearbeiten dürfen, etwa Administratoren und Super-Administratoren, vergeben von diesen Berechtigungen nur jene, die sie selbst über eine ihrer Benutzergruppen haben: Wer nur die **Chat-Oberfläche (Open WebUI)** hat, gibt keiner Gruppe die **Workflows (n8n)** und ändert keine Gruppe, die sie vergibt, auch nicht deren Mitglieder.
 
 Wer eine der beiden Berechtigungen hat, findet im Menü den Punkt **aiCockpit**. Er führt zur Startseite des KI-Cockpits, die den Chat in Open WebUI und die Workflows in n8n jeweils nur mit der passenden Berechtigung anbietet.
 
+Open WebUI übernimmt die Benutzergruppen als Gruppen und ist dafür mit dem Scope ```groups``` registriert: Bei jeder Anmeldung legt es für jede Benutzergruppe des Benutzers eine gleichnamige Gruppe an, sofern sie fehlt, und danach ist der Benutzer Mitglied genau dieser Gruppen. Dasselbe geschieht, wenn dataCycle für einen Benutzer eine Sitzung bei Open WebUI holt, für die letzten Chats auf der Startseite des KI-Cockpits oder für sein Credential in n8n, was es in der Regel höchstens einmal am Tag tut. Gepflegt werden die Gruppen deshalb in dataCycle: Eine Änderung wirkt mit der nächsten Anmeldung bei Open WebUI oder der nächsten solchen Sitzung, und eine Gruppe, die ein Admin in Open WebUI selbst anlegt, verliert dabei ihre Mitglieder. Mit den Gruppen lassen sich in Open WebUI etwa Wissensdatenbanken und Prompts mit einem Team teilen. Wer in dataCycle die Mitglieder einer Benutzergruppe ändert, ändert damit auch, wer in Open WebUI erhält, was mit der gleichnamigen Gruppe geteilt ist.
+
+<% end %>
+<% if mcp %>
 ## MCP-Zugang mit dem Access Token
 
-Auf dieser Instanz läuft das KI-Cockpit (Feature ```ai_cockpit```: Open WebUI und n8n), und dafür bietet dataCycle zusätzlich den Scope ```mcp``` an. Ein Access Token mit diesem Scope gilt auch als Zugang zu den MCP-Endpunkten (```/api/mcp``` und ```/api/v4/endpoints/:id/mcp```) und liefert dort genau das, was der angemeldete Benutzer sehen darf. Ebenso gilt es für ```/n8n_mcp```, über das ein Chat die eigenen n8n-Workflows des Benutzers erreicht, und zwar als einziger Zugang: Das API-Token des Benutzers und seine Sitzung gelten dort nicht. Von den mitgelieferten Diensten nutzt das nur Open WebUI.
+Auf dieser Instanz sind die MCP-Server eingeschaltet, und dafür bietet dataCycle zusätzlich den Scope ```mcp``` an. Ein Access Token mit diesem Scope gilt als Zugang zu den MCP-Endpunkten (```/api/mcp``` und ```/api/v4/endpoints/:id/mcp```) und liefert dort genau das, was der angemeldete Benutzer sehen darf. MCP-Clients wie Claude Code melden sich so an, wie es die [MCP-Spezifikation](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) beschreibt; wie ein Client die Endpunkte anbindet, steht unter [MCP-Server einrichten](/docs/mcp/setup).
 
+* **Den Autorisierungsserver finden**: Eine Anfrage ohne gültiges Token beantwortet ein MCP-Endpunkt mit ```401``` und dem Header ```WWW-Authenticate```, der auf die Metadaten des Endpunkts verweist ([RFC 9728](https://datatracker.ietf.org/doc/html/rfc9728)), für ```/api/mcp``` etwa ```<%= base %>/.well-known/oauth-protected-resource/api/mcp```. Sie nennen dataCycle als Autorisierungsserver. Fehlt einem sonst gültigen Token nur der Scope ```mcp```, lautet die Antwort ```403``` mit ```error="insufficient_scope"```.
+* **Das Token an einen Endpunkt binden**: Die Autorisierungsanfrage nennt im Parameter ```resource``` den MCP-Endpunkt, für den das Token gelten soll ([RFC 8707](https://datatracker.ietf.org/doc/html/rfc8707)), etwa ```&resource=<%= CGI.escape("#{base}/api/mcp") %>```. Das Token gilt dann nur dort: Eines für ```/api/mcp``` gilt nicht für einen Endpunkt-Server, eines für einen Endpunkt-Server weder für einen anderen noch für ```/api/mcp```. Eine Ressource, die kein MCP-Endpunkt dieser Instanz ist, lehnt dataCycle mit ```invalid_target``` ab.
+* Ein Token, das an keinen Endpunkt gebunden ist, nehmen die MCP-Endpunkte mit diesem Scope <% if ai_cockpit %>nur von Open WebUI an, dem einzigen mitgebrachten Dienst mit dem Scope ```mcp``` (siehe [Zugriffssteuerung](#zugriffssteuerung)).<% else %>nicht an.<% end %>
 * Der Scope wirkt nur für eine Anwendung, die mit ```mcp``` registriert ist; ein leeres Scope-Feld genügt nicht.
-* Zu einem solchen Access Token wird ein **Refresh Token** ausgestellt, damit der Zugang die Anmeldung überdauert.
-* Jedes **ID Token** ist so lange gültig wie sein Access Token, weil Open WebUI seine Sitzung nicht länger gelten lässt als das ID Token.
+* Zu einem solchen Access Token wird ein **Refresh Token** ausgestellt, damit der Zugang die Anmeldung überdauert. Das erneuerte Token gilt für denselben Endpunkt.
 * Die MCP-Endpunkte prüfen die Berechtigung der Anwendung (siehe [Zugriffssteuerung](#zugriffssteuerung)) bei jeder Anfrage erneut: Wer sie verliert, verliert damit auch den Zugang über ein bereits ausgestelltes Token.
+<% if ai_cockpit %>* Open WebUI meldet seine Benutzer an, ohne einen Endpunkt zu nennen, und reicht dieses Token an die MCP-Endpunkte weiter. Es gilt auch für ```/n8n_mcp```, über das ein Chat die eigenen n8n-Workflows des Benutzers erreicht, und zwar als einziger Zugang: Das API-Token des Benutzers, seine Sitzung und die Tokens anderer Anwendungen gelten dort nicht.
+* Jedes **ID Token** ist so lange gültig wie sein Access Token, weil Open WebUI seine Sitzung nicht länger gelten lässt als das ID Token.
+<% end %>
 
+<% end %>
+<% if ai_cockpit %>
 ## KI-Cockpit mit dem Access Token
 
 Für Anwendungen, die die Startseite des KI-Cockpits an anderer Stelle zeigen, etwa das Kundenportal der KI-Plattform, bietet dataCycle den Scope ```ai_cockpit``` an. Ein Access Token mit diesem Scope gilt für die Kacheln der Startseite und für das Anlegen von Benutzern und handelt dort im Namen des Benutzers, mit dessen Berechtigungen. Die Anfragen tragen das Token als ```Authorization: Bearer …``` und verlangen ```Accept: application/json```:
@@ -194,6 +221,24 @@ Links in den Antworten führen zu dieser Instanz; Seiten von n8n öffnen sich na
 
 <% end %>
 
+## API-Zugang mit dem Access Token
+
+Ein Access Token mit dem Scope ```api``` gilt wie das API-Token des Benutzers als Zugang zur [Datenschnittstelle](/docs/api) unter ```/api/…```, die MCP-Endpunkte (```/api/mcp``` und ```/api/v4/endpoints/:id/mcp```) eingeschlossen: Die Anwendung liest und bearbeitet dort, was der Benutzer lesen und bearbeiten darf. Die Anfragen tragen das Token als ```Authorization: Bearer …```.
+
+* Der Scope wirkt nur für eine Anwendung, die mit ```api``` registriert ist; ein leeres Scope-Feld genügt nicht.
+* Zu einem solchen Access Token wird ein **Refresh Token** ausgestellt.
+* Ein Token, das die Autorisierungsanfrage mit dem Parameter ```resource``` an einen MCP-Endpunkt bindet, gilt nur an diesem Endpunkt.
+* Die Benutzeroberfläche, die User-API (```/api/v4/auth/…``` und ```/api/v4/users/…```) und ```/api/v3/authorize/download_token``` nehmen das Token nicht an. Sie stellen Tokens aus, die als der Benutzer anmelden, und die gälten auch dann weiter, wenn der Benutzer der Anwendung den Zugriff wieder entzieht.
+* Die Berechtigung der Anwendung (siehe [Zugriffssteuerung](#zugriffssteuerung)) prüft die Datenschnittstelle bei jeder Anfrage erneut: Wer sie verliert, verliert damit auch den Zugang über ein bereits ausgestelltes Token.
+
+<% if ai_cockpit %>
+Für die eigenen Workflows in n8n stellt dataCycle ein solches Token selbst aus: Bei jeder Anmeldung bei n8n schreibt es in das n8n-Konto des Benutzers das Credential **dataCycle** (Typ Bearer Auth), für den Node HTTP Request gegen die Datenschnittstelle und den Node MCP Client gegen die MCP-Endpunkte. Das Token läuft nicht ab, damit Workflows auch dann weiterlaufen, wenn sich der Benutzer lange nicht bei n8n anmeldet. Es gilt, solange der Benutzer die Berechtigung **Workflows (n8n)** hat. Jede Anmeldung ersetzt es durch ein neues, das vorige gilt danach noch einen Tag. Ein gelöschtes Credential legt die nächste Anmeldung wieder an, ebenso ein neues Token, nachdem der Benutzer n8n den Zugriff entzogen hat (siehe [Verwaltung durch Benutzer](#verwaltung-durch-benutzer)).
+<% end %>
+
 ## Verwaltung durch Benutzer
 
 Angemeldete Benutzer können unter ```<%= base %>/oauth/authorized_applications``` einsehen, welchen Anwendungen sie Zugriff auf ihr Konto gewährt haben, und diesen bei Bedarf widerrufen.
+
+## Gesperrte und gelöschte Benutzer
+
+Wird ein Benutzer gesperrt oder gelöscht, widerruft dataCycle alle Access Tokens, Refresh Tokens und Authorization Codes, die für ihn ausgestellt sind: ```/oauth/userinfo``` antwortet dann mit ```401```, und ```/oauth/token``` lehnt das Erneuern mit ```invalid_grant``` ab. Eine Anwendung, die ihre Sitzung selbst führt, beendet diese erst, wenn sie das Token wieder prüft oder erneuert. Nach dem Entsperren meldet sich der Benutzer bei der Anwendung neu an. Die vorübergehende Sperre nach zu vielen fehlgeschlagenen Anmeldeversuchen widerruft nichts.

@@ -1,128 +1,80 @@
-<%# The API tokens of a person, in the shapes of the rest of the application
-    (doc/belegungstabelle_oberflaeche.md): the shared head with the "+" outermost as
-    the title action, the tokens as flat rows of one list (a hard shadow says "press
-    me", and a row is not pressed), colours from the token layer. Until 2026-11-12
-    every token was a white card with a hard shadow. %>
+<%# The API tokens of a person, built like the other full-page lists (members, billing
+    accounts): the shared head with the "+" as its one main action, a flat table whose
+    heads name the dates, one line per token, the rarer actions behind "···".
+    Until 2026-12-17 the tokens stood in a bordered box, four lines each, with a red
+    button in every row.
+
+    A token has no detail to open beside the list, so the lane on the right explains the
+    page to somebody who is no developer. It is open until the reader closes it; the "?"
+    of the head, the place for help on every page, brings it back. The choice is kept for
+    the person (User::PreferenceStore#token_explainer_open?). %>
+<% i18n = 'views.users.personal_access_tokens.index' %>
+<% explainer_open = current_user.preference_store.token_explainer_open? %>
 <% new_token = capture do %>
   <%= render Neo::Buttons::IconButtonComponent.new(
         variant: :primary,
         icon: 'plus-lg',
         size: :medium,
-        title: t('views.users.personal_access_tokens.index.new_button'),
+        title: t("#{i18n}.new_button"),
         url: new_users_personal_access_token_path
       ) %>
 <% end %>
-<div>
-  <%= render 'head', title_action: new_token %>
+<% help = capture do %>
+  <%= render Neo::Buttons::IconButtonComponent.new(
+        variant: :ghost, icon: 'question-lg', size: :medium, type: 'button', title: t("#{i18n}.explainer.title"),
+        aria: { label: t("#{i18n}.explainer.title"), controls: 'token-explainer', expanded: explainer_open.to_s },
+        data: { action: 'explainer-lane#toggle', explainer_lane_target: 'trigger' }
+      ) %>
+<% end %>
+<% close = capture do %>
+  <%= render Neo::Buttons::IconButtonComponent.new(
+        variant: :ghost, icon: 'x-lg', size: :medium, type: 'button', title: t("#{i18n}.close_explainer"),
+        aria: { label: t("#{i18n}.close_explainer") }, class: '-me-2 -mt-1 shrink-0',
+        data: { action: 'explainer-lane#close' }
+      ) %>
+<% end %>
+<div class="list-page token-page">
+  <%= tag.div class: 'token-page__columns',
+              data: { controller: 'explainer-lane', explainer_lane_open_value: explainer_open,
+                      explainer_lane_url_value: user_preferences_path, explainer_lane_preference_value: 'token_explainer' } do %>
+    <div class="token-page__head">
+      <%= render 'head', title_action: new_token, right_content: help %>
+      <p class="width-text mb-6 text-sm text-muted"><%= t("#{i18n}.subtitle") %></p>
+    </div>
 
-  <%# The list beside the plain-language explainer, so a confused non-technical user
-      immediately sees what this page is for. On lg the explainer sticks while the
-      list scrolls; on small screens the list comes first. The list is capped for
-      reading (one token per row, its dates on the line below). %>
-  <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
-    <div class="width-capped--wide min-w-0 flex-1">
-      <p class="width-text mb-6 text-sm text-muted">
-        <%= t('views.users.personal_access_tokens.index.subtitle') %>
-      </p>
+    <div id="token-explainer" class="token-page__explainer">
+      <%= render 'shared/explainer_panel',
+            i18n_scope: "#{i18n}.explainer",
+            points: { purpose: 'plug', scope: 'sliders', permissions: 'shield-check', devices: 'phone' },
+            values: { days: PersonalAccessToken::MAX_LIFETIME.in_days.to_i },
+            close: close %>
+    </div>
 
+    <div class="token-list">
       <% if @tokens.empty? %>
-        <div class="rounded-lg border border-dashed border-edge bg-surface p-8 text-center">
-          <i class="bi bi-key text-3xl text-faint" aria-hidden="true"></i>
-          <p class="mt-3 text-sm text-muted">
-            <%= t('views.users.personal_access_tokens.index.empty') %>
-          </p>
-        </div>
+        <%= render 'shared/empty_content',
+              variant: :first_time,
+              icon_class: 'bi bi-key',
+              title: t("#{i18n}.empty"),
+              description: t("#{i18n}.empty_hint") %>
       <% else %>
-        <ul class="divide-y divide-divider rounded-lg border border-edge bg-surface" data-token-list>
-          <% @tokens.each do |token| %>
-            <li class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 px-4 py-3">
-              <div class="min-w-0 flex-1">
-                <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                  <h2 class="truncate text-sm font-semibold text-heading"><%= token.name %></h2>
-                  <%= render 'status_badge', token: token %>
-                  <% if token.app_session? %>
-                    <%# A device signed in through an app, not a token its owner made here. %>
-                    <span class="inline-flex items-center gap-1 whitespace-nowrap text-xs text-muted" data-token-kind="app_session">
-                      <i class="bi bi-phone" aria-hidden="true"></i>
-                      <%= t('views.users.personal_access_tokens.index.kind_app_session') %>
-                    </span>
-                  <% end %>
-                </div>
-                <div class="mt-0.5 font-mono text-[12px] text-faint"><%= token.token_prefix %>…</div>
-
-                <p class="mt-2 text-sm text-body">
-                  <span class="text-muted"><%= t('views.users.personal_access_tokens.index.col_scope') %>:</span>
-                  <%= render 'scope_summary', token: token %>
-                </p>
-
-                <dl class="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted">
-                  <div class="flex gap-1">
-                    <dt><%= t('views.users.personal_access_tokens.index.col_created') %>:</dt>
-                    <dd class="tabular-nums"><%= l(token.created_at, format: :short) %></dd>
-                  </div>
-                  <% if token.app_session? && token.active? %>
-                    <%# A device's expiry moves with its use, so the rule says more than
-                        today's date; the days come from the model, never from the text.
-                        A device that is over says when it ended, like every token. %>
-                    <div class="flex gap-1" data-token-expiry="sliding">
-                      <dt><%= t('views.users.personal_access_tokens.index.col_expires') %>:</dt>
-                      <dd><%= t('views.users.personal_access_tokens.index.expires_after_last_use',
-                                days: PersonalAccessToken::MAX_LIFETIME.in_days.to_i) %></dd>
-                    </div>
-                    <div class="flex gap-1">
-                      <dt><%= t('views.users.personal_access_tokens.index.ends_at') %>:</dt>
-                      <dd class="tabular-nums"><%= l(token.ends_at.to_date) %></dd>
-                    </div>
-                  <% else %>
-                    <div class="flex gap-1">
-                      <dt><%= t('views.users.personal_access_tokens.index.col_expires') %>:</dt>
-                      <dd class="tabular-nums"><%= l(token.expires_at, format: :short) %></dd>
-                    </div>
-                  <% end %>
-                  <% if token.last_used_at %>
-                    <div class="flex gap-1">
-                      <dt><%= t('views.users.personal_access_tokens.index.col_last_used') %>:</dt>
-                      <dd><%= time_ago_in_words(token.last_used_at) %></dd>
-                    </div>
-                  <% end %>
-                </dl>
-              </div>
-
-              <% if token.active? %>
-                <div class="flex shrink-0 items-center gap-2">
-                  <%# No rename for a device token: the policy refuses it. %>
-                  <% if policy(token).edit? %>
-                    <%= render Neo::Buttons::ButtonComponent.new(
-                          variant: :secondary,
-                          size: :small,
-                          icon: 'pencil',
-                          url: edit_users_personal_access_token_path(token)
-                        ) do %>
-                      <%= t('views.users.personal_access_tokens.index.edit') %>
-                    <% end %>
-                  <% end %>
-                  <%= render Neo::Buttons::ButtonComponent.new(
-                        variant: :danger,
-                        size: :small,
-                        icon: 'x-lg',
-                        url: users_personal_access_token_path(token),
-                        data: {
-                          turbo_method: :delete,
-                          turbo_confirm: t('views.users.personal_access_tokens.index.revoke_confirm')
-                        }
-                      ) do %>
-                    <%= t('views.users.personal_access_tokens.index.revoke') %>
-                  <% end %>
-                </div>
-              <% end %>
-            </li>
-          <% end %>
-        </ul>
+        <table class="list-table w-full table-fixed text-[13px] text-heading" data-token-list>
+          <thead>
+            <tr>
+              <th scope="col" class="column-head"><%= t("#{i18n}.col_name") %></th>
+              <th scope="col" class="column-head token-list__scope"><%= t("#{i18n}.col_scope") %></th>
+              <th scope="col" class="column-head token-list__status"><%= t("#{i18n}.col_status") %></th>
+              <th scope="col" class="column-head token-list__expires"><%= t("#{i18n}.col_expires") %></th>
+              <th scope="col" class="column-head token-list__used"><%= t("#{i18n}.col_last_used") %></th>
+              <th scope="col" class="column-head token-list__menu"><span class="sr-only"><%= t('views.common.actions') %></span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <%= render partial: 'row', collection: @tokens, as: :token %>
+          </tbody>
+        </table>
+        <%= render 'shared/list_ruling' %>
       <% end %>
     </div>
-
-    <div class="lg:sticky lg:top-6 lg:w-96 lg:shrink-0">
-      <%= render 'explainer' %>
-    </div>
-  </div>
+  <% end %>
 </div>

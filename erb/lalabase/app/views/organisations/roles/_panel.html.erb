@@ -1,0 +1,55 @@
+<% fresh = @role.new_record? %>
+<% show_details = fresh || alert.present? %>
+<% deletable = !fresh && policy(@stored_role).destroy? && !@stored_role.is_default? &&
+               @member_counts.fetch(@role.id, 0).zero? && @invitation_counts.fetch(@role.id, 0).zero? %>
+<aside class="role-panel members-lane members-lane--enter" tabindex="-1" aria-labelledby="role-name"
+       data-role-workspace-target="panel" data-role="<%= @role.id || 'new' %>" data-error="<%= alert.present? %>">
+  <%= link_to workspace_path, class: 'mb-2 inline-flex min-h-10 items-center gap-2 self-start text-sm lg:hidden', data: { role_close: true } do %>
+    <i class="bi bi-chevron-left" aria-hidden="true"></i>
+    <%= @view == 'matrix' ? t('role_workspace.back_matrix') : t('role_workspace.back_list') %>
+  <% end %>
+  <header class="members-lane__head">
+    <div class="min-w-0">
+      <h2 id="role-name" class="text-lg font-bold leading-tight text-heading"><%= role_editor_name(@stored_role) %></h2>
+      <p class="mt-1 text-xs text-muted"><%= role_members(@stored_role, @member_counts) %> · <%= role_invitations(@stored_role, @invitation_counts) %></p>
+    </div>
+    <div class="ms-auto hidden shrink-0 lg:block">
+      <%= render Neo::Buttons::IconButtonComponent.new(
+        variant: :ghost, icon: 'x-lg', url: workspace_path, title: t('role_workspace.close'),
+        aria: { label: t('role_workspace.close') }, data: { role_close: true }
+      ) %>
+    </div>
+  </header>
+  <div class="members-lane__tabs" role="group" aria-labelledby="role-name">
+    <% %w[rights details].each do |section| %>
+      <button type="button" aria-controls="role-<%= section %>" data-action="role-workspace#section"
+              aria-pressed="<%= show_details == (section == 'details') %>"><%= t("role_workspace.#{section}") %></button>
+    <% end %>
+  </div>
+  <%= form_with model: [current_organisation, @role], id: 'role-editor', class: 'role-form',
+                data: { action: 'formdata->role-workspace#omitUnchanged' }, html: { novalidate: true } do |form| %>
+    <%= hidden_field_tag :view, 'matrix' if @view == 'matrix' %>
+    <div class="members-lane__body">
+      <% if alert %>
+        <p role="alert" tabindex="-1" class="members-danger py-3 text-sm"><%= alert %></p>
+      <% end %>
+      <section id="role-details" <%= 'hidden' unless show_details %>>
+        <%= render 'details', form: form, role: @stored_role, deletable: deletable %>
+      </section>
+      <section id="role-rights" <%= 'hidden' if show_details %>>
+        <%= render 'permissions', role: @stored_role %>
+      </section>
+    </div>
+    <div class="role-actions">
+      <%= link_to t('buttons.cancel'), workspace_path, class: 'inline-flex min-h-10 items-center text-sm hover:underline', data: { role_close: true } %>
+      <%= render Neo::Buttons::ButtonComponent.new(variant: :primary, type: 'submit') do %>
+        <%= fresh ? t('organisations.roles.new.create_role') : t('buttons.save') %>
+      <% end %>
+    </div>
+  <% end %>
+  <% if deletable %>
+    <%= form_with url: organisation_role_path(current_organisation, @role, role_view_params), method: :delete, id: 'delete-role',
+                  data: { turbo_confirm: t('role_workspace.confirm_delete', name: membership_role_name(@stored_role)) } do %>
+    <% end %>
+  <% end %>
+</aside>

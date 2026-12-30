@@ -1,0 +1,122 @@
+<%# locals: () %>
+<%# The access is asked before it is stored, and storing it is what sends the texts of the
+    organisation there. So the form says who gets what in front of its button, and a
+    refusal draws it again with everything that was typed but the key.
+    A provider can be reached in two ways: over the platform (Embeddings::PlatformOffers)
+    or with an own key. What belongs to which way stands in `providers` of each group. %>
+<% openai, compatible = Lalabase::Llm::SearchAccessCheck::PROVIDERS %>
+<% stored = @organisation.ai_own_search_stored? %>
+<% key_stored = @organisation.ai_own_search_key_stored? %>
+<% typed = @search_form || { embedding_api_base: @organisation.embedding_api_base, embedding_model: @organisation.embedding_model } %>
+<% provider, offer = ai_finding_choice(@organisation, @search_offers, @search_form) %>
+<% at_openai, elsewhere = @search_offers.partition(&:native?) %>
+<%# With a choice of the way in front of it, an own key at OpenAI is one of the two. %>
+<% own_at_openai = at_openai.any? ? 'own' : openai %>
+<% way = offer&.key || (provider == openai ? own_at_openai : provider) %>
+<% group = ->(*ways) { { hidden: !ways.intersect?([provider, way]), data: { ai_configuration_fields_target: 'group', providers: ways.join(' ') } } } %>
+<% chat = Lalabase::Llm::Factory.own_chat_recipient_label(@organisation) %>
+<% not_offered = AiCredential.normalize_provider(@organisation.ai_provider) == AiCredential::PROVIDER_ANTHROPIC && chat %>
+<% field = 'mt-1 block w-full rounded-md border border-edge bg-surface-raised px-2 py-1.5 text-sm text-heading focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink' %>
+<%= form_with url: organisation_ai_search_access_path(@organisation), method: :patch, class: 'ai-access__setup', id: 'ai_finding_form',
+              data: { controller: 'ai-configuration-fields' } do |form| %>
+  <%= form.hidden_field :lane, value: 1, id: nil if in_lane? %>
+  <%= render 'refusal', id: 'ai_finding_problem' %>
+  <p><%= not_offered ? t('ai_access.finding.form.not_offered', provider: chat) : t('ai_access.finding.form.another_access') %></p>
+  <div class="ai-access__fields">
+    <div>
+      <%= form.label :embedding_provider, t('ai_access.provider'), class: 'font-semibold text-heading' %>
+      <%= form.select :embedding_provider,
+                      options_for_select([['OpenAI', openai], *elsewhere.map { |open| [open.recipient, open.choice] }, [t('ai_access.finding.form.compatible'), compatible]], provider),
+                      {}, class: field, data: { ai_configuration_fields_target: 'provider', action: 'change->ai-configuration-fields#sync' } %>
+    </div>
+    <% elsewhere.each do |open| %>
+      <%= tag.div class: 'ai-access__wide', **group.call(open.key) do %>
+        <%= form.hidden_field :embedding_offer, value: open.key, id: nil, disabled: way != open.key %>
+        <strong class="text-heading"><%= t('ai_access.finding.form.via_platform') %></strong>
+        <span class="block text-muted"><%= ai_offer_terms(open) %></span>
+      <% end %>
+    <% end %>
+    <% if at_openai.any? %>
+      <%= tag.fieldset class: 'ai-access__wide', **group.call(openai) do %>
+        <legend class="font-semibold text-heading"><%= t('ai_access.finding.form.access') %></legend>
+        <% [*at_openai, nil].each do |open| %>
+          <% chosen = provider == openai ? open == offer : open == at_openai.first %>
+          <label class="ai-access__way">
+            <%= form.radio_button :embedding_offer, open&.key.to_s, checked: chosen, id: nil, disabled: provider != openai, class: 'accent-ink',
+                                  data: { ai_configuration_fields_target: 'way', provider: openai, way: open&.key || 'own', action: 'change->ai-configuration-fields#sync' } %>
+            <span>
+              <strong class="text-heading"><%= open ? ai_offer_way(open, at_openai) : t('ai_access.own') %></strong>
+              <span class="block text-muted"><%= open ? ai_offer_terms(open) : t('ai_access.finding.form.own_terms', provider: 'OpenAI') %></span>
+            </span>
+          </label>
+        <% end %>
+      <% end %>
+    <% end %>
+    <%= tag.div(**group.call(own_at_openai, compatible)) do %>
+      <%= form.label :embedding_access_token, t('ai_access.key'), class: 'font-semibold text-heading' %>
+      <%= form.password_field :embedding_access_token, value: nil, autocomplete: 'off', required: !key_stored, disabled: offer.present?, class: field,
+                              placeholder: t(key_stored ? 'ai_access.finding.form.key_kept' : 'ai_access.finding.form.key_prompt'),
+                              aria: { describedby: ('ai_finding_problem' if @problem) } %>
+    <% end %>
+    <%= tag.div(**group.call(compatible)) do %>
+      <%= form.label :embedding_api_base, t('ai_access.finding.form.address'), class: 'font-semibold text-heading' %>
+      <%= form.text_field :embedding_api_base, value: (typed[:embedding_api_base] if provider == compatible), disabled: provider != compatible,
+                          autocomplete: 'off', required: true, placeholder: 'https://ki.example.com/v1', class: field %>
+    <% end %>
+    <%= tag.div(**group.call(compatible)) do %>
+      <%= form.label :embedding_model, t('ai_access.model'), class: 'font-semibold text-heading' %>
+      <%= form.text_field :embedding_model, value: (typed[:embedding_model] if provider == compatible), disabled: provider != compatible,
+                          autocomplete: 'off', required: true, class: field, placeholder: t('ai_access.finding.form.model_prompt') %>
+    <% end %>
+  </div>
+
+  <h3 class="font-semibold text-heading"><%= t('ai_access.finding.form.flow') %></h3>
+  <dl class="ai-access__flow">
+    <% if chat %>
+      <div>
+        <dt><%= chat %></dt>
+        <dd><%= t('ai_access.finding.form.flow_chat') %></dd>
+      </div>
+    <% end %>
+    <% recipients = @search_offers.map { |open| [open.key, t('ai_access.finding.form.flow_platform', provider: ai_offer_name(open, at_openai)), ai_offer_place(open)] } %>
+    <% recipients << [own_at_openai, at_openai.any? ? t('ai_access.finding.form.flow_own', provider: 'OpenAI') : 'OpenAI'] %>
+    <% recipients << [compatible, t('ai_access.finding.form.other_service')] %>
+    <% recipients.each do |name, label, place| %>
+      <%= tag.div(**group.call(name)) do %>
+        <dt><%= label %></dt>
+        <dd><% if place %><span class="block text-muted"><%= place %></span> <% end %><%= t(stored ? 'ai_access.finding.form.flow_search' : 'ai_access.finding.form.flow_search_new') %></dd>
+      <% end %>
+    <% end %>
+  </dl>
+
+  <%# Only for an index that would have to be filled. The number is asked for once somebody
+      looks at it: it adds up every text of the organisation. %>
+  <% metered = @search_offers.select { |open| open.counted? && !open.chosen_by?(@organisation) } %>
+  <% if metered.any? %>
+    <%= tag.div class: 'mb-4', id: 'ai_finding_usage', **group.call(*metered.map(&:key)) do %>
+      <h3 class="font-semibold text-heading"><%= t('ai_access.finding.form.usage') %></h3>
+      <%= turbo_frame_tag 'ai_finding_estimate', src: estimate_organisation_ai_search_access_path(@organisation), loading: :lazy do %>
+        <p><%= t('ai_access.finding.form.usage_unknown') %></p>
+      <% end %>
+    <% end %>
+  <% end %>
+  <% if stored %>
+    <p class="mb-3 text-muted"><%= t('ai_access.finding.form.change_hint') %></p>
+  <% elsif !@organisation.ai_enabled? %>
+    <p class="mb-3 text-muted"><%= t('ai_access.finding.form.off_hint') %></p>
+  <% end %>
+
+  <div class="ai-access__actions">
+    <%= render Neo::Buttons::ButtonComponent.new(variant: :primary, type: :submit) do %>
+      <%= t(stored || !@organisation.ai_enabled? ? 'ai_access.save_and_check' : 'ai_access.finding.form.submit') %>
+    <% end %>
+    <%# The page has its crumb as the one way back. %>
+    <% if in_lane? %>
+      <%= link_to t('ai_access.cancel'), organisation_ai_settings_path(@organisation), class: 'ai-access__action', data: { action: 'management-lane#close' } %>
+    <% end %>
+    <% if stored %>
+      <%= link_to t('ai_access.finding.form.remove'), organisation_ai_search_access_path(@organisation), class: 'ai-access__action ai-access__action--danger',
+                  data: { turbo_method: :delete, turbo_confirm: ai_finding_remove_question(@organisation, managed: @model_overview.present?) } %>
+    <% end %>
+  </div>
+<% end %>

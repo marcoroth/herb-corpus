@@ -1,0 +1,70 @@
+<h2><%= issuing ? "Check out keys" : "Check in keys" %></h2>
+<% if issuing && @directory %>
+  <noscript>
+    <%= form_with url: event_room_keys_path(@event), method: :get, class: "mt-2 flex flex-wrap items-end gap-3" do |search| %>
+      <%= hidden_field_tag :tab, "issue" %>
+      <label class="grow">Full directory
+        <%= search.text_field :person_search, placeholder: "Name, CAPID or person ID", maxlength: 150, value: @search %>
+      </label>
+      <%= search.submit "Search directory" %>
+      <%= link_to "Event only", event_room_keys_path(@event, tab: "issue"), class: "py-3 underline" %>
+    <% end %>
+  </noscript>
+<% end %>
+<%= form_with url: issuing ? issue_event_room_keys_path(@event) : check_in_event_room_keys_path(@event),
+    method: issuing ? :post : :patch, class: "mt-4 grid gap-4", data: { controller: "room-keys" } do |form| %>
+  <% if issuing %>
+    <div data-action="input->room-keys#resetHolder change->room-keys#lookupHolder">
+      <% if @search.present? %>
+        <p class="mb-2 text-sm">Directory results for “<%= @search %>”<%= " · Showing first 50" if @truncated %><%= " · No matches" if @people.empty? %></p>
+      <% end %>
+      <%= render "shared/searchable_select", form: form, field: :person_id, label: "Key holder", scan_capid: true,
+          directory_url: (@directory && event_room_keys_path(@event, format: :json)),
+          choices: options_for_select(@people), prompt: "Choose a person", placeholder: "Scan CAPID, type it and press Enter, or search by name", unit_filters: false %>
+    </div>
+    <section hidden data-room-keys-target="holder" data-url="<%= holder_event_room_keys_path(@event) %>"
+             class="rounded-lg bg-surface p-4" aria-live="polite">
+      <h3 class="font-bold" data-room-keys-target="room"></h3>
+      <div class="mt-2 flex flex-wrap gap-2" data-room-keys-target="available"></div>
+      <div hidden class="mt-3 text-sm" data-room-keys-target="issued">
+        <p class="font-bold">Who has keys to this room</p>
+        <ul class="mt-1 space-y-1 wrap-anywhere" data-room-keys-target="holders"></ul>
+      </div>
+      <div class="mt-2 text-sm wrap-anywhere" data-room-keys-target="held"></div>
+    </section>
+    <% if @available.empty? %>
+      <p>No keys available. <%= link_to "Review inventory", event_room_keys_path(@event, tab: "inventory"), class: "underline" %></p>
+    <% end %>
+  <% end %>
+  <%= render "filter", scan_capid: !issuing, label: issuing ? "Find available keys" : "Find outstanding keys" %>
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="flex flex-wrap gap-3 text-sm font-bold">
+      <button type="button" data-action="room-keys#selectShown" class="underline">Select visible</button>
+      <button type="button" data-action="room-keys#clear" class="underline">Clear selection</button>
+      <span aria-live="polite" data-room-keys-target="count"></span>
+    </div>
+    <%= form.submit issuing ? "Check out selected" : "Check in selected", data: { room_keys_target: "submit" } %>
+  </div>
+  <p hidden class="max-h-28 overflow-auto rounded-md bg-surface p-3 text-sm" data-room-keys-target="summary"></p>
+  <div class="max-h-[52vh] divide-y divide-mist overflow-auto">
+    <% (issuing ? @available : @out).each do |key| %>
+      <% loan = key.current_loan %>
+      <% holder = @names[loan.person_id] if loan %>
+      <div class="flex items-center gap-2" data-room-keys-target="row" data-holder="<%= holder %>" data-search="<%= [key.label, holder].compact.join(" ") %>">
+        <label class="flex min-w-0 grow cursor-pointer items-center gap-3 px-2 py-3 has-checked:bg-surface">
+          <%= check_box_tag "selected[]", loan ? loan.id : key.id, false, id: dom_id(key),
+              data: { action: "room-keys#update", room_keys_target: "box", label: key.label } %>
+          <span class="grow wrap-anywhere"><%= key.label %><%= " · Privileged" if key.dorm_room.privileged? %>
+            <% if loan %>
+              <span class="block text-sm font-normal"><%= holder %> · <%= loan.created_at.utc.strftime("%d %b %Y %H:%M UTC") %></span>
+            <% end %>
+          </span>
+        </label>
+        <% if loan %>
+          <%= link_to "Report lost", event_room_keys_path(@event, tab: "losses", loan_id: loan.id),
+              class: "shrink-0 text-sm font-bold underline", aria: { label: "Report lost #{key.label}" } %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+<% end %>

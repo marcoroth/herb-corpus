@@ -1,0 +1,124 @@
+<% base = DataCycleCore::UrlService.instance_url || root_url.chomp('/'); mcp = DataCycleCore::Feature::Mcp; enabled_servers = [('der globale Server' if mcp.mount_enabled?(:global)), ('der Endpunkt-Server' if mcp.mount_enabled?(:endpoint))].compact; write_enabled = mcp::MOUNTS.any? { |mount| mcp.mount_enabled?(mount) && mcp.write_enabled?(mount) }; ai_cockpit = DataCycleCore::Feature::AiCockpit.enabled? %># dataCycle-MCP-Server einrichten
+
+Über das [Model Context Protocol](https://modelcontextprotocol.io) (MCP) kann ein KI-Assistent, etwa Claude, ChatGPT oder ein eigener Agent, die Inhalte dieser dataCycle-Instanz durchsuchen, zählen und lesen. dataCycle bietet dafür zwei MCP-Server an:
+
+| Server | URL | Inhalt |
+|---|---|---|
+| global | `<%= base %>/api/mcp` | alle Inhalte, die der Benutzer im Backend sieht, dazu die Suche nach Datenendpunkten, die Klassifizierungsbäume, das Datenmodell und die Release Notes |
+| Endpunkt | `<%= base %>/api/v4/endpoints/<ENDPUNKT-ID>/mcp` | eine gespeicherte Suche oder Merkliste, die der Benutzer im Backend öffnen darf, samt ihrer Facetten |
+
+<% if enabled_servers.any? %>Auf dieser Instanz <%= enabled_servers.one? ? 'ist' : 'sind' %> <%= enabled_servers.join(' und ') %> eingeschaltet.<% else %>_Hinweis: Auf dieser Instanz sind die MCP-Server derzeit nicht eingeschaltet. Wer sie nutzen möchte, wendet sich an den dataCycle-Support._<% end %>
+
+Beide Server zeigen, was der angemeldete Benutzer im Backend sieht: mit seinen Rechten und seinen erzwungenen Benutzerfiltern, und damit auch abgelaufene Inhalte, die die [Datenschnittstelle](/docs/api) nicht ausliefert. Nur die Darstellung eines einzelnen Inhalts folgt der Datenschnittstelle, ohne deren Filter für verknüpfte Inhalte.
+
+## Zugang
+
+Die MCP-Server nehmen zwei Arten von Zugang an:
+
+* **API-Token**: dasselbe Token wie die [Datenschnittstelle](/docs/api#authentifizierung), als Bearer-Token im Header `Authorization: Bearer <TOKEN>`, siehe [Client einrichten](#client-einrichten).
+* **Anmeldung mit dem dataCycle-Konto**: Ein MCP-Client, der die Anmeldung der MCP-Spezifikation beherrscht, etwa Claude Code, öffnet die dataCycle-Anmeldung im Browser und erhält danach ein Token, siehe [Anmeldung mit OAuth](#anmeldung-mit-oauth).
+
+Jede Person verwendet ihren eigenen Zugang, sonst laufen die Abfragen mit fremden Rechten.
+
+Das API-Token entsteht im eigenen Profil über die Schaltfläche **API Token erzeugen**. dataCycle speichert das Token nicht im Klartext und zeigt es deshalb nur direkt nach dem Erzeugen an: Kopieren Sie es sofort. Ein neues Token macht das bisherige ungültig. Fehlt die Schaltfläche, erzeugt ein Administrator der Instanz das Token im Benutzerkonto der Person und gibt es ihr weiter.
+<% if ai_cockpit %>
+
+Im KI-Cockpit ist dataCycle bereits angebunden: Open WebUI reicht die dataCycle-Anmeldung der Person weiter, die gerade chattet (siehe [MCP-Zugang mit dem Access Token](/docs/oauth#mcp-zugang-mit-dem-access-token)). Dort ist kein eigenes Token nötig.
+<% end %>
+
+## Client einrichten
+
+Jeder MCP-Client, der Server über HTTP (Streamable HTTP) anbindet und einen eigenen Header setzen kann, braucht nur die URL und den `Authorization`-Header. Beispiel für Claude Code:
+
+```bash
+claude mcp add --transport http datacycle <%= base %>/api/mcp \
+  --header "Authorization: Bearer <TOKEN>"
+```
+
+Als JSON, wie es die meisten Clients in ihrer Konfiguration erwarten:
+
+```json
+{
+  "mcpServers": {
+    "datacycle": {
+      "type": "http",
+      "url": "<%= base %>/api/mcp",
+      "headers": { "Authorization": "Bearer <TOKEN>" }
+    },
+    "datacycle-endpoint": {
+      "type": "http",
+      "url": "<%= base %>/api/v4/endpoints/<ENDPUNKT-ID>/mcp",
+      "headers": { "Authorization": "Bearer <TOKEN>" }
+    }
+  }
+}
+```
+
+Die ID eines Endpunkts ist die der gespeicherten Suche oder Merkliste, wie in der URL `/api/v4/endpoints/<ENDPUNKT-ID>` der Datenschnittstelle; das Werkzeug `list_endpoints` des globalen Servers listet sie ebenfalls auf.
+
+Claude Desktop bindet keine HTTP-Server mit eigenem Header an und braucht eine kleine Brücke, siehe [MCP in Claude Desktop](/docs/mcp/claude-desktop/setup).
+
+## Anmeldung mit OAuth
+
+Statt ein Token zu kopieren, meldet sich ein MCP-Client mit dem dataCycle-Konto an (Details unter [MCP-Zugang mit dem Access Token](/docs/oauth#mcp-zugang-mit-dem-access-token)). Dafür registriert ein Administrator der Instanz den Client einmal als OAuth-Anwendung unter **Administration → OAuth-Anwendungen** (`<%= base %>/oauth/applications`):
+
+* **Scopes**: `mcp`
+* **Weiterleitungs-URI**: die Adresse, an die der Client die Anmeldung zurückerwartet; sie steht in der Dokumentation des Clients. Claude Code erwartet sie unter `http://localhost:<PORT>/callback` mit einem Port, den es selbst wählt. Registriert wird dafür `http://localhost/callback`, das zu jedem Port passt.
+* **Vertraulich**: `Nein` für einen Client auf dem Rechner des Benutzers wie Claude Code, der kein Client-Secret geheim halten kann. Er meldet sich dann ohne Secret an, abgesichert über PKCE.
+
+Mit einer so registrierten Anwendung kann sich jeder Benutzer der Instanz anmelden, gleich welcher Rolle.
+
+Der Client bekommt neben der URL des Servers die Client-ID der Anwendung, eine vertrauliche Anwendung auch das Client-Secret. Beispiel für Claude Code:
+
+```bash
+claude mcp add --transport http --client-id <CLIENT-ID> datacycle <%= base %>/api/mcp
+```
+
+Danach in Claude Code `/mcp` aufrufen oder `claude mcp login datacycle` ausführen: Der Browser öffnet die dataCycle-Anmeldung und danach den Zustimmungs-Dialog. Das Token gilt nur für den Server, für den der Client es angefordert hat, für einen Endpunkt-Server also nur für diesen einen Endpunkt. Selbst registrieren kann sich ein Client nicht: Jeder braucht eine Client-ID wie oben.
+
+## Verbindung prüfen
+
+```bash
+curl -s -X POST "<%= base %>/api/mcp" \
+  -H "Authorization: Bearer <TOKEN>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_endpoints","arguments":{}}}'
+```
+
+Kommt eine Liste der Endpunkte zurück, stimmen URL und Token.
+
+## Antworten der Werkzeuge
+
+Jedes Werkzeug antwortet in derselben Hülle: `{"ok": true, "data": …}`, im Fehlerfall `{"ok": false, "errors": [{"source", "title", "detail"}]}` wie die Datenschnittstelle. `warnings` steht dabei, wenn ein Ergebnis nicht ganz das ist, wonach gefragt wurde: etwa eine Klassifizierung, die nichts filtert, ein mehrdeutiger Ortsname, eine gekürzte Werteliste oder eine zusammengefasste Geometrie.
+
+`measured_at` steht bei `describe_endpoint`, `list_details`, `list_templates`, `list_facets` und `resolve_place`: Deren Zählungen kommen aus einem Zwischenspeicher und können bis zu einem Tag alt sein; `measured_at` sagt, wann sie gemessen wurden. Die Zählungen von `search_contents` sind immer aktuell.
+
+## Was der KI-Assistent über die Daten erfährt
+
+Zwei Texte, die im Backend gepflegt werden, gehen an das Modell:
+
+* die **Beschreibung eines Endpunkts**, also der gespeicherten Suche oder Merkliste, die `list_endpoints` und `describe_endpoint` mitliefern
+* der **Beschreibungstext eines Klassifizierungsbaums**, in der Klassifizierungsverwaltung beim Bearbeiten des Baums je Sprache. Der Editor kennt nur fett, kursiv und unterstrichen.
+
+Beides geht mit jeder Anfrage in den Kontext des Modells, sollte also kurz bleiben: was ein Endpunkt enthält und wofür ein Baum steht.
+
+## Inhalte anlegen und bearbeiten
+<% if write_enabled %>
+Auf dieser Instanz kann ein KI-Assistent über `create_content` und `update_content` auch Inhalte anlegen und bearbeiten, mit den Rechten des Benutzers:
+
+* Die Attributnamen kommen aus `list_writable_attributes`, nicht aus `get_schema`: Ein Name aus der Datenschnittstelle als Schlüssel legt den Inhalt an und verwirft den Wert.
+* Geschrieben wird nur, was der Benutzer im Editor desselben Inhalts bearbeiten darf. Bei importierten Inhalten sind das meist nur wenige Felder; `list_writable_attributes` mit der `id` des Inhalts nennt sie.
+<% else %>
+Die Werkzeuge zum Anlegen und Bearbeiten von Inhalten sind auf dieser Instanz nicht freigeschaltet; die MCP-Server lesen nur.
+<% end %>
+
+## Fehlerbehebung
+
+* **`invalid_target` bei der Anmeldung mit OAuth:** Der Client fordert ein Token für eine Adresse an, die kein MCP-Server dieser Instanz ist. Die URL des Servers prüfen: Sie beginnt mit `<%= base %>`, auch wenn die Instanz unter einer weiteren Adresse erreichbar ist.
+* **`invalid_scope` bei der Anmeldung mit OAuth, oder 403 danach:** Die OAuth-Anwendung ist nicht mit dem Scope `mcp` registriert, oder der Client hat ihn nicht angefordert.
+* **401 mit `invalid_token` direkt nach der Anmeldung mit OAuth:** Das Scope-Feld der OAuth-Anwendung ist leer (ein leeres Feld genügt nicht, es braucht `mcp`), oder der Client hat bei der Anmeldung im Parameter `resource` keinen MCP-Server genannt. Ein Client, der wie unter [Anmeldung mit OAuth](#anmeldung-mit-oauth) registriert ist, kann die MCP-Server ohne `resource` nicht nutzen.
+* **401 bei jedem Werkzeug:** Das Token fehlt oder ist ungültig, oder der Benutzer darf die gespeicherte Suche oder Merkliste im Backend nicht öffnen. Alle Fälle antworten absichtlich gleich: zuerst das Token gegen den globalen Server prüfen, dann die Endpunkt-ID.
+* **404 oder eine Antwort ohne `jsonrpc`:** Der Server ist auf dieser Instanz nicht eingeschaltet, oder die URL ist falsch. Ein ausgeschalteter Endpunkt-Server antwortet mit den Inhalten des Endpunkts aus der Datenschnittstelle.
+* **Werkzeuge fehlen oder sind veraltet:** Viele Clients merken sich die Liste der Werkzeuge. Den Client neu starten.
+* **406 bei einem eigenen Client:** Der Header `Accept: application/json, text/event-stream` fehlt.

@@ -1,0 +1,81 @@
+<% content_for :title, t("reconciliation.title") %>
+<section class="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
+  <%= render Ui::ButtonComponent.new(href: finance_reconciliations_path, label: t("reconciliation.title"), variant: :link) %>
+  <header>
+    <h1 class="text-2xl font-semibold"><%= @draft.instrument.name %></h1>
+    <p class="text-muted-foreground"><%= @draft.period_start %> – <%= @draft.period_end %> · <%= @draft.currency %></p>
+  </header>
+  <% if @review_error %>
+    <p role="alert" class="text-destructive"><%= @review_error %></p>
+  <% end %>
+  <% @row_reviews.each do |row, review| %>
+    <article id="<%= dom_id(row) %>" class="space-y-4 rounded-lg border border-border bg-card p-4 sm:p-5">
+      <div class="flex flex-wrap items-center gap-2">
+        <h2 class="break-words font-semibold"><%= row.bank.fetch("description") %></h2>
+        <%= render Ui::BadgeComponent.new(label: t("reconciliation.states.#{review.fetch(:classification)}")) %>
+        <%= render Ui::BadgeComponent.new(label: t("reconciliation.actions.#{row.proposal.fetch('action')}"), variant: :outline) %>
+      </div>
+      <div class="grid gap-4 sm:grid-cols-3">
+        <div>
+          <h3 class="font-medium"><%= t("reconciliation.statement") %></h3>
+          <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 break-words text-sm">
+            <% row.bank.each do |field, value| %>
+              <% next if value.blank? %>
+              <dt class="text-muted-foreground"><%= t("reconciliation.fields.#{field}") %></dt>
+              <dd><%= field.in?(%w[direction kind]) ? t("reconciliation.values.#{value}") : value %></dd>
+            <% end %>
+          </dl>
+          <% if row.original_bank != row.bank %>
+            <details class="mt-2 text-sm">
+              <summary><%= t("reconciliation.original") %></summary>
+              <p class="break-words"><%= row.original_bank.values.compact.join(" · ") %></p>
+            </details>
+          <% end %>
+        </div>
+        <%= render "finance/reconciliations/snapshot", title: t("reconciliation.before"), snapshot: review[:before],
+          opposite: review[:after], direction: :removed,
+          account_names: @account_names, category_names: @category_names %>
+        <%= render "finance/reconciliations/snapshot", title: t("reconciliation.after"), snapshot: review[:after],
+          opposite: review[:before], direction: :added,
+          account_names: @account_names, category_names: @category_names %>
+      </div>
+      <% if review[:target_changed] %><p class="text-sm text-muted-foreground"><%= t("reconciliation.target_changed") %></p><% end %>
+      <% if review[:message] %><p class="text-sm text-muted-foreground"><%= review[:message] %></p><% end %>
+      <% if review[:candidates].present? %>
+        <p class="text-sm"><%= t("reconciliation.candidates") %>
+          <% review[:candidates].each do |id| %>
+            <%= link_to "##{id}", finance_entry_path(id), class: "text-primary underline" %>
+          <% end %>
+        </p>
+      <% end %>
+      <% if row.status == "pending" %>
+        <div class="flex flex-wrap items-end gap-3">
+          <% if review[:approvable] %>
+            <%= form_with url: finance_reconciliation_row_approval_path(@draft, row), class: "grid gap-2" do %>
+              <%= hidden_field_tag :review, review_token(row, review.fetch(:version)), id: nil %>
+              <% unless @currency_confirmed %>
+                <label class="flex items-center gap-2 text-sm">
+                  <%= check_box_tag :confirm_mxn, "1", false, id: "#{dom_id(row)}_mxn", required: true %>
+                  <%= t("reconciliation.confirm_mxn") %>
+                </label>
+              <% end %>
+              <% if review[:classification] == :possible_duplicate && row.proposal["action"] != "link" %>
+                <label class="flex items-center gap-2 text-sm">
+                  <%= check_box_tag :confirm_distinct, "1", false, id: "#{dom_id(row)}_distinct", required: true %>
+                  <%= t("reconciliation.confirm_distinct") %>
+                </label>
+              <% end %>
+              <%= render Ui::ButtonComponent.new(label: t("reconciliation.approve"), type: "submit") %>
+            <% end %>
+          <% end %>
+          <%= render Ui::ButtonComponent.new(href: edit_finance_reconciliation_row_path(@draft, row),
+            label: t("reconciliation.edit"), variant: :outline) %>
+          <%= button_to t("reconciliation.reject"), finance_reconciliation_row_rejection_path(@draft, row),
+            params: { revision: row.lock_version }, class: Ui::ButtonComponent.new(variant: :ghost).classes %>
+        </div>
+      <% elsif row.applied_entry_id %>
+        <%= link_to t("reconciliation.entry", id: row.applied_entry_id), finance_entry_path(row.applied_entry_id), class: "text-primary underline" %>
+      <% end %>
+    </article>
+  <% end %>
+</section>

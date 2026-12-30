@@ -1,0 +1,42 @@
+<section class="panel">
+  <h2 class="text-xl font-bold">Last known locations · <%= @total %> on site</h2>
+  <p class="text-sm">Signed-in attendees in your scope, grouped by their last recorded location.</p>
+  <% if @location.present? %>
+    <p class="text-sm mt-2">Only location scans at <strong><%= @location %></strong> since <%= @since.strftime("%d %b %H:%M %Z") %> count, even if someone moved afterward.</p>
+    <nav aria-label="Scan status" class="my-4 flex flex-wrap gap-3 text-sm font-bold">
+      <% { "all" => "All on site (#{@total})", "missing" => "Not scanned (#{@total - @scans.size})", "scanned" => "Scanned (#{@scans.size})" }.each do |key, label| %>
+        <%= link_to label, event_location_scan_path(@event, @filters.merge(view: key)), class: "rounded-md border p-2 #{@view == key ? "bg-cap text-white" : "text-cap"}" %>
+      <% end %>
+    </nav>
+  <% end %>
+  <% if @people.empty? %><p class="mt-4">No attendees match this view.</p><% end %>
+  <% @people.group_by { |a| a.location.to_s.downcase }.each_value do |group| %>
+    <h3 class="mt-4 rounded-md bg-surface p-2 font-bold break-words"><%= group.first.location.presence || "Unknown location" %> · <%= group.size %></h3>
+    <% group.each do |a| %>
+      <% profile = @profiles.fetch(a.person_id) %>
+      <% version = live_row_key(a.id, a.lock_version, a.to_param, profile.name, profile.capid, profile.organization,
+        @location.present?, @scans[a.id], permitted?("details", a)) %>
+      <% if known_live_row?(version) %>
+        <template data-keep-row="<%= version %>"></template>
+        <% next %>
+      <% end %>
+      <div data-live-row="<%= version %>" id="live_<%= a.id %>" class="flex flex-wrap items-center justify-between gap-2 border-b py-3 text-sm">
+        <div>
+          <strong><%= link_to_if permitted?("details", a), profile.name, event_attendee_path(@event, a), class: "underline" %></strong>
+          <%= profile.capid %>
+          <div><%= profile.organization %></div>
+        </div>
+        <div>
+          <% if @location.present? %>
+            <% if (scan = @scans[a.id]) %>
+              <strong>Scanned <%= scan.in_time_zone.strftime("%d %b %H:%M %Z") %></strong>
+            <% else %>
+              <strong class="text-red-700">Not scanned</strong>
+            <% end %>
+          <% end %>
+          <div>Last seen <%= a.last_seen_at&.in_time_zone&.strftime("%d %b %H:%M %Z") || "unknown" %></div>
+        </div>
+      </div>
+    <% end %>
+  <% end %>
+</section>

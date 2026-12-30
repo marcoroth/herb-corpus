@@ -1,7 +1,7 @@
 <% if nds_layout? %>
   <% self.title = @presenter.header_text %>
   <% content_for(:nds_header_progress) do %>
-    <%= nds_account_creation_progress(step: :verification, substep: 3) %>
+    <%= nds_account_creation_progress(step: :verification, substep: :how_to_verify) %>
   <% end %>
 
   <%= simple_form_for(
@@ -13,7 +13,10 @@
     <%= render NDS::FormPageComponent.new(
           title: @presenter.header_text,
           subtitle: safe_join(
-            [@presenter.verify_online_instruction, @presenter.verify_online_description],
+            [
+              @presenter.verify_online_instruction,
+              @presenter.alternatives_instruction(post_office_enabled: @post_office_enabled),
+            ].compact,
             ' ',
           ),
         ) do |page| %>
@@ -26,103 +29,62 @@
       <% end %>
 
       <% page.with_actions do %>
-        <%= render NDS::StackComponent.new(kind: :actions, align: :stretch) do %>
+        <% alternatives = @presenter.clear1_enabled? || @post_office_enabled %>
+        <% cancel_button = render ButtonComponent.new(
+             url: idv_cancel_path(step: 'how_to_verify'),
+             variant: :tertiary,
+             full_width: true,
+           ).with_content(t('links.cancel')) %>
+        <%= render NDS::StackComponent.new(
+              kind: :actions,
+              gap: (32 if alternatives),
+              align: :stretch,
+            ) do %>
           <%= render ButtonComponent.new(
                 type: :submit,
                 name: 'idv_how_to_verify_form[selection]',
                 value: Idv::HowToVerifyForm::REMOTE,
                 full_width: true,
               ).with_content(@presenter.online_submit) %>
-          <% if @presenter.clear1_enabled? || @post_office_enabled %>
+          <% if alternatives %>
             <div class="separator"><%= t('nds.choose_id_type.or') %></div>
-          <% end %>
-          <% if @presenter.clear1_enabled? %>
-            <%= render ButtonComponent.new(
-                  type: :submit,
-                  name: 'idv_how_to_verify_form[selection]',
-                  value: Idv::HowToVerifyForm::CLEAR1,
-                  full_width: true,
-                  class: 'clear1-button',
-                  'aria-label': @presenter.clear1_submit,
-                  'aria-describedby': 'how-to-verify-clear1-description',
-                ) do %>
-              <span><%= @presenter.clear1_submit_prefix %></span>
-              <%= image_tag(
-                    asset_url(@presenter.clear1_logo_url),
-                    alt: '',
-                    aria: { hidden: true },
-                    width: 122,
-                    height: 34,
-                    class: 'clear1-button__logo',
-                  ) %>
+            <%= render NDS::StackComponent.new(kind: :actions, align: :stretch) do %>
+              <% if @presenter.clear1_enabled? %>
+                <%= render ButtonComponent.new(
+                      type: :submit,
+                      name: 'idv_how_to_verify_form[selection]',
+                      value: Idv::HowToVerifyForm::CLEAR1,
+                      variant: :secondary,
+                      full_width: true,
+                      class: 'clear1-button',
+                      'aria-label': @presenter.clear1_submit,
+                    ) do %>
+                  <span><%= @presenter.clear1_submit_prefix %></span>
+                  <%= image_tag(
+                        asset_url(@presenter.clear1_logo_dark_url),
+                        alt: '',
+                        aria: { hidden: true },
+                        width: 100,
+                        height: 28,
+                        class: 'clear1-button__logo',
+                      ) %>
+                <% end %>
+              <% end %>
+              <% if @post_office_enabled %>
+                <%= render ButtonComponent.new(
+                      type: :submit,
+                      name: 'idv_how_to_verify_form[selection]',
+                      value: Idv::HowToVerifyForm::IPP,
+                      variant: :secondary,
+                      full_width: true,
+                    ).with_content(t('nds.choose_id_type.verify_in_person')) %>
+              <% end %>
+              <%= cancel_button %>
             <% end %>
-            <p id="how-to-verify-clear1-description" class="copy--muted margin-0">
-              <%= @presenter.clear1_description %>
-            </p>
+          <% else %>
+            <%= cancel_button %>
           <% end %>
-          <% if @post_office_enabled %>
-            <%= render ButtonComponent.new(
-                  type: :submit,
-                  name: 'idv_how_to_verify_form[selection]',
-                  value: Idv::HowToVerifyForm::IPP,
-                  variant: :secondary,
-                  full_width: true,
-                  'aria-describedby': 'how-to-verify-ipp-description',
-                ).with_content(t('nds.choose_id_type.verify_in_person')) %>
-            <p id="how-to-verify-ipp-description" class="copy--muted margin-0">
-              <%= @presenter.post_office_instruction %>
-              <%= @presenter.post_office_description %>
-            </p>
-          <% end %>
-          <%= render ButtonComponent.new(
-                url: idv_cancel_path(step: 'how_to_verify'),
-                variant: :tertiary,
-                full_width: true,
-              ).with_content(t('links.cancel')) %>
         <% end %>
-
-        <%= render NDS::TroubleshootingOptionsComponent.new(
-              heading: nil,
-              options: [
-                {
-                  text: t('doc_auth.info.verify_online_link_text'),
-                  url: help_center_redirect_path(
-                    category: 'verify-your-identity',
-                    article: 'overview',
-                    flow: :idv,
-                    step: :how_to_verify,
-                    location: 'troubleshooting_options',
-                  ),
-                  new_tab: true,
-                },
-                (if @presenter.clear1_enabled?
-                   {
-                     text: @presenter.clear1_link_text,
-                     url: help_center_redirect_path(
-                       category: 'verify-your-identity',
-                       article: 'overview',
-                       flow: :idv,
-                       step: :how_to_verify,
-                       location: 'troubleshooting_options',
-                     ),
-                     new_tab: true,
-                   }
-                 end),
-                (if @post_office_enabled
-                   {
-                     text: t('doc_auth.info.verify_at_post_office_link_text'),
-                     url: help_center_redirect_path(
-                       category: 'verify-your-identity',
-                       article: 'verify-your-identity-in-person',
-                       flow: :idv,
-                       step: :how_to_verify,
-                       location: 'troubleshooting_options',
-                     ),
-                     new_tab: true,
-                   }
-                 end),
-              ].compact,
-            ) %>
       <% end %>
     <% end %>
   <% end %>

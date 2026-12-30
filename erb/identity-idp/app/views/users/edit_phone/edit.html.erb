@@ -1,4 +1,62 @@
-<% self.title = t('titles.edit_info.phone') %>
+<% self.title = t('titles.edit_info.phone') unless nds_layout? %>
+<% if nds_layout? %>
+  <% content_for(:nds_account_header, 'true') %>
+  <%# Product Flows mobile frames pad the content 32px top and bottom: the DS mobile-compact density. %>
+  <% content_for(:nds_page_density, 'mobile-compact') %>
+
+  <% self.title = t('nds.manage_phone.heading') %>
+  <%= render NDS::FormPageComponent.new(
+        title: t('nds.manage_phone.heading'),
+        subtitle: tag.p(t('nds.manage_phone.info_html', phone: NDSMaskedValue.phone_html(@edit_phone_form.phone_configuration.phone))),
+      ) do |page| %>
+    <% page.with_body do %>
+      <%= simple_form_for(
+            @edit_phone_form,
+            method: :put,
+            url: manage_phone_path(id: @phone_configuration.id),
+            html: { id: 'edit-phone-form' },
+          ) do |f| %>
+        <%= render NDS::StackComponent.new(align: :stretch, gap: 16) do %>
+          <%= render 'users/shared/nds_otp_delivery_preference_selection',
+                     form_obj: @edit_phone_form,
+                     attribute: :delivery_preference %>
+          <%# Product Flows shows the default number of several as a checked tile without
+              a description (1276:27674). %>
+          <%= render NDS::CheckboxComponent.new(
+                name: 'edit_phone_form[make_default_number]',
+                value: :otp_make_default_number,
+                checked: @edit_phone_form.default_phone_configuration?,
+                label: t('two_factor_authentication.otp_make_default_number.label'),
+                description: if @edit_phone_form.one_phone_configured?
+                               t('nds.manage_phone.one_number_instruction')
+                             elsif !@edit_phone_form.default_phone_configuration?
+                               t('two_factor_authentication.otp_make_default_number.instruction')
+                             end,
+                variant: :tile,
+                disabled: @edit_phone_form.one_phone_configured?,
+              ) %>
+        <% end %>
+      <% end %>
+    <% end %>
+
+    <% page.with_actions do %>
+      <%= render NDS::StackComponent.new(kind: :actions, align: :stretch) do %>
+        <%= render ButtonComponent.new(type: :submit, form: 'edit-phone-form', full_width: true)
+              .with_content(t('forms.buttons.continue')) %>
+        <% if MfaPolicy.new(current_user).multiple_factors_enabled? %>
+          <%= render ButtonComponent.new(
+                url: manage_phone_path(id: @phone_configuration.id),
+                method: :delete,
+                variant: :secondary,
+                full_width: true,
+              ).with_content(t('nds.manage_phone.remove')) %>
+        <% end %>
+        <%= render ButtonComponent.new(url: account_path, variant: :tertiary, full_width: true)
+              .with_content(t('links.cancel')) %>
+      <% end %>
+    <% end %>
+  <% end %>
+<% else %>
 <%= render PageHeadingComponent.new.with_content(t('headings.edit_info.phone')) %>
 
 <%= simple_form_for(
@@ -21,3 +79,4 @@
 <%= render 'remove_phone' %>
 
 <%= render 'shared/cancel', link: account_path %>
+<% end %>

@@ -1,6 +1,13 @@
-<% self.title = t('titles.add_info.phone') %>
+<% self.title = t('titles.add_info.phone') unless nds_layout? %>
 
 <% if nds_layout? %>
+  <%# Adding a phone from the Account tab (Product Flows 1276:27894) titles the page "Add a phone
+      number", asks the delivery question above the options and submits with Continue. %>
+  <% account_context = !in_account_creation_flow? && !in_multi_mfa_selection_flow? &&
+                       MfaPolicy.new(current_user).two_factor_enabled? %>
+  <% content_for(:nds_account_header, 'true') if account_context %>
+  <%# Product Flows mobile frames pad the content 32px top and bottom: the DS mobile-compact density. %>
+  <% content_for(:nds_page_density, 'mobile-compact') if account_context %>
   <% if in_account_creation_flow? %>
     <% content_for(:nds_header_progress) do %>
       <%= nds_account_creation_progress(
@@ -10,93 +17,98 @@
     <% end %>
   <% end %>
 
+  <% self.title = account_context ? t('headings.add_info.phone') : t('nds.phone_setup.heading') %>
   <%= render NDS::FormPageComponent.new(
-        title: t('nds.phone_setup.heading'),
-        subtitle: t('nds.phone_setup.info'),
+        title: account_context ? t('headings.add_info.phone') : t('nds.phone_setup.heading'),
+        subtitle: tag.p(
+          t(
+            'nds.phone_setup.info_html',
+            terms_link_html: render(
+              NDS::LinkComponent.new(url: MarketingSite.messaging_practices_url, class: 'link--nowrap'),
+            ) do
+              t('two_factor_authentication.mobile_terms_of_service')
+            end,
+          ),
+        ),
       ) do |page| %>
     <% page.with_alert do %>
       <%= render(VendorOutageAlertComponent.new(vendors: [:sms, :voice])) %>
     <% end %>
 
     <% page.with_body do %>
-      <%= simple_form_for(@new_phone_form, url: phone_setup_path) do |f| %>
+      <%= simple_form_for(
+            @new_phone_form,
+            url: phone_setup_path,
+            html: { data: { nds_submit_gate: true } },
+          ) do |f| %>
         <%= render NDS::StackComponent.new(kind: :form, align: :stretch) do %>
-          <%= render NDS::StackComponent.new(align: :stretch) do %>
-            <%= render 'users/shared/nds_phone_input', form: f %>
+          <%= render 'users/shared/nds_phone_input', form: f %>
 
+          <% if account_context %>
+            <%= render NDS::StackComponent.new(align: :stretch, gap: 16) do %>
+              <%= render 'users/shared/nds_otp_delivery_preference_selection',
+                         form_obj: @new_phone_form,
+                         legend: t('nds.phone_setup.delivery_question'),
+                         hint: false %>
+              <% if TwoFactorAuthentication::PhonePolicy.new(current_user).enabled? %>
+                <%# Product Flows shows the default number as a full-width tile with no question. %>
+                <%= render NDS::CheckboxComponent.new(
+                      name: 'new_phone_form[otp_make_default_number]',
+                      value: :otp_make_default_number,
+                      checked: @new_phone_form.otp_make_default_number,
+                      label: t('two_factor_authentication.otp_make_default_number.label'),
+                      variant: :tile,
+                    ) %>
+              <% end %>
+            <% end %>
+          <% else %>
             <%= render 'users/shared/nds_otp_delivery_preference_selection',
                        form_obj: @new_phone_form %>
+          <% end %>
 
-            <% if TwoFactorAuthentication::PhonePolicy.new(current_user).enabled? %>
-              <%= render 'users/shared/otp_make_default_number',
-                         form_obj: @new_phone_form %>
-            <% end %>
+          <% if !account_context && TwoFactorAuthentication::PhonePolicy.new(current_user).enabled? %>
+            <%= render NDS::CheckboxComponent.new(
+                  name: 'new_phone_form[otp_make_default_number]',
+                  value: :otp_make_default_number,
+                  checked: @new_phone_form.otp_make_default_number,
+                  label: t('two_factor_authentication.otp_make_default_number.label'),
+                  description: t('two_factor_authentication.otp_make_default_number.instruction'),
+                  description_id: 'otp_make_default_number_instruction',
+                  variant: :tile,
+                ) %>
           <% end %>
 
           <%= render NDS::StackComponent.new(kind: :actions, align: :stretch) do %>
             <%= render CaptchaSubmitButtonComponent.new(
                   form: f,
                   action: PhoneRecaptchaForm::RECAPTCHA_ACTION,
-                ).with_content(t('forms.buttons.send_one_time_code')) %>
+                ).with_content(account_context ? t('forms.buttons.continue') : t('forms.buttons.send_one_time_code')) %>
+            <% if MfaPolicy.new(current_user).two_factor_enabled? && !in_multi_mfa_selection_flow? %>
+              <%= render ButtonComponent.new(
+                    url: account_path,
+                    variant: :tertiary,
+                  ).with_content(t('links.cancel')) %>
+            <% else %>
+              <%= render ButtonComponent.new(
+                    url: authentication_methods_setup_path,
+                    variant: :tertiary,
+                  ).with_content(t('nds.mfa.choose_another_method')) %>
+            <% end %>
           <% end %>
         <% end %>
       <% end %>
 
-      <% if !@webauthn_platform_configured %>
-        <%= render(AlertComponent.new(type: :info, class: 'margin-top-4')) do %>
-          <%= t(
-                'notices.phishing_warning_html',
-                common_scams_link_html:
-                new_tab_link_to(
-                  t('links.scams'),
-                  MarketingSite.help_center_article_url(
-                    category: 'fraud-concerns',
-                    article: 'common-scams',
-                  ),
-                ),
-                ft_unlock_setup_link_html: link_to(
-                  t('links.setup_ft_unlock'),
-                  webauthn_setup_url(platform: true),
-                ),
-              ) %>
-        <% end %>
-      <% end %>
-
+      <%# Figma 250:28053 shows no phishing alert. %>
       <% if FeatureManagement.phone_recaptcha_enabled? %>
-        <p class="margin-top-4">
-          <%= t(
-                'two_factor_authentication.recaptcha.disclosure_statement_html',
-                app_name: APP_NAME,
-                google_policy_link_html: new_tab_link_to(t('two_factor_authentication.recaptcha.google_policy_link'), GooglePolicySite.privacy_url),
-                google_tos_link_html: new_tab_link_to(t('two_factor_authentication.recaptcha.google_tos_link'), GooglePolicySite.terms_url),
-                login_tos_link_html: new_tab_link_to(t('two_factor_authentication.recaptcha.login_tos_link'), MarketingSite.rules_of_use_url),
-              ) %>
+        <hr class="divider" />
+        <p class="copy copy--muted copy--centered">
+          <%= t('notices.sign_in.recaptcha.disclosure_statement') %>
         </p>
-      <% else %>
-        <%= link_to t('two_factor_authentication.mobile_terms_of_service'),
-                    MarketingSite.messaging_practices_url,
-                    class: 'display-block margin-top-4' %>
-      <% end %>
-    <% end %>
-
-    <% page.with_actions do %>
-      <%= render NDS::StackComponent.new(kind: :actions, align: :stretch) do %>
-        <% if MfaPolicy.new(current_user).two_factor_enabled? && !in_multi_mfa_selection_flow? %>
-          <%= render ButtonComponent.new(
-                url: account_path,
-                variant: :tertiary,
-                full_width: true,
-              ).with_content(t('links.cancel')) %>
-        <% else %>
-          <%= render ButtonComponent.new(
-                url: authentication_methods_setup_path,
-                variant: :tertiary,
-                full_width: true,
-              ).with_content(t('nds.mfa.choose_another_method')) %>
-        <% end %>
       <% end %>
     <% end %>
   <% end %>
+
+  <%= javascript_packs_tag_once('nds-auth-submit-gate', preload_links_header: false) %>
 <% else %>
 <%= render(VendorOutageAlertComponent.new(vendors: [:sms, :voice])) %>
 
@@ -155,13 +167,7 @@
 
 <% if FeatureManagement.phone_recaptcha_enabled? %>
   <p class="margin-top-4">
-    <%= t(
-          'two_factor_authentication.recaptcha.disclosure_statement_html',
-          app_name: APP_NAME,
-          google_policy_link_html: new_tab_link_to(t('two_factor_authentication.recaptcha.google_policy_link'), GooglePolicySite.privacy_url),
-          google_tos_link_html: new_tab_link_to(t('two_factor_authentication.recaptcha.google_tos_link'), GooglePolicySite.terms_url),
-          login_tos_link_html: new_tab_link_to(t('two_factor_authentication.recaptcha.login_tos_link'), MarketingSite.rules_of_use_url),
-        ) %>
+    <%= t('notices.sign_in.recaptcha.disclosure_statement') %>
   </p>
 <% end %>
 

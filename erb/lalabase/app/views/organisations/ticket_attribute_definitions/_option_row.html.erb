@@ -1,0 +1,94 @@
+<%# locals: (index:, number:, row:, usage_count: nil, merge_path: nil) %>
+<%# One option in the form of a select field: a stored one, the empty first one of a new field,
+    and in the <template> the one "add option" copies (attribute_form_controller puts numbers in
+    for __INDEX__ and __NUMBER__). All of a row posts under its index, so an option keeps what
+    belongs to it wherever it is dragged. The key is the hidden field: the names are what a
+    person changes (TicketAttributeDefinition::OptionRows). %>
+<% field = "ticket_attribute_definition[option_rows][#{index}]" %>
+<div class="option-item" data-option-index="<%= index %>">
+  <input type="hidden" name="<%= field %>[value]" value="<%= row.key %>" autocomplete="off">
+
+  <%# Row 1: core elements %>
+  <div class="flex gap-2 items-start">
+    <span class="drag-handle cursor-grab text-cream-500 hover:text-cream-700 px-1 py-2"><i class="bi bi-grip-vertical text-lg"></i></span>
+
+    <div class="flex-1 min-w-0 space-y-1.5">
+      <% I18n.available_locales.each do |locale| %>
+        <div class="relative">
+          <span class="absolute inset-y-0 left-3 flex items-center text-[11px] font-bold text-cream-500 pointer-events-none" aria-hidden="true"><%= locale.upcase %></span>
+          <input type="text"
+                 name="<%= field %>[labels][<%= locale %>]"
+                 value="<%= row.names[locale.to_s] %>"
+                 autocomplete="off"
+                 aria-label="<%= t('views.organisations.ticket_attribute_definitions.form.option_name_in', language: t("components.translate.languages.#{locale}")) %>"
+                 class="w-full pl-9 pr-2 py-2 bg-surface-raised border border-cream-300 rounded-lg focus:outline-none focus:border-ink focus:ring-1 focus:ring-ink"
+                 placeholder="<%= t('views.organisations.ticket_attribute_definitions.form.option_placeholder', number: number) %>">
+        </div>
+      <% end %>
+    </div>
+
+    <input type="color"
+           name="<%= field %>[color]"
+           value="<%= row.color %>"
+           autocomplete="off"
+           class="w-12 h-10 border border-cream-300 rounded cursor-pointer"
+           title="<%= t('views.organisations.ticket_attribute_definitions.form.choose_color') %>">
+
+    <div class="h-10 flex items-center">
+      <%= render Neo::Buttons::IconButtonComponent.new(variant: :danger, size: :small, icon: "trash",
+            tag: :button, type: "button", title: t('views.common.remove'),
+            data: { action: "click->attribute-form#removeOption" }) %>
+    </div>
+  </div>
+
+  <%# Row 2: meta info (only when data is present) %>
+  <% function_names = row.system_functions.filter_map { |function| SystemFunctions::Registry.label_for(function) } %>
+  <% if usage_count.to_i.positive? || function_names.any? || merge_path %>
+    <div class="ml-8 mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] text-cream-500 sf-meta-line">
+      <% if usage_count %>
+        <span class="<%= 'text-cream-600' if usage_count.positive? %>">
+          <%= t('views.organisations.ticket_attribute_definitions.form.usage_tickets', count: usage_count) %>
+        </span>
+      <% end %>
+
+      <% if function_names.any? %>
+        <% if usage_count %><span class="text-cream-400">&middot;</span><% end %>
+        <span class="sf-meta-functions text-violet-400">
+          <i class="bi bi-gear text-[9px]"></i>
+          <%= function_names.join(', ') %>
+        </span>
+      <% end %>
+
+      <% if merge_path %>
+        <span class="text-cream-400">&middot;</span>
+        <%= link_to t('views.organisations.ticket_attribute_definitions.form.merge_option_link'), merge_path,
+              class: "text-amber-500 hover:text-amber-700 hover:underline", data: { turbo_frame: "_top" } %>
+      <% end %>
+    </div>
+  <% end %>
+
+  <%# System-functions checkboxes (toggled globally) %>
+  <div class="system-functions-panel hidden ml-8 mt-1 mb-1">
+    <div class="p-2 bg-cream-100 border border-cream-200 rounded-lg">
+      <% SystemFunctions::Registry::FUNCTION_CATEGORIES.each do |cat_key, category| %>
+        <div class="mb-1 last:mb-0">
+          <span class="text-[10px] font-bold text-cream-500 uppercase tracking-wider"><%= SystemFunctions::Registry.category_label(cat_key) %></span>
+          <div class="flex flex-wrap gap-x-3 gap-y-0.5">
+            <% category[:functions].each do |func| %>
+              <label class="inline-flex items-center gap-1 text-xs text-cream-700 cursor-pointer">
+                <input type="checkbox"
+                       name="<%= field %>[system_functions][]"
+                       value="<%= func[:key] %>"
+                       <%= 'checked' if row.system_functions.include?(func[:key]) %>
+                       class="w-3 h-3 text-lime-600 border-cream-300 rounded focus:ring-ink sf-checkbox"
+                       data-action="change->attribute-form#updateIndicator">
+                <i class="bi bi-<%= func[:icon] %> text-[10px]"></i>
+                <%= SystemFunctions::Registry.label_for(func[:key]) %>
+              </label>
+            <% end %>
+          </div>
+        </div>
+      <% end %>
+    </div>
+  </div>
+</div>

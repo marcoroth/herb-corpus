@@ -1,26 +1,56 @@
 <% if nds_layout? %>
   <% self.title = t('nds.link_sent.heading') %>
   <% content_for(:nds_header_progress) do %>
-    <%= nds_account_creation_progress(step: :verification, substep: 4) %>
+    <%= nds_account_creation_progress(step: :verification, substep: :how_to_verify) %>
   <% end %>
 
-  <%= render NDS::CardComponent.new(class: 'card--elevated card--centered') do %>
-    <%= render NDS::StackComponent.new(align: :center, gap: 24) do %>
-      <h1 class="heading-s"><%= t('nds.link_sent.heading') %></h1>
+  <%= render NDS::FormPageComponent.new(
+        title: t('nds.link_sent.heading'),
+        subtitle: t('nds.link_sent.instructions'),
+      ) do |page| %>
+    <% page.with_media do %>
       <%= image_tag('nds/illustrations/devices.svg', alt: '', width: 87, height: 65) %>
-      <%= render NDS::StackComponent.new(align: :center, gap: 16, class: 'copy copy--muted text-center') do %>
-        <p class="margin-0"><%= t('nds.link_sent.instructions') %></p>
-        <p class="margin-0"><%= t('nds.link_sent.keep_open') %></p>
+    <% end %>
+
+    <% page.with_body do %>
+      <div class="copy copy--muted copy--centered">
+        <p><%= t('nds.link_sent.keep_open') %></p>
+      </div>
+    <% end %>
+
+    <%#
+      Polling hides Continue and moves on by itself; Continue returns if polling gives up.
+      The inline script hides it before the first paint, so it does not flash on load.
+    %>
+    <% page.with_actions do %>
+      <%= render ButtonComponent.new(
+            url: idv_link_sent_url,
+            method: :put,
+            full_width: true,
+            form_class: 'link-sent-continue-button-form',
+          ).with_content(t('forms.buttons.continue')) %>
+      <% if FeatureManagement.doc_capture_polling_enabled? %>
+        <%= javascript_tag(nonce: true) do %>
+          document.querySelector('.link-sent-continue-button-form').classList.add('display-none');
+        <% end %>
       <% end %>
     <% end %>
   <% end %>
 
-  <%= button_to(
-        idv_link_sent_url,
-        method: :put,
-        class: 'usa-button usa-button--tertiary usa-button--full-width margin-top-4',
-        form_class: 'link-sent-continue-button-form',
-      ) { t('forms.buttons.continue') } %>
+  <% if FeatureManagement.development_and_telephony_test_adapter? %>
+    <%# Development-only shortcut, like the sandbox email confirmation; untranslated like other sandbox controls. %>
+    <%= render AlertComponent.new(
+          type: :warning,
+          title: 'For sandbox testing only',
+          message: 'Skip the phone and continue with a passing mock ID.',
+          action: {
+            label: 'Continue without phone',
+            url: idv_link_sent_url(sandbox_complete: true),
+            method: :put,
+            variant: :secondary,
+          },
+        ) %>
+  <% end %>
 
   <% if FeatureManagement.doc_capture_polling_enabled? %>
     <%= content_tag 'script', '', data: { status_endpoint: idv_link_sent_poll_url } %>

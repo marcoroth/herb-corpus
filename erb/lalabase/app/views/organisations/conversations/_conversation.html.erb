@@ -15,6 +15,9 @@
     read rule), and the controller then asks for what came since through the read rule,
     as "Neue Nachrichten laden" and a reply do. The reply field is never redrawn by that,
     so a draft stays, and seen_up_to stays where the reader's own action left it.
+    A message its author corrected is heard and asked for the same way: _edits holds the
+    last correction the page knows. While the form of a message stands open here
+    (conversation-edit), nothing is put in its place; closed, the page asks again.
 
     conversation-translate serves the translate button at a message somebody else wrote
     in another language (_post.html.erb); the sentences it says stand here once.
@@ -33,10 +36,12 @@
 <% name = conversation_name(conversation) %>
 <% newest = page.items.last %>
 <% alone = conversation.alone_for?(current_user) %>
-<div data-controller="conversation-read conversation-live conversation-translate conversation-days conversation-after-send hover-reveal conversation-head"
+<div class="flex min-h-0 flex-1 flex-col <%= in_lane ? 'conversation-lane' : 'conversation-page' %>"
+     data-controller="conversation-read conversation-live conversation-translate conversation-days conversation-after-send conversation-head"
      data-conversation-id="<%= conversation.id %>"
      data-conversation-view="<%= conversation_view_token %>"
-     data-action="conversation-read:read->conversation-live#read"
+     <%= 'data-conversation-enter-sends' if conversation_enter_sends?(viewport_mode) %>
+     data-action="conversation-read:read->conversation-live#read conversation-edit:closed->conversation-live#editClosed"
      data-conversation-read-url-value="<%= read_organisation_conversation_path(current_organisation, conversation) %>"
      data-conversation-read-delay-value="<%= conversation_read_after_ms %>"
      data-conversation-read-read-value="<%= newest.id if newest && read_position >= newest.position %>"
@@ -55,47 +60,54 @@
       stamp); a different one makes it ask for what came since. %>
   <%= conversation_live_source(conversation) %>
   <%= render 'organisations/conversations/live_signal', stamp: conversation_live_stamp(conversation.id, newest&.position) %>
-  <%= yield if block_given? %>
+  <%= render 'organisations/conversations/edits', number: page.edits %>
+  <%# As in the assistant panel, the history scrolls independently of the reply form.
+      The participants panel can grow with the history without pushing the field away. %>
+  <div class="conversation-history relative min-h-0 flex-1 overflow-y-auto" data-controller="hover-reveal" data-conversation-read-target="history">
+    <%= yield if block_given? %>
 
-  <div class="<%= in_lane ? 'conversation-lane' : 'width-capped--wide' %>">
-    <%# The head: the name, the "···" (_head_menu), who takes part with "+ Person",
-        the label and the person's own marks (_head_details), and the place the
-        participants panel is drawn into (Organisations::ConversationParticipantsController).
-        conversation-head (on the whole opening, as the notice above the reply
-        field asks for the same panel and locks the field) opens the forms of the
-        "···" and empties the panel. %>
-    <header class="conversation-head mb-4 border-b border-ink pb-3">
-      <div class="flex items-start gap-2">
-        <h2 id="conversation_title" class="min-w-0 flex-1 text-lg font-semibold text-heading" data-conversation-name <%= 'data-lane-title' if in_lane %>><%= name %></h2>
-        <%= render 'organisations/conversations/head_menu', conversation: conversation, head: head %>
-      </div>
-      <%= render 'organisations/conversations/head_details', conversation: conversation, head: head %>
-      <%# panel: the locals of the participants panel, drawn with the page where the
-          address asked for it (people=1, a row of the handover list). %>
-      <div id="conversation_people_panel" data-conversation-head-target="panel"><% if panel %><%= render 'organisations/conversation_participants/panel', conversation: conversation, **panel %><% end %></div>
-    </header>
-    <%= render 'organisations/conversations/waiting', conversation: conversation %>
+    <div class="<%= 'width-capped--wide' unless in_lane %>">
+      <%# The head: the name, the "···" (_head_menu), who takes part with "+ Person",
+          the label and the person's own marks (_head_details), and the place the
+          participants panel is drawn into (Organisations::ConversationParticipantsController).
+          conversation-head (on the whole opening, as the notice above the reply
+          field asks for the same panel and locks the field) opens the forms of the
+          "···" and empties the panel. %>
+      <header class="conversation-head mb-4 border-b border-ink pb-3">
+        <div class="flex items-start gap-2">
+          <h2 id="conversation_title" class="min-w-0 flex-1 text-lg font-semibold text-heading" data-conversation-name <%= 'data-lane-title' if in_lane %>><%= name %></h2>
+          <%= render 'organisations/conversations/head_menu', conversation: conversation, head: head %>
+        </div>
+        <%= render 'organisations/conversations/head_details', conversation: conversation, head: head %>
+        <%# panel: the locals of the participants panel, drawn with the page where the
+            address asked for it (people=1, a row of the handover list). %>
+        <div id="conversation_people_panel" data-conversation-head-target="panel"><% if panel %><%= render 'organisations/conversation_participants/panel', conversation: conversation, **panel %><% end %></div>
+      </header>
+      <%= render 'organisations/conversations/waiting', conversation: conversation %>
 
-    <%= render 'organisations/conversations/older', conversation: conversation, page: page %>
+      <%= render 'organisations/conversations/older', conversation: conversation, page: page %>
 
-    <ol id="conversation_posts" class="mb-4" aria-label="<%= t('views.organisations.conversations.show.timeline_label') %>">
-      <% divider_shown = false %>
-      <% day_openers = conversation_day_openers(page.items) %>
-      <% page.items.each do |post| %>
-        <% if !divider_shown && post.position > read_position && post.user_id != current_user.id %>
-          <% divider_shown = true %>
-          <li class="my-2 flex items-center gap-2 text-xs font-semibold text-heading" data-conversation-new-divider>
-            <span class="h-px flex-1 bg-ink" aria-hidden="true"></span><%= t('views.organisations.conversations.show.new_divider') %><span class="h-px flex-1 bg-ink" aria-hidden="true"></span>
-          </li>
+      <ol id="conversation_posts" aria-label="<%= t('views.organisations.conversations.show.timeline_label') %>">
+        <% divider_shown = false %>
+        <% day_openers = conversation_day_openers(page.items) %>
+        <% page.items.each do |post| %>
+          <% if !divider_shown && post.position > read_position && post.user_id != current_user.id %>
+            <% divider_shown = true %>
+            <li class="my-2 flex items-center gap-2 text-xs font-semibold text-heading" data-conversation-new-divider>
+              <span class="h-px flex-1 bg-ink" aria-hidden="true"></span><%= t('views.organisations.conversations.show.new_divider') %><span class="h-px flex-1 bg-ink" aria-hidden="true"></span>
+            </li>
+          <% end %>
+          <%= render 'organisations/conversations/post', post: post, day_openers: day_openers %>
         <% end %>
-        <%= render 'organisations/conversations/post', post: post, day_openers: day_openers %>
+      </ol>
+      <p class="sr-only" aria-live="polite" data-conversation-after-send-target="announcer"></p>
+      <% if page.items.empty? %>
+        <p id="conversation_empty" class="mb-4 text-sm text-muted"><%= t('views.organisations.conversations.show.empty') %></p>
       <% end %>
-    </ol>
-    <p class="sr-only" aria-live="polite" data-conversation-after-send-target="announcer"></p>
-    <% if page.items.empty? %>
-      <p id="conversation_empty" class="mb-4 text-sm text-muted"><%= t('views.organisations.conversations.show.empty') %></p>
-    <% end %>
+    </div>
+  </div>
 
+  <div class="conversation-writing-zone shrink-0 overflow-y-auto border-t border-cream-300 bg-cream-100 py-3 <%= 'width-capped--wide' unless in_lane %>">
     <%= render 'organisations/conversations/live_notice' %>
     <%= render 'organisations/conversations/newer', conversation: conversation, position: newest&.position.to_i %>
     <%# Nobody else reads it: the notice, and the reply field locked, by one answer of
@@ -103,6 +115,7 @@
     <%= render 'organisations/conversations/alone', conversation: conversation, alone: alone %>
     <%= render 'organisations/conversations/composer', conversation: conversation, seen_up_to: newest&.id,
                                                         after: newest&.position, body: '', error: nil,
-                                                        viewport_mode: viewport_mode, alone: alone %>
+                                                        viewport_mode: viewport_mode, alone: alone,
+                                                        autofocus: in_lane && panel.nil? && !alone %>
   </div>
 </div>

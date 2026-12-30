@@ -1,15 +1,20 @@
-<% self.title = @title %>
+<% self.title = @title unless nds_layout? %>
 
 <% if nds_layout? %>
-  <% content_for(:nds_header_progress) do %>
-    <%= nds_account_creation_progress(step: :verification, substep: 10) %>
+  <% self.title = @heading %>
+  <% unless nds_in_person_proofing_steps? %>
+    <% content_for(:nds_header_progress) do %>
+      <%= nds_account_creation_progress(step: :verification, substep: :enter_password) %>
+    <% end %>
   <% end %>
 
   <% content_for(:skip_layout_flash, 'true') %>
   <% content_for(:form_page_flash, 'true') %>
 
   <% if flash[:success].present? %>
-    <%= render NDS::ToastComponent.new(message: flash[:success]) %>
+    <%# Product Flows 1040:17409 words the phone-verified toast "Phone number verified" and draws it text-only. %>
+    <% toast_message = flash[:success] == t('idv.messages.enter_password.phone_verified') ? t('nds.enter_password.phone_verified') : flash[:success] %>
+    <%= render NDS::ToastComponent.new(message: toast_message) %>
   <% end %>
 
   <%= simple_form_for(
@@ -22,11 +27,16 @@
           title: @heading,
           subtitle: t('nds.enter_password.info'),
         ) do |page| %>
-      <% if @verify_by_mail %>
+      <% if @verify_by_mail || flash[:error].present? %>
         <% page.with_alert do %>
-          <%= render AlertComponent.new(type: :warning, id: 'by-mail-password-warning') do
-                t('idv.messages.enter_password.by_mail_password_reminder_html')
-              end %>
+          <% if flash[:error].present? %>
+            <%= render AlertComponent.new(type: :error, message: flash[:error]) %>
+          <% end %>
+          <% if @verify_by_mail %>
+            <%= render AlertComponent.new(type: :warning, id: 'by-mail-password-warning') do
+                  t('idv.messages.enter_password.by_mail_password_reminder_html')
+                end %>
+          <% end %>
         <% end %>
       <% end %>
 
@@ -51,7 +61,7 @@
                 url: idv_forgot_password_url,
                 variant: :tertiary,
                 full_width: true,
-              ).with_content(t('idv.forgot_password.link_text')) %>
+              ).with_content(t('nds.enter_password.forgot_password')) %>
         <% end %>
       <% end %>
     <% end %>

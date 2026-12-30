@@ -1,79 +1,72 @@
-<% self.title = @presenter.heading %>
+<% self.title = @presenter.heading unless nds_layout? %>
 
 <% if nds_layout? %>
-  <% content_for(:nds_header_progress) do %>
-    <%= nds_account_creation_progress(step: :verification, substep: 12) %>
+  <% if @presenter.idv_requested? %>
+    <% content_for(:nds_header_progress) do %>
+      <%= nds_account_creation_progress(step: :verification, substep: :complete) %>
+    <% end %>
   <% end %>
 
-  <% logo_url = current_sp&.logo.present? ? current_sp.logo_url : nil %>
-
-  <%= simple_form_for(:idv_form, url: sign_up_completed_path, html: { data: { nds_submit_gate: true } }) do |f| %>
+  <%= simple_form_for(
+        :idv_form,
+        url: sign_up_completed_path,
+        html: { class: nil, data: { nds_submit_gate: true } },
+      ) do |f| %>
+    <% self.title = @presenter.idv_requested? ? t('nds.completions.heading_idv') : @presenter.heading %>
     <%= render NDS::FormPageComponent.new(
           title: @presenter.idv_requested? ? t('nds.completions.heading_idv') : @presenter.heading,
-          subtitle: @presenter.idv_requested? ?
-            t('nds.completions.intro_html', sp_html: content_tag(:strong, @presenter.sp_name)) :
-            @presenter.intro,
+          subtitle: @presenter.nds_intro,
+          alert_position: :below,
         ) do |page| %>
-      <% if logo_url.present? %>
+      <% if current_sp&.logo.present? %>
         <% page.with_media do %>
-          <span class="agency-seal agency-seal--100">
-            <%= image_tag(logo_url, alt: '', class: 'agency-seal__image', width: 100, height: 100) %>
-          </span>
+          <%= render NDS::HeroSealComponent.new(
+                service_provider: current_sp,
+                show_agency_name: false,
+              ) %>
         <% end %>
       <% end %>
 
-      <% if !@multiple_factors_enabled %>
+      <%# New accounts were just prompted to add a second method, so only returning users see this. %>
+      <% if !@multiple_factors_enabled && !@in_account_creation_flow %>
         <% page.with_alert do %>
-          <%= render(AlertComponent.new(type: :warning)) do %>
-            <%= link_to(t('mfa.second_method_warning.link'), authentication_methods_setup_path) %>
-            <%= t('mfa.second_method_warning.text') %>
-          <% end %>
+          <%= render AlertComponent.new(
+                type: :warning,
+                message: t('nds.mfa.second_method_warning'),
+                action: {
+                  label: t('mfa.add'),
+                  url: authentication_methods_setup_path,
+                  variant: :secondary,
+                },
+              ) %>
         <% end %>
       <% end %>
 
       <% page.with_body do %>
-        <%= render NDS::StackComponent.new(align: :stretch, gap: 24) do %>
-          <%= render NDS::CardComponent.new(class: 'card--elevated text-left') do %>
-            <%= render NDS::StackComponent.new(align: :stretch, gap: 24) do %>
-              <dl class="nds-summary">
-                <% @presenter.pii.each do |attribute_key, attribute_value| %>
-                  <% next if attribute_value.blank? %>
-                  <div class="nds-summary__row">
-                    <div class="nds-summary__cell">
-                      <dt class="nds-summary__label"><%= t("help_text.requested_attributes.#{attribute_key}") %></dt>
-                      <dd class="nds-summary__value">
-                        <% if attribute_value.is_a? Array %>
-                          <%= safe_join(attribute_value, tag.br) %>
-                        <% elsif attribute_key == :social_security_number %>
-                          <span class="nds-masked" data-nds-masked>
-                            <span class="masked-text__text" data-masked="true">
-                              <span class="usa-sr-only"><%= t('idv.accessible_labels.masked_ssn', first_number: attribute_value[0], last_number: attribute_value[-1]) %></span>
-                              <span aria-hidden="true" class="text-no-wrap"><%= "•••-••-#{attribute_value.to_s.delete('-')[-4..]}" %></span>
-                            </span>
-                            <span class="masked-text__text display-none text-no-wrap" data-masked="false"><%= attribute_value %></span>
-                            <button type="button" class="nds-masked__toggle" data-nds-masked-toggle aria-pressed="false" aria-label="<%= t('forms.ssn.show') %>">
-                              <%= render NDS::IconComponent.new(icon: :visibility_off, size: 16, class: 'nds-masked__icon-show') %>
-                              <%= render NDS::IconComponent.new(icon: :visibility, size: 16, class: 'nds-masked__icon-hide', hidden: true) %>
-                            </button>
-                          </span>
-                        <% elsif attribute_key == :verified_at %>
-                          <%= render TimeComponent.new(time: attribute_value) %>
-                        <% else %>
-                          <%= attribute_value.to_s %>
-                        <% end %>
-                      </dd>
-                    </div>
-                    <% if attribute_key == :email %>
-                      <%= render ButtonComponent.new(
-                            url: sign_up_select_email_path,
-                            variant: :tertiary,
-                            size: :sm,
-                          ).with_content(t('help_text.requested_attributes.change_email_link')) %>
-                    <% end %>
-                  </div>
+        <%= render NDS::StackComponent.new(align: :stretch, gap: 32) do %>
+          <%= render NDS::SummaryListComponent.new do |list| %>
+            <% @presenter.pii.each do |attribute_key, attribute_value| %>
+              <% next if attribute_value.blank? %>
+              <%# Auth-only hand-off (Figma 499:5833) omits the Edit email action. %>
+              <% edit_email = attribute_key == :email && @presenter.idv_requested? %>
+              <% list.with_row(
+                   label: t("help_text.requested_attributes.#{attribute_key}"),
+                   edit_url: (sign_up_select_email_path if edit_email),
+                   edit_label: (t('nds.completions.edit_email_label') if edit_email),
+                 ) do %>
+                <% if attribute_value.is_a? Array %>
+                  <%= safe_join(attribute_value, tag.br) %>
+                <% elsif attribute_key == :social_security_number %>
+                  <%= render NDS::MaskedTextComponent.new(ssn: attribute_value) %>
+                <% elsif attribute_key == :verified_at %>
+                  <%= render TimeComponent.new(time: attribute_value) %>
+                <% else %>
+                  <%= attribute_value.to_s %>
                 <% end %>
-              </dl>
+              <% end %>
+            <% end %>
 
+            <% list.with_footer do %>
               <% if @presenter.document_images_sharing? %>
                 <%= render 'sign_up/completions/nds_biometric_sharing_consent', form: f, presenter: @presenter %>
               <% end %>
@@ -83,26 +76,20 @@
                       .with_content(t('forms.buttons.continue')) %>
                 <%= render ButtonComponent.new(
                       url: sign_up_completed_cancel_path,
-                      variant: :secondary,
+                      variant: :tertiary,
                       full_width: true,
                     ).with_content(t('links.cancel')) %>
               <% end %>
             <% end %>
           <% end %>
 
-          <p class="copy--muted text-center margin-0">
-            <%= t(
-                  'sign_up.information_sharing_html',
-                  app_name: APP_NAME,
-                  link_html: new_tab_link_to(t('notices.privacy.privacy_act_statement'), MarketingSite.privacy_act_statement_url),
-                ) %>
-          </p>
+          <%= render NDS::NistBadgeComponent.new %>
         <% end %>
       <% end %>
     <% end %>
   <% end %>
 
-  <%= javascript_packs_tag_once('nds-masked-text', 'nds-auth-submit-gate', preload_links_header: false) %>
+  <%= javascript_packs_tag_once('nds-auth-submit-gate', preload_links_header: false) %>
 <% else %>
 <div class="text-center">
   <%= image_tag(

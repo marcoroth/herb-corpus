@@ -1,0 +1,73 @@
+<%# locals: (row:, split:) %>
+<article class="<%= split ? 'billing-accounts__panel' : 'width-capped' %> min-w-0 text-sm text-body [overflow-wrap:anywhere]"
+         data-billing-detail data-billing-accounts-target="detail" aria-labelledby="billing-account-name">
+  <% if split %>
+    <%= link_to billing_accounts_path, class: 'mb-2 inline-flex min-h-11 items-center gap-2 font-medium lg:hidden',
+                data: { billing_accounts_target: 'close', turbo_action: 'replace' } do %>
+      <i class="bi bi-chevron-left rtl:rotate-180" aria-hidden="true"></i><%= t('buttons.back_to_list') %>
+    <% end %>
+  <% end %>
+  <div class="billing-accounts__identity flex items-start justify-between gap-3">
+    <h2 id="billing-account-name" tabindex="-1" class="focus:outline-none text-lg font-bold leading-7 text-heading"><%= row.account.name %></h2>
+    <% if split %>
+      <div class="hidden shrink-0 lg:block">
+        <%= render Neo::Buttons::IconButtonComponent.new(
+              variant: :ghost, icon: 'x-lg', url: billing_accounts_path, title: t('views.billing_accounts.show.close'),
+              aria: { label: t('views.billing_accounts.show.close') }, data: { billing_accounts_target: 'close', turbo_action: 'replace' }
+            ) %>
+      </div>
+    <% end %>
+  </div>
+
+  <div class="divide-y divide-divider">
+    <% if policy(row.account).claim? %>
+      <section class="space-y-2 py-5">
+        <h3 class="text-base font-semibold text-heading"><%= t('views.billing_accounts.show.claim_title') %></h3>
+        <p class="text-muted"><%= t('views.billing_accounts.show.claim_hint') %></p>
+        <%= render Neo::Buttons::ButtonComponent.new(variant: :primary, form: { action: claim_billing_account_path(row.account) }) do %>
+          <%= t('views.billing_accounts.show.claim_button') %>
+        <% end %>
+      </section>
+    <% end %>
+
+    <%= render 'billing_accounts/costs', row: row, discount: @active_discount %>
+
+    <% if policy(row.account).manage_billing? %>
+      <%= render 'billing_accounts/billing_details', account: row.account %>
+    <% end %>
+
+    <% if row.organisations.any? %>
+      <section class="space-y-2 py-5">
+        <h3 class="text-base font-semibold text-heading">
+          <%= t('views.billing_accounts.show.organisations_heading', count: row.organisations.size) %>
+        </h3>
+        <ul class="space-y-1">
+          <% row.organisations.each do |organisation| %>
+            <li><%= organisation.name %></li>
+          <% end %>
+        </ul>
+      </section>
+    <% end %>
+
+    <% if (@app_seat_contract || @app_seats_taken.positive?) && policy(row.account).show_app_seats? %>
+      <section class="space-y-2 py-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-base font-semibold text-heading"><%= t('views.billing_accounts.show.app_seats_heading') %></h3>
+          <%= render Neo::Buttons::ButtonComponent.new(url: billing_account_app_seats_path(row.account),
+                                                       data: { billing_accounts_target: 'action' }) do %>
+            <%= t('views.billing_accounts.show.app_seats_link') %>
+          <% end %>
+        </div>
+        <p>
+          <% if @app_seat_contract %>
+            <%= t('views.billing_accounts.show.app_seats_summary',
+                  count: t('views.billing_accounts.app_seats.count', taken: @app_seats_taken, booked: @app_seat_contract.seats),
+                  period: app_seat_period(@app_seat_contract)) %>
+          <% else %>
+            <%= t('views.billing_accounts.show.app_seats_summary_without_contract', taken: @app_seats_taken) %>
+          <% end %>
+        </p>
+      </section>
+    <% end %>
+  </div>
+</article>

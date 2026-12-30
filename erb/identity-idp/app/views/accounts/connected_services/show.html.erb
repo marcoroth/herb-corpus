@@ -4,7 +4,24 @@
   <% connected_apps = @presenter.connected_apps.to_a %>
   <% updated_identity = connected_apps.find { |identity| identity.id == flash[:email_updated_identity_id] } %>
 
-  <div class="dashboard-home">
+  <div class="dashboard-home connected-services-page">
+    <% if @presenter.show_password_reset_partial? %>
+      <%= render AlertComponent.new(
+            type: :warning,
+            title: t('nds.dashboard_home.profile_deactivated'),
+            text_tag: 'div',
+            action: {
+              label: t('nds.dashboard_home.reactivate'),
+              url: reactivate_account_path,
+              variant: :secondary,
+            },
+          ) do %>
+        <%# Figma's alert body is text-secondary (65%) under the heading. %>
+        <div class="copy copy--muted">
+          <p><%= t('account.index.reactivation.instructions') %></p>
+        </div>
+      <% end %>
+    <% end %>
     <% if updated_identity %>
       <%= render AlertComponent.new(
             type: :success,
@@ -12,52 +29,119 @@
           ) %>
     <% end %>
 
-    <section class="connected-services" aria-labelledby="connected-services-heading">
-      <div class="connected-services__header">
-        <h1 id="connected-services-heading" class="connected-services__heading">
-          <%= t('headings.account.connected_services') %>
-        </h1>
-        <p class="connected-services__description">
-          <%= t('nds.dashboard_home.connected_services_description', app_name: APP_NAME) %>
-        </p>
-      </div>
+    <%# Figma's time-of-day greeting. The server can't know the user's local time, so it renders a
+        neutral greeting for no-JS. The inline script swaps in the local-time variant before the
+        first paint, so the greeting never changes after it appears. %>
+    <h1
+      class="dashboard-home__greeting"
+      data-greeting
+      data-greeting-morning="<%= t('nds.dashboard_home.greeting_morning') %>"
+      data-greeting-afternoon="<%= t('nds.dashboard_home.greeting_afternoon') %>"
+      data-greeting-evening="<%= t('nds.dashboard_home.greeting_evening') %>"
+    >
+      <%= t('nds.dashboard_home.greeting') %>
+    </h1>
+    <%= javascript_tag(nonce: true) do %>
+      (function (heading) {
+        var hour = new Date().getHours();
+        var period = hour >= 5 && hour < 12 ? 'Morning' : hour >= 12 && hour < 18 ? 'Afternoon' : 'Evening';
+        var greeting = heading.getAttribute('data-greeting-' + period.toLowerCase());
+        if (greeting) heading.textContent = greeting;
+        heading.classList.add('is-resolved');
+      })(document.currentScript.previousElementSibling);
+    <% end %>
 
+    <div class="connected-services-page__sections">
       <% if connected_apps.any? %>
-        <div class="connected-services__list">
-          <ul class="connected-services__rows">
+      <section class="connected-services" aria-labelledby="connected-services-heading">
+        <header class="connected-services__header">
+          <h2 id="connected-services-heading" class="connected-services__heading">
+            <%= t('headings.account.connected_services') %>
+          </h2>
+          <p class="connected-services__description">
+            <%= t('nds.dashboard_home.connected_services_description', app_name: APP_NAME) %>
+          </p>
+        </header>
+
+        <%= render NDS::CardComponent.new(class: 'connected-services__panel card--elevated') do %>
+          <ul class="connected-services__rows usa-list--unstyled">
             <% connected_apps.each do |identity| %>
               <%= render 'accounts/connected_app', identity: identity %>
             <% end %>
           </ul>
-        </div>
+        <% end %>
+      </section>
       <% end %>
-    </section>
 
-    <% if @presenter.show_connected_delegations? %>
-      <section class="connected-services" aria-labelledby="connected-delegations-heading">
-        <div class="connected-services__header">
-          <h2 id="connected-delegations-heading" class="connected-services__heading">
-            <%= t('nds.dashboard_home.delegations_heading', america_gov_name: AMERICA_GOV_NAME) %>
+      <% if @presenter.show_connected_delegations? %>
+        <section class="connected-services" aria-labelledby="connected-delegations-heading">
+          <header class="connected-services__header">
+            <h2 id="connected-delegations-heading" class="connected-services__heading">
+              <%= t('nds.dashboard_home.delegations_heading', america_gov_name: AMERICA_GOV_NAME) %>
+            </h2>
+            <p class="connected-services__description">
+              <%# "Your approvals last one year" matches sts_consent_expiration_in_days (365). %>
+              <%= t(
+                    'nds.dashboard_home.delegations_description',
+                    america_gov_name: AMERICA_GOV_NAME,
+                    app_name: APP_NAME,
+                  ) %>
+            </p>
+          </header>
+
+          <%= render NDS::CardComponent.new(class: 'connected-services__panel card--elevated') do %>
+            <ul class="connected-services__rows usa-list--unstyled">
+              <% @presenter.connected_delegations.each do |delegation| %>
+                <%= render 'accounts/connected_delegation', delegation: delegation %>
+              <% end %>
+            </ul>
+          <% end %>
+        </section>
+      <% end %>
+
+      <section class="connected-services" aria-labelledby="suggested-services-heading">
+        <header class="connected-services__header">
+          <h2 id="suggested-services-heading" class="connected-services__heading">
+            <%= t('nds.dashboard_home.more_ways_heading') %>
           </h2>
           <p class="connected-services__description">
-            <%# "Your approvals last one year" matches sts_consent_expiration_in_days (365). %>
-            <%= t(
-                  'nds.dashboard_home.delegations_description',
-                  america_gov_name: AMERICA_GOV_NAME,
-                  app_name: APP_NAME,
-                ) %>
+            <%= t('nds.dashboard_home.more_ways_description') %>
           </p>
-        </div>
+        </header>
 
-        <div class="connected-services__list">
-          <ul class="connected-services__rows">
-            <% @presenter.connected_delegations.each do |delegation| %>
-              <%= render 'accounts/connected_delegation', delegation: delegation %>
+        <%= render NDS::CardComponent.new(class: 'connected-services__panel') do %>
+          <ul class="connected-services__rows usa-list--unstyled">
+            <% @presenter.suggested_services.each do |service| %>
+              <li class="connected-service">
+                <div class="connected-service__row">
+                  <%= render NDS::AgencySealComponent.new(src: service.seal) %>
+                  <div class="connected-service__content">
+                    <p class="connected-service__title" title="<%= service.name %>"><%= service.name %></p>
+                    <p class="connected-service__meta"><%= service.description %></p>
+                  </div>
+                  <div class="connected-service__actions">
+                    <%= render ButtonComponent.new(
+                          url: service.url,
+                          variant: :secondary,
+                          size: :md,
+                          class: 'connected-service__connect',
+                          aria: { label: t('nds.dashboard_home.connect_to', sp_name: service.name) },
+                        ).with_content(
+                          safe_join(
+                            [
+                              tag.span(t('nds.dashboard_home.connect')),
+                              render(NDS::IconComponent.new(icon: :external_link)),
+                            ],
+                          ),
+                        ) %>
+                  </div>
+                </div>
+              </li>
             <% end %>
           </ul>
-        </div>
+        <% end %>
       </section>
-    <% end %>
+    </div>
   </div>
 <% else %>
 <%= render PageHeadingComponent.new.with_content(t('headings.account.connected_services')) %>

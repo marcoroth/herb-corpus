@@ -1,26 +1,45 @@
-<% max_items = 100 %>
-<% show_all = params[:debug] == "true" %>
-
 <%= turbo_stream.update :modal do %>
-  <% content_for(:modal_title) do %>
+  <% footer = capture do %>
     <% if @merchant_sync.raw_json.attached? %>
-      <div class="flex items-center gap-3">
-        <%= link_to rails_blob_path(@merchant_sync.raw_json, disposition: "attachment"),
-              class: "btn btn-square btn-soft btn-success" do %>
-          <%= lucide_icon "file-braces-corner", class: "w-5" %>
-        <% end %>
+      <%= link_to rails_blob_path(@merchant_sync.raw_json, disposition: "attachment"),
+                  class: "btn btn-sm btn-soft btn-info text-info-strong" do %>
+        <%= lucide_icon "file-braces-corner", class: "size-4" %>
+        <%= t(".download_json") %>
+      <% end %>
+    <% elsif @merchant_sync.sync? %>
+      <p class="mr-auto text-sm text-base-content/70">
+        <%= t(".json_unavailable") %>
+      </p>
+    <% end %>
 
-        <%= @merchant_sync.sync? ? "Sync" : "Cleanup" %>
-        <%= l(@merchant_sync.started_at) %>
-      </div>
-    <% else %>
-      <%= @merchant_sync.sync? ? "Sync" : "Cleanup" %>
-      <%= l(@merchant_sync.started_at) %>
+    <% if allowed_to?(:rerun_failed_steps?, @merchant_sync, namespace: Admin) %>
+      <%= create_link_to admin_merchant_sync_failed_steps_rerun_path(@merchant_sync),
+                         turbo_confirm: t(".rerun_failed_steps_confirm") do %>
+        <%= lucide_icon "rotate-ccw", class: "inline-flex w-4" %>
+        <%= t(".rerun_failed_steps") %>
+      <% end %>
     <% end %>
   <% end %>
 
-  <%= render_modal auto_open: true,
-                   modal_size: @merchant_sync.error? ? "max-w-5xl" : "max-w-3xl" do %>
+  <% subtitle = capture do %>
+    <span class="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <%= render "admin/shared/dot",
+                 text: MerchantSync.human_enum_name(:status, @merchant_sync.status),
+                 status: merchant_sync_status_class(@merchant_sync) %>
+
+      <span>
+        <%= [@merchant_sync.started_at, @merchant_sync.ended_at].compact.map { l(it) }.join(" → ") %>
+      </span>
+    </span>
+  <% end %>
+
+  <%= render_modal modal_title: "#{MerchantSync.human_enum_name(:mode, @merchant_sync.mode)} ##{@merchant_sync.id}",
+                   modal_subtitle: subtitle,
+                   modal_icon: @merchant_sync.sync? ? "refresh-cw" : "brush-cleaning",
+                   modal_icon_class: "text-primary",
+                   modal_size: @merchant_sync.error? ? "max-w-5xl" : "max-w-3xl",
+                   modal_footer: footer,
+                   auto_open: true do %>
     <% if @merchant_sync.success? || @merchant_sync.success_with_error? %>
       <% if @merchant_sync.with_details? %>
         <% if @merchant_sync.added_merchants_count > 0 %>
@@ -28,19 +47,12 @@
                      status: "status-success",
                      title: MerchantSync.human_attribute_name(:added_merchants_count),
                      count: @merchant_sync.added_merchants_count do %>
-            <% if @merchant_sync.added_merchants_count <= max_items || show_all %>
-              <pre class="collapse-content json-colorized"><%= AutoLinker.call(
-                highlight(
-                  JSONHighlighter.new(@merchant_sync.payload_added_merchants).colorize,
-                  params[:query],
-                  sanitize: false
-                ),
-                link: :urls,
-                attributes: { target: :_blank, rel: "noopener" }
-              ) %></pre>
+            <% if merchant_sync_payload_displayed?(@merchant_sync.added_merchants_count) %>
+              <% payload = JSONHighlighter.new(@merchant_sync.payload_added_merchants) %>
+
+              <pre class="collapse-content json-colorized"><%= merchant_sync_payload_html(payload.colorize) %></pre>
             <% else %>
               <%= render "admin/merchant_syncs/too_much_data",
-                         kind: "new",
                          url: admin_merchant_sync_path(@merchant_sync, new: true, format: :json) %>
             <% end %>
           <% end %>
@@ -50,34 +62,23 @@
                      status: "status-warning",
                      title: MerchantSync.human_attribute_name(:updated_merchants_count),
                      count: @merchant_sync.updated_merchants_count do %>
-            <% less_than_max = @merchant_sync.updated_merchants_count <= max_items || show_all %>
-
-            <% if less_than_max %>
+            <% if merchant_sync_payload_displayed?(@merchant_sync.updated_merchants_count) %>
               <% if @merchant_sync.no_diff? %>
-                <% diffy = @merchant_sync.payload_before_updated_merchants %>
-                <% diffy = AutoLinker.call(
-                     JSONHighlighter.new(diffy).colorize,
-                     link: :urls,
-                     attributes: { target: :_blank, rel: "noopener" }
-                   ) %>
-                <pre class="collapse-content json-colorized"><%= params[:query].present? ? highlight(diffy, params[:query], sanitize: false) : diffy %></pre>
+                <% payload = JSONHighlighter.new(@merchant_sync.payload_before_updated_merchants) %>
+
+                <pre class="collapse-content json-colorized"><%= merchant_sync_payload_html(payload.colorize) %></pre>
               <% else %>
-                <% diffy = JSONDiff.new(
+                <% diff = JSONDiff.new(
                      @merchant_sync.previous_updated_merchants,
                      @merchant_sync.payload_updated_merchants
                    ) %>
-                <% diffy = AutoLinker.call(
-                     diffy.to_html,
-                     link: :urls,
-                     attributes: { target: :_blank, rel: "noopener" }
-                   ) %>
+
                 <div class="collapse-content json-diff">
-                  <%= params[:query].present? ? highlight(diffy, params[:query], sanitize: false) : diffy %>
+                  <%= merchant_sync_payload_html(diff.to_html) %>
                 </div>
               <% end %>
             <% else %>
               <%= render "admin/merchant_syncs/too_much_data",
-                         kind: "updated",
                          url: admin_merchant_sync_path(@merchant_sync, updated: true, format: :json) %>
             <% end %>
           <% end %>
@@ -89,14 +90,12 @@
                      status: "status-error",
                      title: MerchantSync.human_attribute_name(deleted_count_attribute),
                      count: @merchant_sync.soft_deleted_merchants_count do %>
-            <% if @merchant_sync.soft_deleted_merchants_count <= max_items || show_all %>
-              <pre class="collapse-content json-colorized"><%= AutoLinker.call(
-                JSONHighlighter.new(@merchant_sync.payload_soft_deleted_merchants).colorize,
-                attributes: { target: :_blank, rel: "noopener" }
-              ) %></pre>
+            <% if merchant_sync_payload_displayed?(@merchant_sync.soft_deleted_merchants_count) %>
+              <% payload = JSONHighlighter.new(@merchant_sync.payload_soft_deleted_merchants) %>
+
+              <pre class="collapse-content json-colorized"><%= merchant_sync_payload_html(payload.colorize) %></pre>
             <% else %>
               <%= render "admin/merchant_syncs/too_much_data",
-                         kind: "deleted",
                          url: admin_merchant_sync_path(@merchant_sync, deleted: true, format: :json) %>
             <% end %>
           <% end %>
@@ -107,26 +106,15 @@
             <pre class="collapse-content json-colorized"><%= json_highlight(@merchant_sync.payload_countries) %></pre>
           <% end %>
         <% end %>
-        <% if @merchant_sync.nostr_event? %>
-          <%= render "admin/merchant_syncs/payload_details",
-                     status: "status-info",
-                     title: "Nostr payload" do %>
-            <pre class="collapse-content json-colorized"><%= json_highlight(@merchant_sync.nostr_event.payload_response) %></pre>
-
-            <div class="divider"></div>
-
-            <pre class="collapse-content json-colorized"><%= json_highlight(@merchant_sync.nostr_event.payload_event) %></pre>
-          <% end %>
-        <% end %>
       <% else %>
-        <p class="italic text-center my-2">
-          No update to show
+        <p class="text-base-content/70">
+          <%= t("admin.merchant_syncs.show.no_update") %>
         </p>
       <% end %>
     <% end %>
 
     <% if @merchant_sync.merchant_sync_steps.any? %>
-      <div class="mockup-code">
+      <div class="admin-steps mockup-code">
         <%= render @merchant_sync.merchant_sync_steps %>
       </div>
     <% end %>

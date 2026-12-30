@@ -1,105 +1,46 @@
-<%# The management section "Tags" (Organisations::TagsController): every tag of the
-    organisation with the entries it hangs on, per kind and in all. A tag comes into
-    being by tagging, so the head has no main action; the number beside the title
-    counts the tags, the search narrows the rows. A 0 in "Gesamt" is a tag nothing
-    carries any more.
-
-    The rarer actions of a row sit behind its "···" (the menu of the members page):
-    rename and merge are pages below the section with the crumb line (F45), delete
-    asks first and names the uses. Delete stands apart under a line (F33).
-
-    On a phone the four counts per kind give way to "Gesamt" (F43: a column that
-    does not fit goes with its head). The table is capped like a list with a few
-    values per row (layout.css, "Page widths"). Full keys, not the lazy t('.x'):
-    see archives/index. %>
-<div>
-  <%= render 'organisations/shared/settings_subnav', active: :tags, badge: @tag_count %>
-
-  <% if @tag_count.zero? %>
-    <%= render 'shared/empty_content', icon_class: 'bi bi-tags',
-                                       title: t('views.organisations.tags.index.empty_title'),
-                                       description: t('views.organisations.tags.index.empty_text') %>
-  <% else %>
-    <div class="width-capped--wide">
-      <div class="mb-4 flex justify-end">
-        <%= form_with url: organisation_tags_path(current_organisation), method: :get, class: 'relative w-full sm:w-72',
-                      html: { role: 'search' } do %>
-          <% if params[:sort].present? %>
-            <%= hidden_field_tag :sort, list_sort, id: nil %>
-            <%= hidden_field_tag :direction, list_direction, id: nil %>
+<% content_for :head, tag.meta(name: 'turbo-cache-control', content: 'no-cache') %>
+<% scope = 'views.organisations.tags.index' %>
+<% count = list_query.present? ? t("#{scope}.matches", count: @pagy.count, total: @tag_count) : t("#{scope}.count", count: @tag_count) %>
+<%= render layout: 'organisations/shared/management_split' do %>
+  <%= render NeoOrganisationHeaderComponent.new(title: management_section_label(:tags)) do |header| %>
+    <% if @tag_count.positive? %>
+      <% header.with_list_tabs(search: true) do %>
+        <p id="tags-count" class="self-center text-sm tabular-nums text-muted" role="status"><%= count %></p>
+        <%= render NeoListSearchComponent.new(
+          url: organisation_tags_path(current_organisation), name: :q, value: list_query,
+          input_id: 'tags-search', frame: 'tags_list', form_class: 'tags-search',
+          label: t("#{scope}.search"), placeholder: t("#{scope}.search"),
+          turbo_action: 'replace', wrapper_class: 'ms-auto'
+        ) do %>
+          <% tag_list_params.except(:q, :page).each do |key, value| %>
+            <%= hidden_field_tag key, value, id: nil %>
           <% end %>
-          <i class="bi bi-search pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-xs text-faint" aria-hidden="true"></i>
-          <%= search_field_tag :q, list_query, id: 'tags-search', autocomplete: 'off', placeholder: t('views.organisations.tags.index.search'),
-                                               'aria-label': t('views.organisations.tags.index.search'),
-                                               class: 'h-8 w-full rounded-md border border-cream-300 bg-surface-raised ps-8 pe-2 text-[13px] text-body placeholder:text-faint focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/10' %>
         <% end %>
-      </div>
-
-      <% if @tags.any? %>
-        <table class="min-w-full border-collapse" data-tag-list>
-          <thead>
-            <tr>
-              <th scope="col" class="column-head px-4 py-4 first:ps-0 last:pe-0 text-start border-b border-ink" aria-sort="<%= tag_list_aria_sort('name') %>">
-                <%= tag_list_sort_link('name', t('views.organisations.tags.index.columns.name')) %>
-              </th>
-              <% Tag::USAGE_COLUMNS.each_value do |column| %>
-                <th scope="col" class="column-head hidden md:table-cell px-4 py-4 text-end border-b border-ink">
-                  <%= t("views.organisations.tags.index.columns.#{column}") %>
-                </th>
-              <% end %>
-              <th scope="col" class="column-head px-4 py-4 text-end border-b border-ink" aria-sort="<%= tag_list_aria_sort('uses') %>">
-                <%= tag_list_sort_link('uses', t('views.organisations.tags.index.columns.uses_count')) %>
-              </th>
-              <th scope="col" class="column-head w-10 px-4 py-4 first:ps-0 last:pe-0 border-b border-ink">
-                <span class="sr-only"><%= t('views.organisations.tags.index.columns.actions') %></span>
-              </th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-cream-200">
-            <% @tags.each do |tag| %>
-              <tr id="<%= dom_id(tag) %>">
-                <td class="px-4 py-3 first:ps-0 last:pe-0">
-                  <span class="text-sm font-medium text-heading [overflow-wrap:anywhere]"><%= tag.name %></span>
-                </td>
-                <% Tag::USAGE_COLUMNS.each_value do |column| %>
-                  <td class="hidden md:table-cell px-4 py-3 text-end text-sm tabular-nums text-cream-600"><%= tag.public_send(column) %></td>
-                <% end %>
-                <td class="px-4 py-3 text-end text-sm font-medium tabular-nums text-heading"><%= tag.uses_count %></td>
-                <td class="px-4 py-3 first:ps-0 last:pe-0 text-end">
-                  <details class="more-menu inline-block text-start" data-controller="details-autoclose">
-                    <summary class="more-menu__trigger" title="<%= t('views.organisations.tags.index.actions_for', name: tag.name) %>"
-                             aria-label="<%= t('views.organisations.tags.index.actions_for', name: tag.name) %>"><i class="bi bi-three-dots" aria-hidden="true"></i></summary>
-                    <div class="more-menu__items">
-                      <%= link_to t('views.organisations.tags.index.rename'), edit_organisation_tag_path(current_organisation, tag) %>
-                      <% if @tag_count > 1 %>
-                        <%= link_to t('views.organisations.tags.index.merge'), new_merge_organisation_tag_path(current_organisation, tag) %>
-                      <% end %>
-                      <div class="my-1 border-t border-divider" role="separator"></div>
-                      <%= button_to t('views.organisations.tags.index.delete'), organisation_tag_path(current_organisation, tag),
-                                    method: :delete, class: 'more-menu__danger',
-                                    form: { data: { turbo_confirm: t('views.organisations.tags.index.confirm_delete', name: tag.name, count: tag.uses_count) } } %>
-                    </div>
-                  </details>
-                </td>
-              </tr>
-            <% end %>
-          </tbody>
-        </table>
-      <% else %>
-        <p class="text-sm text-muted" role="status">
-          <%= t('views.organisations.tags.index.no_hits', query: list_query) %>
-          <%= link_to t('views.organisations.tags.index.clear_search'), organisation_tags_path(current_organisation),
-                      class: 'ms-1 font-medium text-body underline underline-offset-2 hover:text-heading' %>
-        </p>
       <% end %>
+    <% end %>
+  <% end %>
 
-      <%# Whenever the list has rows, not only with more than one page: the bar holds
-          the page-size select, and a size that fits the whole list must stay changeable. %>
-      <% if @pagy.count.positive? %>
+  <turbo-frame id="tags_list" target="_top" class="contents">
+    <%= turbo_stream.update 'tags-count', count if turbo_frame_request? %>
+    <div class="list-page tags-results management-split__main">
+      <% if @tag_count.zero? %>
+        <%= render 'shared/empty_content', icon_class: 'bi bi-tags',
+                                           title: t("#{scope}.empty_title"),
+                                           description: t("#{scope}.empty_text") %>
+      <% elsif @tags.any? %>
+        <%= render 'table' %>
+        <%= render 'shared/list_ruling' %>
         <div class="mt-4">
           <%= render 'shared/pagination_nav_compact', pagy: @pagy %>
         </div>
+      <% else %>
+        <div class="people-empty">
+          <p class="people-empty__title [overflow-wrap:anywhere]"><%= t("#{scope}.no_hits", query: list_query) %></p>
+          <%= link_to t("#{scope}.clear_search"), organisation_tags_path(current_organisation, tag_list_params.except(:q, :page)),
+                      class: 'people-text-action' %>
+        </div>
       <% end %>
     </div>
-  <% end %>
-</div>
+    <turbo-frame id="management_lane" class="contents" data-management-lane-target="frame" data-query="<%= list_query %>"></turbo-frame>
+  </turbo-frame>
+<% end %>

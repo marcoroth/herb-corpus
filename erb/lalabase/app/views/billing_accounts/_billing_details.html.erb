@@ -1,57 +1,58 @@
-<%# Read-only display of the invoice master data (B3, doc/billing_stammdaten_plan.md §8).
-    Local: account.
-
-    Deliberately NOT shared with the admin display (B4): the admin area follows its own
-    style guide. What IS shared is the value object Accounts::BillingAddress, so the postal
-    ORDER of the lines can never drift between the two surfaces.
-
-    The verification state of the VAT ID is not shown here on purpose: nothing sets it
-    before the Stripe phase, so every row would read "unchecked" and turn a normal field
-    into an apparent problem. It arrives with the webhook that can actually change it.
-
-    Full i18n keys, not lazy `t('.x')`: the keys live under `views.billing_accounts.*`
-    (CLAUDE.md key convention), which lazy lookup would not reach. %>
-<dl class="text-sm border-b border-cream-200">
-  <div class="grid grid-cols-1 md:grid-cols-3 gap-1 md:gap-8 py-4 border-t border-cream-200">
-    <dt class="font-bold text-cream-900"><%= t('views.billing_accounts.details.address_label') %></dt>
-    <dd class="md:col-span-2 text-cream-700">
-      <%# The partial now also renders for an account carrying only a reference or a cc
-          address (see the gate in show.html.erb), so the rows it always shows need an
-          explicit empty state instead of a silently blank line. %>
-      <% if account.billing_address.present? %>
-        <% account.billing_address.lines.each do |line| %>
-          <div><%= line %></div>
-        <% end %>
+<%# locals: (account:) %>
+<% missing = account.missing_billing_fields %>
+<section class="space-y-3 py-5">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h3 class="text-base font-semibold text-heading"><%= t('views.billing_accounts.show.details_heading') %></h3>
+    <% if missing.empty? %>
+      <%= render Neo::Buttons::ButtonComponent.new(url: edit_billing_account_path(account),
+                                                   aria: { label: t('views.billing_accounts.edit.title') },
+                                                   data: { billing_accounts_target: 'action' }) do %>
+        <%= t('views.billing_accounts.show.details_edit') %>
+      <% end %>
+    <% end %>
+  </div>
+  <% if missing.any? %>
+    <p class="flex items-baseline gap-2 font-medium text-amber-900">
+      <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+      <% if account.billing_fields_all_blank? %>
+        <%= t('views.billing_accounts.show.incomplete_hint') %>
       <% else %>
-        <span class="text-cream-500"><%= t('views.billing_accounts.details.not_set') %></span>
+        <%= t('views.billing_accounts.show.missing', fields: missing.map { |field| Account.human_attribute_name(field) }.to_sentence) %>
       <% end %>
-    </dd>
-  </div>
-
-  <% if account.vat_id.present? %>
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-1 md:gap-8 py-4 border-t border-cream-200">
-      <dt class="font-bold text-cream-900"><%= t('views.billing_accounts.details.vat_id_label') %></dt>
-      <dd class="md:col-span-2 text-cream-700 font-mono"><%= account.vat_id %></dd>
-    </div>
+    </p>
+    <%= render Neo::Buttons::ButtonComponent.new(variant: :primary, url: edit_billing_account_path(account),
+                                                 data: { billing_accounts_target: 'action' }) do %>
+      <%= t('views.billing_accounts.show.complete_details') %>
+    <% end %>
   <% end %>
 
-  <div class="grid grid-cols-1 md:grid-cols-3 gap-1 md:gap-8 py-4 border-t border-cream-200">
-    <dt class="font-bold text-cream-900"><%= t('views.billing_accounts.details.email_label') %></dt>
-    <dd class="md:col-span-2 text-cream-700">
-      <%= account.billing_email.presence ||
-          tag.span(t('views.billing_accounts.details.not_set'), class: 'text-cream-500') %>
-      <% if account.billing_email_cc.present? %>
-        <div class="text-cream-600">
-          <%= t('views.billing_accounts.details.email_cc_prefix') %> <%= account.billing_email_cc %>
-        </div>
+  <% if account.billing_details_present? %>
+    <dl class="billing-accounts__fields">
+      <dt><%= t('views.billing_accounts.details.address_label') %></dt>
+      <dd>
+        <% if account.billing_address.present? %>
+          <% account.billing_address.lines.each do |line| %>
+            <div><%= line %></div>
+          <% end %>
+        <% else %>
+          <%= t('views.billing_accounts.details.not_set') %>
+        <% end %>
+      </dd>
+      <% if account.vat_id.present? %>
+        <dt><%= t('views.billing_accounts.details.vat_id_label') %></dt>
+        <dd class="font-mono"><%= account.vat_id %></dd>
       <% end %>
-    </dd>
-  </div>
-
-  <% if account.billing_reference.present? %>
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-1 md:gap-8 py-4 border-t border-cream-200">
-      <dt class="font-bold text-cream-900"><%= t('views.billing_accounts.details.reference_label') %></dt>
-      <dd class="md:col-span-2 text-cream-700"><%= account.billing_reference %></dd>
-    </div>
+      <dt><%= t('views.billing_accounts.details.email_label') %></dt>
+      <dd>
+        <%= account.billing_email.presence || t('views.billing_accounts.details.not_set') %>
+        <% if account.billing_email_cc.present? %>
+          <div class="text-muted"><%= t('views.billing_accounts.details.email_cc_prefix') %> <%= account.billing_email_cc %></div>
+        <% end %>
+      </dd>
+      <% if account.billing_reference.present? %>
+        <dt><%= t('views.billing_accounts.details.reference_label') %></dt>
+        <dd><%= account.billing_reference %></dd>
+      <% end %>
+    </dl>
   <% end %>
-</dl>
+</section>

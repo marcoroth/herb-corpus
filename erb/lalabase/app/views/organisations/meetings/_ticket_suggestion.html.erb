@@ -1,8 +1,10 @@
 <%# locals: (suggestion:, meeting:, user:, snapshot: nil, run: nil) %>
 <% org = meeting.organisation %>
 <% project = meeting.project %>
+<% project_policy = ProjectPolicy.new(user, project) %>
 <% can_write = run ? run.writable_by?(user) : MeetingPolicy.new(user, meeting).update? %>
 <% description = suggestion&.description || snapshot&.fetch('description', nil) %>
+<% check = snapshot ? snapshot['similarity_check'] : suggestion.similarity_check %>
 <li class="py-3 break-words" data-suggestion-id="<%= suggestion&.id || snapshot['id'] %>">
   <details>
     <summary class="cursor-pointer text-sm font-medium"><%= suggestion&.title || snapshot['title'] %></summary>
@@ -13,6 +15,12 @@
     <p class="mt-1 text-xs text-muted"><%= t('views.organisations.meetings.ticket_suggestions.similar_ticket') %>
       <%= link_to "##{ticket.number} #{ticket.display_title}", organisation_project_tickets_path(org, ticket.project, ticket_id: ticket.id), class: 'underline', data: { turbo_frame: '_top' } %>
     </p>
+  <% elsif check == 'unchecked' %>
+    <p class="mt-1 text-xs text-amber-700"><%= t('views.organisations.meetings.ticket_suggestions.unchecked') %></p>
+  <% elsif check == 'no_match' && project_policy.area_access?(:tickets, :read) %>
+    <p class="mt-1 text-xs text-muted"><%= t('views.organisations.meetings.ticket_suggestions.no_match') %></p>
+  <% elsif check.nil? && suggestion&.open? && project_policy.area_access?(:tickets, :read) %>
+    <p class="mt-1 text-xs text-muted"><%= t('views.organisations.meetings.ticket_suggestions.check_unknown') %></p>
   <% end %>
   <% if suggestion.nil? %>
     <p class="mt-2 text-xs text-muted"><%= t('assistant_suggestions.superseded') %></p>
@@ -31,7 +39,7 @@
     <% accept_path = run ? accept_organisation_assistant_chat_ticket_suggestion_run_path(org, run.chatpost.chat, run, suggestion_id: suggestion.id) : accept_organisation_project_meeting_ticket_suggestion_path(org, project, meeting, suggestion) %>
     <% dismiss_path = run ? dismiss_organisation_assistant_chat_ticket_suggestion_run_path(org, run.chatpost.chat, run, suggestion_id: suggestion.id) : dismiss_organisation_project_meeting_ticket_suggestion_path(org, project, meeting, suggestion) %>
     <div class="mt-2 flex flex-wrap items-center gap-2">
-      <% if ProjectPolicy.new(user, project).area_access?(:tickets, :write) %>
+      <% if project_policy.area_access?(:tickets, :write) %>
         <%= render Neo::Buttons::ButtonComponent.new(variant: :primary, size: :small, form: { action: accept_path, method: :post }) do %>
           <% unless run %><i class="bi bi-plus-lg" aria-hidden="true"></i><% end %>
           <%= t(run ? 'assistant_suggestions.accept' : 'views.organisations.meetings.ticket_suggestions.accept') %>

@@ -1,0 +1,55 @@
+<% content_for :focused_finance_editor, true %>
+<% order = params[:order].presence_in(%w[custom due_date]) %>
+<% source = @funding_source %>
+<% editing = source.persisted? %>
+<% plan_path = finance_plan_path(@plan, order: order, anchor: editing ? dom_id(source, :edit) : "add-funding-source") %>
+<%= turbo_frame_tag "plan-editor", disabled: !turbo_frame_request? do %>
+  <section class="<%= turbo_frame_request? ? 'space-y-4 p-4 sm:p-6' : 'mx-auto max-w-2xl space-y-5 p-4 sm:p-8' %>">
+    <%= link_to "Back to #{@plan.name}", plan_path, class: "text-sm font-medium text-primary hover:underline" unless turbo_frame_request? %>
+    <header class="space-y-1 <%= 'pr-10' if turbo_frame_request? %>">
+      <h1 tabindex="-1" class="text-2xl font-semibold tracking-tight"><%= editing ? "Edit funding expectation" : "Add funding source" %></h1>
+      <% if editing %><p class="break-words text-sm text-muted-foreground"><%= source.description_in_database %></p><% end %>
+    </header>
+    <%= form_with url: editing ? finance_plan_funding_source_path(@plan, source) : finance_plan_funding_sources_path(@plan), method: editing ? :patch : :post, class: turbo_frame_request? ? "space-y-4" : "space-y-5 rounded-xl border border-border bg-card p-4 sm:p-6", data: { turbo: turbo_frame_request? } do %>
+      <%= hidden_field_tag :editor, "1" %>
+      <%= hidden_field_tag :order, order if order %>
+      <%= render "financial/planned_transactions/form_errors", errors: source.errors %>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <label class="space-y-1 text-sm">
+          <span>Expected amount</span>
+          <%= render Ui::InputComponent.new(name: "funding_source[expected_amount]", value: source.expected_amount&.to_s("F"), type: "number", min: 0.01, step: 0.01, required: true, autofocus: source.errors.empty?, css_class: "h-12 text-xl font-semibold tabular-nums") %>
+        </label>
+        <label class="space-y-1 text-sm">
+          <span>Expected date</span>
+          <%= render Ui::InputComponent.new(name: "funding_source[expected_date]", value: source.expected_date, type: "date", required: true, css_class: "h-12") %>
+        </label>
+        <label class="space-y-1 text-sm">
+          <span>Description</span>
+          <%= render Ui::InputComponent.new(name: "funding_source[description]", value: source.description, required: true) %>
+        </label>
+        <label class="space-y-1 text-sm">
+          <span>Kind</span>
+          <%= render Ui::SelectComponent.new(name: "funding_source[kind]", options: (Financial::Plan::FundingSource::KINDS - ["borrowed"]).map { |kind| [ kind.humanize, kind ] }, selected: source.kind, required: true) %>
+        </label>
+        <fieldset class="grid gap-3 sm:col-span-2 sm:grid-cols-2">
+          <legend class="mb-2 text-sm font-medium">Destination <span class="text-xs font-normal text-muted-foreground">(optional)</span></legend>
+          <label class="space-y-1 text-sm">
+            <span>Asset account</span>
+            <%= render Ui::SelectComponent.new(name: "funding_source[expected_destination_asset_id]", options: @assets.map { |asset| [ asset.name, asset.id ] }, selected: source.expected_destination_asset_id, include_blank: "None") %>
+          </label>
+          <label class="space-y-1 text-sm">
+            <span>Or liability account</span>
+            <%= render Ui::SelectComponent.new(name: "funding_source[expected_destination_liability_id]", options: @liabilities.map { |liability| [ liability.name, liability.id ] }, selected: source.expected_destination_liability_id, include_blank: "None") %>
+          </label>
+        </fieldset>
+      </div>
+      <div class="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-4">
+        <% if editing %>
+          <%= render Ui::ButtonComponent.new(href: finance_plan_funding_source_path(@plan, source), label: "Delete source", variant: :ghost, css_class: "mr-auto text-destructive", method: :delete, data: { turbo_confirm: "Delete this expected funding source?" }) %>
+        <% end %>
+        <%= render Ui::ButtonComponent.new(href: (plan_path unless turbo_frame_request?), label: "Cancel", variant: :ghost, data: { action: "plan-editor#close" }) %>
+        <%= render Ui::ButtonComponent.new(label: editing ? "Save expectation" : "Add source", type: "submit") %>
+      </div>
+    <% end %>
+  </section>
+<% end %>

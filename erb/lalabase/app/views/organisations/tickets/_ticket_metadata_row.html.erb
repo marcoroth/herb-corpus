@@ -109,157 +109,15 @@
     <% end %>
   <% end %>
 
+  <%# The fields somebody sees here: the list they chose, or the default (ViewConfiguration,
+      "The fields in the head of an open ticket"). A select and a date are changed here by
+      whoever may change the ticket. The status stands here also when it is not set; another
+      empty select keeps its place only in a list somebody chose, so that it can be set there.
+      A field with a condition shows where the condition holds, as in the form of the ticket. %>
+  <% can_write = policy(project).area_access?(:tickets, :write) %>
+  <% roles = ViewConfiguration.head_fields(ticket.attribute_definitions) %>
   <% header_columns.each do |column_key|
-       next if column_key == 'assignees'
-
        case column_key
-       when 'status', 'custom_status'
-         status_attr_def = ticket.attribute_definitions.find { |ad| ad.name == 'status' }
-         status_value = ticket.get_custom_attribute('status')
-         if status_attr_def && policy(project).area_access?(:tickets, :write) %>
-           <% status_options = status_attr_def.allowed_values.map { |v| [v['labels']&.dig(I18n.locale.to_s) || v['value'], v['value']] } %>
-           <% current_label = status_attr_def.display_value(status_value) || status_value %>
-           <% status_display_mode = view_config.custom_field_display_mode(column_key) %>
-           <% badge_style = (status_display_mode == 'colored' && status_value.present?) ? status_badge_style(status_attr_def, status_value) : {} %>
-           <span class="relative inline-flex items-center" data-controller="inline-status">
-             <%= form_with(
-               url: update_kanban_attribute_organisation_project_ticket_path(current_organisation, project, ticket),
-               method: :patch,
-               data: { inline_status_target: "form", turbo_frame: "ticket_display_frame" }
-             ) do |f| %>
-               <%= hidden_field_tag 'attribute_name', 'status' %>
-               <%= hidden_field_tag 'value', status_value, data: { inline_status_target: "hiddenField" } %>
-             <% end %>
-             <% status_text = status_value.present? ? current_label : t('views.organisations.tickets.ticket_header_show.no_status') %>
-             <% if status_display_mode == 'text' %>
-               <button type="button"
-                       class="text-sm text-cream-800 cursor-pointer hover:text-cream-900 hover:bg-cream-100 rounded px-1 -mx-1 transition-colors inline-flex items-center gap-1"
-                       data-action="click->inline-status#toggle"
-                       data-inline-status-target="badge"
-                       title="<%= t('views.organisations.tickets.ticket_header_show.status') %>">
-                 <i class="bi bi-circle-fill text-[7px]"></i>
-                 <%= status_text %>
-                 <i class="bi bi-chevron-down text-[8px]"></i>
-               </button>
-             <% else %>
-               <% status_rounded = status_text.length > 12 ? 'rounded-lg' : 'rounded-full' %>
-               <button type="button"
-                       class="px-2 py-0.5 <%= status_rounded %> text-xs font-medium border border-stroke cursor-pointer hover:opacity-80 transition-opacity <%= badge_style[:class] %>"
-                       <%= tag.attributes(style: badge_style[:style]) %>
-                       data-action="click->inline-status#toggle"
-                       data-inline-status-target="badge"
-                       title="<%= t('views.organisations.tickets.ticket_header_show.status') %>">
-                 <i class="bi bi-circle-fill text-[7px]"></i>
-                 <%= status_text %>
-                 <i class="bi bi-chevron-down text-[8px] ml-0.5"></i>
-               </button>
-             <% end %>
-             <div class="hidden absolute left-0 top-full mt-1 w-48 bg-surface-raised border border-slate-200 rounded-lg shadow-md py-1 z-50"
-                  data-inline-status-target="menu">
-               <div class="px-3 py-1.5 text-xs font-bold text-gray-500"><%= t('views.organisations.tickets.ticket_header_show.status') %></div>
-               <div class="border-t border-gray-200 my-1"></div>
-               <button type="button"
-                       class="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-100 flex items-center gap-2 transition-colors text-gray-400 <%= 'font-bold' if status_value.blank? %>"
-                       data-action="click->inline-status#select"
-                       data-value="">
-                 <span class="inline-block w-3 h-3 rounded-full border border-gray-300 flex-shrink-0"></span>
-                 <%= t('views.organisations.tickets.ticket_header_show.no_selection') %>
-                 <% if status_value.blank? %><i class="bi bi-check ml-auto text-[12px]"></i><% end %>
-               </button>
-               <div class="border-t border-gray-200 my-1"></div>
-               <% status_options.each do |label, value| %>
-                 <% opt_style = status_badge_style(status_attr_def, value) %>
-                 <button type="button"
-                         class="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-100 flex items-center gap-2 transition-colors <%= 'font-bold' if value == status_value %>"
-                         data-action="click->inline-status#select"
-                         data-value="<%= value %>">
-                   <span class="inline-block w-3 h-3 rounded-full border border-stroke flex-shrink-0 <%= opt_style[:class] %>"
-                         <%= tag.attributes(style: opt_style[:style]) %>></span>
-                   <%= label %>
-                   <% if value == status_value %><i class="bi bi-check ml-auto text-[12px]"></i><% end %>
-                 </button>
-               <% end %>
-             </div>
-           </span>
-         <% elsif status_value.present? %>
-           <span class="inline-flex items-center gap-1" title="<%= t('views.organisations.tickets.ticket_header_show.status') %>">
-             <i class="bi bi-circle-fill text-[6px]"></i>
-             <%= status_attr_def&.display_value(status_value) || status_value %>
-           </span>
-         <% end
-       when 'priority'
-         priority_value = ticket.get_custom_attribute('priority')
-         priority_attr_def = ticket.attribute_definitions.find { |ad| ad.name == 'priority' }
-         priority_display_mode = view_config.custom_field_display_mode(column_key)
-         if priority_attr_def && policy(project).area_access?(:tickets, :write) %>
-           <% priority_options = priority_attr_def.allowed_values.map { |v| [v['labels']&.dig(I18n.locale.to_s) || v['value'], v['value']] } %>
-           <% priority_label = priority_attr_def.display_value(priority_value) || priority_value %>
-           <% priority_badge = (priority_display_mode == 'colored' && priority_value.present?) ? status_badge_style(priority_attr_def, priority_value) : {} %>
-           <span class="relative inline-flex items-center" data-controller="inline-status">
-             <%= form_with(
-               url: update_kanban_attribute_organisation_project_ticket_path(current_organisation, project, ticket),
-               method: :patch,
-               data: { inline_status_target: "form", turbo_frame: "ticket_display_frame" }
-             ) do |f| %>
-               <%= hidden_field_tag 'attribute_name', 'priority' %>
-               <%= hidden_field_tag 'value', priority_value, data: { inline_status_target: "hiddenField" } %>
-             <% end %>
-             <% priority_text = priority_value.present? ? priority_label : '–' %>
-             <% if priority_display_mode == 'text' %>
-               <button type="button"
-                       class="text-sm text-cream-800 cursor-pointer hover:text-cream-900 hover:bg-cream-100 rounded px-1 -mx-1 transition-colors inline-flex items-center gap-1"
-                       data-action="click->inline-status#toggle"
-                       data-inline-status-target="badge"
-                       title="<%= t('views.organisations.tickets.ticket_header_show.priority') %>">
-                 <i class="bi bi-flag-fill text-[9px]"></i>
-                 <%= priority_text %>
-                 <i class="bi bi-chevron-down text-[8px]"></i>
-               </button>
-             <% else %>
-               <button type="button"
-                       class="px-2 py-0.5 rounded text-xs font-medium border border-stroke cursor-pointer hover:opacity-80 transition-opacity <%= priority_badge[:class] %>"
-                       <%= tag.attributes(style: priority_badge[:style]) %>
-                       data-action="click->inline-status#toggle"
-                       data-inline-status-target="badge"
-                       title="<%= t('views.organisations.tickets.ticket_header_show.priority') %>">
-                 <i class="bi bi-flag-fill text-[9px]"></i>
-                 <%= priority_text %>
-                 <i class="bi bi-chevron-down text-[8px] ml-0.5"></i>
-               </button>
-             <% end %>
-             <div class="hidden absolute left-0 top-full mt-1 w-48 bg-surface-raised border border-slate-200 rounded-lg shadow-md py-1 z-50"
-                  data-inline-status-target="menu">
-               <div class="px-3 py-1.5 text-xs font-bold text-gray-500"><%= t('views.organisations.tickets.ticket_header_show.priority') %></div>
-               <div class="border-t border-gray-200 my-1"></div>
-               <button type="button"
-                       class="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-100 flex items-center gap-2 transition-colors text-gray-400 <%= 'font-bold' if priority_value.blank? %>"
-                       data-action="click->inline-status#select"
-                       data-value="">
-                 <span class="inline-block w-3 h-3 rounded-full border border-gray-300 flex-shrink-0"></span>
-                 <%= t('views.organisations.tickets.ticket_header_show.no_selection') %>
-                 <% if priority_value.blank? %><i class="bi bi-check ml-auto text-[12px]"></i><% end %>
-               </button>
-               <div class="border-t border-gray-200 my-1"></div>
-               <% priority_options.each do |label, pval| %>
-                 <% opt_style = status_badge_style(priority_attr_def, pval) %>
-                 <button type="button"
-                         class="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-100 flex items-center gap-2 transition-colors <%= 'font-bold' if pval == priority_value %>"
-                         data-action="click->inline-status#select"
-                         data-value="<%= pval %>">
-                   <span class="inline-block w-3 h-3 rounded-full border border-stroke flex-shrink-0 <%= opt_style[:class] %>"
-                         <%= tag.attributes(style: opt_style[:style]) %>></span>
-                   <%= label %>
-                   <% if pval == priority_value %><i class="bi bi-check ml-auto text-[12px]"></i><% end %>
-                 </button>
-               <% end %>
-             </div>
-           </span>
-         <% elsif priority_value.present? %>
-           <span class="inline-flex items-center gap-1" title="<%= t('views.organisations.tickets.ticket_header_show.priority') %>">
-             <i class="bi bi-flag-fill text-[10px]"></i>
-             <%= priority_attr_def&.display_value(priority_value) || priority_value %>
-           </span>
-         <% end
        when 'tags'
          if ticket.tags.any? %>
            <span class="inline-flex items-center gap-1" title="<%= t('views.organisations.tickets.ticket_header_show.tags') %>">
@@ -277,89 +135,26 @@
            <i class="bi bi-clock-history text-[10px]"></i>
            <%= display_time_split(ticket.updated_at, area: :ticket_header, user: current_user) %>
          </span>
-       <% else
-         if column_key.start_with?('custom_')
-           attribute_name = column_key.gsub('custom_', '')
-           value = ticket.get_custom_attribute(attribute_name)
-           attr_def = ticket.attribute_definitions.find { |ad| ad.name == attribute_name }
-           display_mode = view_config.custom_field_display_mode(column_key)
+       <% when /\Acustom_/
+         name = column_key.delete_prefix('custom_')
+         field = ticket.attribute_definitions.find { |definition| definition.name == name }
+         next if field && !field.visible_for?(ticket)
 
-           if attr_def && attr_def.field_type == 'select' && policy(project).area_access?(:tickets, :write)
-             # Inline dropdown for select attributes
-             ca_options = attr_def.allowed_values.map { |v| [v['labels']&.dig(I18n.locale.to_s) || v['value'], v['value']] }
-             ca_label = attr_def.display_value(value) || value
-             ca_badge_style = (display_mode == 'colored' && value.present?) ? status_badge_style(attr_def, value) : {} %>
-             <span class="relative inline-flex items-center" data-controller="inline-status">
-               <%= form_with(
-                 url: update_kanban_attribute_organisation_project_ticket_path(current_organisation, project, ticket),
-                 method: :patch,
-                 data: { inline_status_target: "form", turbo_frame: "ticket_display_frame" }
-               ) do |f| %>
-                 <%= hidden_field_tag 'attribute_name', attribute_name %>
-                 <%= hidden_field_tag 'value', value, data: { inline_status_target: "hiddenField" } %>
-               <% end %>
-               <% ca_text = value.present? ? ca_label : '–' %>
-               <% if display_mode == 'text' %>
-                 <button type="button"
-                         class="text-sm text-cream-800 cursor-pointer hover:text-cream-900 hover:bg-cream-100 rounded px-1 -mx-1 transition-colors inline-flex items-center gap-1"
-                         data-action="click->inline-status#toggle"
-                         data-inline-status-target="badge"
-                         title="<%= attr_def.label_for %>">
-                   <i class="bi bi-tag-fill text-[9px]"></i>
-                   <%= ca_text %>
-                   <i class="bi bi-chevron-down text-[8px]"></i>
-                 </button>
-               <% else %>
-                 <% ca_rounded = ca_text.length > 12 ? 'rounded-lg' : 'rounded-full' %>
-                 <button type="button"
-                         class="px-2 py-0.5 <%= ca_rounded %> text-xs font-medium border border-stroke cursor-pointer hover:opacity-80 transition-opacity <%= ca_badge_style[:class] %>"
-                         <%= tag.attributes(style: ca_badge_style[:style]) %>
-                         data-action="click->inline-status#toggle"
-                         data-inline-status-target="badge"
-                         title="<%= attr_def.label_for %>">
-                   <i class="bi bi-tag-fill text-[9px]"></i>
-                   <%= ca_text %>
-                   <i class="bi bi-chevron-down text-[8px] ml-0.5"></i>
-                 </button>
-               <% end %>
-               <div class="hidden absolute left-0 top-full mt-1 w-48 bg-surface-raised border border-slate-200 rounded-lg shadow-md py-1 z-50"
-                    data-inline-status-target="menu">
-                 <div class="px-3 py-1.5 text-xs font-bold text-gray-500"><%= attr_def.label_for %></div>
-                 <div class="border-t border-gray-200 my-1"></div>
-                 <button type="button"
-                         class="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-100 flex items-center gap-2 transition-colors text-gray-400 <%= 'font-bold' if value.blank? %>"
-                         data-action="click->inline-status#select"
-                         data-value="">
-                   <span class="inline-block w-3 h-3 rounded-full border border-gray-300 flex-shrink-0"></span>
-                   <%= t('views.organisations.tickets.ticket_header_show.no_selection') %>
-                   <% if value.blank? %><i class="bi bi-check ml-auto text-[12px]"></i><% end %>
-                 </button>
-                 <div class="border-t border-gray-200 my-1"></div>
-                 <% ca_options.each do |opt_label, opt_value| %>
-                   <% opt_style = status_badge_style(attr_def, opt_value) %>
-                   <button type="button"
-                           class="w-full text-left px-3 py-1.5 text-xs hover:bg-gray-100 flex items-center gap-2 transition-colors <%= 'font-bold' if opt_value == value %>"
-                           data-action="click->inline-status#select"
-                           data-value="<%= opt_value %>">
-                     <span class="inline-block w-3 h-3 rounded-full border border-stroke flex-shrink-0 <%= opt_style[:class] %>"
-                           <%= tag.attributes(style: opt_style[:style]) %>></span>
-                     <%= opt_label %>
-                     <% if opt_value == value %><i class="bi bi-check ml-auto text-[12px]"></i><% end %>
-                   </button>
-                 <% end %>
-               </div>
-             </span>
-           <% elsif value.present?
-             label = attr_def ? attr_def.label_for : attribute_name.humanize
-             has_explicit_color = attr_def&.allowed_values&.find { |v| v['value'] == value }&.dig('color').present?
-             has_system_color = display_mode == 'colored' && (has_explicit_color || system_function_badge_color(ticket, attr_def, value).present?) %>
-             <span class="inline-flex items-center gap-1" title="<%= label %>">
-               <%# date fields bring their own calendar icon (see ticket_due_badge) — no generic gear %>
-               <% unless has_system_color || attr_def&.field_type == 'date' %><i class="bi bi-gear-fill text-[10px]"></i><% end %>
-               <%= render_custom_attribute_value(ticket, attribute_name, value, display_mode: display_mode, context: :header) %>
-             </span>
-           <% end
-         end
+         role = roles.key(field)
+         value = ticket.get_custom_attribute(name)
+         display_mode = view_config.custom_field_display_mode(column_key)
+         select = can_write && field&.field_type == 'select'
+         next if value.blank? && role != :status && !(select && view_config.own_header_columns?)
+
+         if select || (can_write && field&.field_type == 'date') %>
+           <%= render 'organisations/tickets/ticket_head_control',
+                      ticket: ticket, field: field, value: value, role: role, display_mode: display_mode,
+                      project: project, current_organisation: current_organisation %>
+         <% else %>
+           <span class="inline-flex items-center gap-1" title="<%= field ? field.label_for : name.humanize %>">
+             <%= ticket_head_text(ticket, field, value, role: role, display_mode: display_mode) %>
+           </span>
+         <% end
        end
      end %>
 
