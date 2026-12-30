@@ -7,4 +7,4 @@ git "https://github.com/rails/rails.git", branch: "main", glob: "{actionview,act
   gem "activesupport"
 end
 
-gem "yerba", "~> 0.8.1"
+gem "yerba", "~> 0.11.0"
