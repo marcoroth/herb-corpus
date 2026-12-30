@@ -1,0 +1,125 @@
+<%# locals: () -%>
+<% scope = "gestio.activities" %>
+<%= fields_for :record, @record do |fields| %>
+  <div>
+    <%= fields.label :kind_name, t("fields.kind_name", scope:), class: "mb-1 block font-bold" %>
+    <%= fields.select :kind_name, kinds_to_choose(@record), {}, class: "field", aria: { describedby: "kind-errors" } %>
+    <%= render "gestio/texts/errors", id: "kind-errors", messages: @record.errors[:kind_name] %>
+  </div>
+  <div class="grid gap-4 sm:grid-cols-2">
+    <%= render "gestio/activities/moment", fields:, name: :starts_at, required: true %>
+    <%= render "gestio/activities/moment", fields:, name: :ends_at, required: true %>
+  </div>
+  <% if (note = holiday_note(@record)) %>
+    <p class="text-sm"><%= note %></p>
+  <% end %>
+  <div>
+    <%= fields.label :venue_id, t("fields.venue", scope:), class: "mb-1 block font-bold" %>
+    <%= fields.collection_select :venue_id, Venue.in_order, :id, :name_ca, { include_blank: t("fields.no_venue", scope:) }, class: "field", aria: { describedby: "venue-errors" } %>
+    <%= render "gestio/texts/errors", id: "venue-errors", messages: @record.errors[:venue] %>
+  </div>
+  <div>
+    <%= fields.label :series_id, t("fields.series", scope:), class: "mb-1 block font-bold" %>
+    <%= fields.collection_select :series_id, Series.in_order, :id, :name, { include_blank: t("fields.no_series", scope:) }, class: "field", aria: { describedby: "series-errors" } %>
+    <%= render "gestio/texts/errors", id: "series-errors", messages: @record.errors[:series] %>
+  </div>
+  <% if @record.kind.in_terms? %>
+    <div>
+      <%= fields.label :term_id, t("fields.term", scope:), class: "mb-1 block font-bold" %>
+      <%= fields.collection_select :term_id, Term.newest_first, :id, :name, { include_blank: t("fields.no_term", scope:) }, class: "field", aria: { describedby: "term-errors term-help" } %>
+      <%= render "gestio/texts/errors", id: "term-errors", messages: @record.errors[:term] %>
+      <p id="term-help" class="mt-1 text-sm text-quiet"><%= t "help.term", scope: %></p>
+    </div>
+  <% end %>
+  <div class="grid gap-4 sm:grid-cols-2">
+    <% %i[responsible second_responsible].each do |name| %>
+      <div>
+        <%= fields.label :"#{name}_id", t("fields.#{name}", scope:), class: "mb-1 block font-bold" %>
+        <%= fields.collection_select :"#{name}_id", members_to_choose(@record.public_send(name)), :id, :name, { include_blank: t("fields.nobody", scope:) }, class: "field" %>
+      </div>
+    <% end %>
+  </div>
+
+  <% if @record.kind.sign_up != :never %>
+    <fieldset class="flex flex-col gap-4 border border-line p-4">
+      <legend class="px-1 font-bold"><%= t "fields.sign_up", scope: %></legend>
+      <% if (missing = missing_for_sign_up(@record)).any? %>
+        <p id="missing" class="border-l-4 border-yellow bg-line px-4 py-3"><%= t "missing.intro", scope: %> <%= safe_join missing, ", " %>.</p>
+      <% end %>
+      <label class="flex items-start gap-2"><%= fields.check_box :needs_sign_up, class: "mt-0.5 size-5 shrink-0" %> <%= t "fields.needs_sign_up", scope: %></label>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <%= render "gestio/activities/moment", fields:, name: :sign_up_opens_at %>
+        <%= render "gestio/activities/moment", fields:, name: :sign_up_closes_at %>
+      </div>
+      <div>
+        <%= fields.label :places, t("fields.places", scope:), class: "mb-1 block font-bold" %>
+        <%= fields.number_field :places, min: 1, class: "field sm:max-w-40", aria: { describedby: "places-errors places-help" } %>
+        <%= render "gestio/texts/errors", id: "places-errors", messages: @record.errors[:places] %>
+        <p id="places-help" class="mt-1 text-sm text-quiet"><%= t "help.places", scope: %></p>
+      </div>
+      <% if @record.kind.course? %>
+        <div>
+          <%= fields.label :fewest, t("fields.fewest", scope:), class: "mb-1 block font-bold" %>
+          <%= fields.number_field :fewest, min: 1, class: "field sm:max-w-40", aria: { describedby: "fewest-errors fewest-help" } %>
+          <%= render "gestio/texts/errors", id: "fewest-errors", messages: @record.errors[:fewest] %>
+          <p id="fewest-help" class="mt-1 text-sm text-quiet"><%= t "help.fewest", scope: %></p>
+        </div>
+      <% end %>
+      <div>
+        <div class="grid gap-4 sm:grid-cols-3">
+          <% %i[most_adults most_minors most_infants].each do |name| %>
+            <div>
+              <%= fields.label name, t(name, scope: "gestio.activities.fields"), class: "mb-1 block font-bold" %>
+              <%= fields.number_field name, min: 0, class: "field", aria: { describedby: "#{name}-errors most-help" } %>
+              <%= render "gestio/texts/errors", id: "#{name}-errors", messages: @record.errors[name] %>
+            </div>
+          <% end %>
+        </div>
+        <p id="most-help" class="mt-1 text-sm text-quiet"><%= t "help.most", scope: %></p>
+      </div>
+      <%= render "gestio/activities/choices", fields:, name: :bands_without_place, choices: Rate::AGE_BANDS.to_h { [it, t(it, scope: "public.activities.rates")] } %>
+      <%= render "gestio/activities/choices", fields:, name: :asks, choices: t("asks", scope:) %>
+    </fieldset>
+  <% end %>
+
+  <%# Prices that the new kind cannot have stay in sight, to be emptied. %>
+  <% if @record.kind.payment? || @record.rates.load.any? %>
+    <fieldset class="flex flex-col gap-4 border border-line p-4">
+      <legend class="px-1 font-bold"><%= t "fields.rates", scope: %></legend>
+      <p class="text-sm text-quiet"><%= t "help.prices", scope: %></p>
+      <%= render "gestio/texts/errors", id: "rates-errors", messages: @record.errors[:rates] %>
+      <%= fields.fields_for :rates, rates_to_fill_in(@record) do |rate| %>
+        <%= rate.hidden_field :category %>
+        <% if rate.object.product? %>
+          <div class="grid gap-3 border-t border-line pt-4 sm:grid-cols-2">
+            <% %i[name_ca name_ja price stock].each do |name| %>
+              <div>
+                <%= rate.label name, t("fields.product.#{name}", scope:), class: "mb-1 block font-bold" %>
+                <% if name.in? %i[name_ca name_ja] %>
+                  <%= rate.text_field name, maxlength: 100, autocomplete: "off", lang: name.to_s.last(2), class: "field" %>
+                <% else %>
+                  <%= rate.number_field name, min: 0, class: "field" %>
+                <% end %>
+                <%= render "gestio/texts/errors", id: rate.field_id(name, :errors), messages: rate.object.errors[name] %>
+              </div>
+            <% end %>
+          </div>
+        <% else %>
+          <div class="flex items-center gap-3">
+            <%= rate.label :price, t(rate.object.category, scope: "public.activities.rates"), class: "w-32 font-bold" %>
+            <%= rate.number_field :price, min: 0, class: "field max-w-40" %> ¥
+            <%= render "gestio/texts/errors", id: rate.field_id(:price, :errors), messages: rate.object.errors[:price] + rate.object.errors[:category] %>
+          </div>
+        <% end %>
+      <% end %>
+      <div id="pay_later"><%= render "gestio/activities/choices", fields:, name: :pay_later, choices: t("ways_to_pay", scope:) %></div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <%= render "gestio/activities/moment", fields:, name: :pay_until %>
+        <%= render "gestio/activities/moment", fields:, name: :refund_until %>
+      </div>
+    </fieldset>
+  <% end %>
+
+  <%= photo_picker fields, :poster_id, label: t("fields.poster", scope:), multiple: false if @record.has_page? %>
+  <%= render "gestio/texts/errors", id: "poster-errors", messages: @record.errors[:poster_id] %>
+<% end %>

@@ -1,0 +1,148 @@
+<% content_for :title, @contact.label %>
+
+<p class="mb-6"><%= link_to t("gestio.contacts.back"), gestio_contacts_path, class: "underline" %></p>
+
+<% if @contact.asked_to_leave_at %>
+  <p id="asked-to-leave" class="mb-6 border-l-4 border-yellow bg-line px-4 py-3"><%= t ".asked_to_leave", day: l(@contact.asked_to_leave_at.to_date, format: :long) %></p>
+<% end %>
+<dl class="mb-4 grid gap-x-6 gap-y-2 sm:grid-cols-[max-content_1fr]">
+  <% { email_address: @contact.email_address, phone: @contact.phone, language: @contact.language&.then { language_name it }, roles: @contact.kinds.to_sentence(locale: :ca).presence }.each do |name, value| %>
+    <dt class="font-bold"><%= Contact.human_attribute_name name %></dt>
+    <dd class="wrap-anywhere"><%= value || t(".unknown") %></dd>
+  <% end %>
+</dl>
+<%= link_to t(".edit"), edit_gestio_contact_path(@contact), class: "button-quiet inline-block" %>
+
+<section class="mt-10">
+  <h2 class="mb-4 text-xl font-bold"><%= t ".addresses" %></h2>
+  <% if @contact.other_identities.any? %>
+    <ul class="mb-4 divide-y divide-line border border-line sm:max-w-xl">
+      <% @contact.other_identities.each do |identity| %>
+        <li id="<%= dom_id identity %>" class="flex items-center justify-between gap-4 px-4 py-2">
+          <span class="wrap-anywhere"><%= identity.email_address %></span>
+          <%= gestio_button_to t(".remove"), gestio_contact_address_path(@contact, identity), method: :delete, form: { data: { turbo_confirm: t(".confirm_address_removal", address: identity.email_address) } } %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+  <%= form_with url: gestio_contact_addresses_path(@contact), class: "flex flex-wrap items-end gap-2" do |form| %>
+    <div>
+      <%= form.label :email_address, t(".other_address"), class: "mb-1 block font-bold" %>
+      <%= form.email_field :email_address, required: true, autocomplete: "off", class: "field" %>
+    </div>
+    <%= form.submit t(".add_address"), class: "button-quiet" %>
+  <% end %>
+</section>
+
+<section class="mt-10">
+  <h2 class="mb-4 text-xl font-bold"><%= t ".family" %></h2>
+  <% if @contact.family %>
+    <p class="mb-4"><%= t ".children", count: @contact.family.children.count %></p>
+    <% if @contact.family_messages_stopped_at %>
+      <p class="mb-4"><%= t ".no_family_messages", day: l(@contact.family_messages_stopped_at.to_date, format: :long) %></p>
+    <% end %>
+    <%= link_to t(".open_family"), gestio_family_path(@contact.family), class: "button-quiet inline-block" %>
+  <% else %>
+    <p class="mb-4"><%= t ".family_help" %></p>
+    <%= gestio_button_to t(".start_family"), gestio_contact_family_path(@contact) %>
+  <% end %>
+</section>
+
+<section id="conversations" class="mt-10">
+  <h2 class="mb-4 text-xl font-bold"><%= t ".conversations" %></h2>
+  <% conversations = Conversation.of(@contact).for_list.order(last_message_at: :desc, id: :desc).to_a %>
+  <% if conversations.any? %>
+    <%= render "gestio/conversations/list", conversations:, show_member: true %>
+  <% else %>
+    <p><%= t ".no_conversations" %></p>
+  <% end %>
+</section>
+
+<section id="purchases" class="mt-10">
+  <h2 class="mb-4 text-xl font-bold"><%= t ".purchases" %></h2>
+  <% purchases = Contact::Purchase.of(@contact) %>
+  <% if purchases.empty? %>
+    <p><%= t ".no_purchases" %></p>
+  <% else %>
+    <ul class="divide-y divide-line border border-line">
+      <% purchases.each do |purchase| %>
+        <li id="<%= dom_id purchase.record %>" class="flex justify-between gap-4 px-4 py-3">
+          <div class="min-w-0">
+            <h3 class="font-bold wrap-anywhere"><%= purchase.activity ? link_to(purchase.name_for_board, gestio_activity_text_path(purchase.activity, purchase.activity.language_written), class: "underline") : purchase.name_for_board %></h3>
+            <p class="text-sm text-quiet"><%= [l(purchase.at.to_date, format: :long), (t(".purchase_cancelled") if purchase.cancelled?)].compact.join(" · ") %></p>
+            <% if purchase.returned.positive? %>
+              <p class="text-sm"><%= t ".purchase_returned", amount: yens(purchase.returned) %></p>
+            <% end %>
+          </div>
+          <p class="shrink-0 font-bold"><%= if purchase.paid.positive? then yens(purchase.paid) elsif purchase.unpaid? then t(".purchase_waiting") elsif !purchase.cancelled? then t(".without_cost") end %></p>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>
+
+<section id="photos" class="mt-10">
+  <h2 class="mb-4 text-xl font-bold"><%= t ".photos" %></h2>
+  <% refusals = @contact.all_photo_refusals.includes(:lifted_by).newest_first.to_a %>
+  <p class="mb-4"><%= t(refusals.any?(&:standing?) ? ".refuses_photos" : ".no_refusal") %></p>
+  <% if refusals.any? %>
+    <%= render "gestio/photo_refusals/list", refusals:, contact: @contact %>
+  <% end %>
+  <% if refusals.none?(&:standing?) %>
+    <%= gestio_button_to t(".refuse_photos"), gestio_photo_refusals_path,
+          params: { photo_refusal: { contact_id: @contact.id, name: @contact.label, email_address: @contact.email_address } }, form_class: "mt-4" %>
+  <% end %>
+</section>
+
+<section id="consents" class="mt-10">
+  <h2 class="mb-4 text-xl font-bold"><%= t ".consents" %></h2>
+  <% consents = @contact.consents.includes(:sentence, edition: :owner, policy_edition: :owner).newest_first.to_a %>
+  <% if consents.empty? %>
+    <p><%= t ".no_consents" %></p>
+  <% else %>
+    <ul class="divide-y divide-line border border-line">
+      <% consents.each do |consent| %>
+        <li id="<%= dom_id consent %>" class="px-4 py-3">
+          <h3 class="font-bold"><%= consent.sentence.label %></h3>
+          <p class="text-sm text-quiet"><%= t(consent.current? ? ".accepted" : ".accepted_before", time: l(consent.created_at, format: :long)) %></p>
+          <% unless consent.proven? %>
+            <p class="text-sm text-quiet"><%= t ".typed_address" %></p>
+          <% end %>
+          <ul class="mt-1 text-sm">
+            <% [consent.edition, consent.policy_edition].compact.each do |edition| %>
+              <li><%= link_to t(".text_read", name: edition.owner.label, language: language_name(edition.language)), gestio_legal_text_text_edition_path(edition.owner, text_language: edition.language, id: edition), class: "underline" %></li>
+            <% end %>
+          </ul>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>
+
+<section id="newsletter" class="mt-10">
+  <h2 class="mb-4 text-xl font-bold"><%= t ".newsletter" %></h2>
+  <% subscriptions = @contact.subscriptions.newest_first.to_a %>
+  <% if subscriptions.empty? %>
+    <p><%= t ".no_subscriptions" %></p>
+  <% else %>
+    <ul class="divide-y divide-line border border-line">
+      <% subscriptions.each do |subscription| %>
+        <li id="<%= dom_id subscription %>" class="px-4 py-3">
+          <h3 class="font-bold"><%= Subscription.name_of subscription.subject, locale: :ca %></h3>
+          <p class="text-sm text-quiet"><%= t subscription.source, scope: "gestio.subscriptions.sources", time: l(subscription.created_at, format: :long) %></p>
+          <% unless subscription.current? %>
+            <p class="text-sm"><%= t subscription.left_because, scope: "gestio.subscriptions.left", time: l(subscription.left_at, format: :long) %></p>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+    <% if subscriptions.any?(&:current?) %>
+      <%= gestio_button_to t(".leave_newsletter"), gestio_contact_subscription_path(@contact), method: :delete, form_class: "mt-4", form: { data: { turbo_confirm: t(".confirm_leaving_newsletter", name: @contact.label) } } %>
+    <% end %>
+  <% end %>
+</section>
+
+<div class="mt-12 flex flex-wrap gap-2 border-t border-line pt-6">
+  <%= link_to t(".join"), new_gestio_contact_merge_path(@contact), class: "button-quiet" %>
+  <%= gestio_button_to t(".delete"), gestio_contact_path(@contact), method: :delete, params: { with_family: @contact.last_of_family? || nil }.compact, form: { data: { turbo_confirm: t(@contact.last_of_family? ? ".confirm_deletion_with_family" : ".confirm_deletion", name: @contact.label) } } %>
+</div>

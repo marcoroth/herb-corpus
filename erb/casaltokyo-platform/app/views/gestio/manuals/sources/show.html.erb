@@ -1,0 +1,74 @@
+<% content_for :title, source_name(@source) %>
+<% stage = @source.stage %>
+
+<p class="mb-6"><%= link_to t(".back", name: @manual.name), gestio_manual_path(@manual), class: "underline" %></p>
+
+<div id="source" data-stage="<%= stage %>">
+  <% case stage %>
+  <% when "reading", "asking" %>
+    <p class="border-l-4 border-yellow bg-line px-4 py-3" data-controller="wait" data-wait-url-value="<%= gestio_manual_source_stage_path(@manual, @source) %>"><%= t ".#{stage}" %></p>
+  <% when "failed" %>
+    <p class="mb-4 border-l-4 border-yellow bg-line px-4 py-3 wrap-anywhere"><%= t ".failed" %> <%= @source.incidents.unsolved.first&.reason %></p>
+    <p class="mb-4 wrap-anywhere"><%= t "gestio.manuals.sources.start.share", account: google_account %></p>
+    <%= button_to t(".try_again"), gestio_manual_source_attempt_path(@manual, @source), class: "button" %>
+  <% when "tabs" %>
+    <h2 class="mb-1 text-xl font-bold"><%= t ".tabs" %></h2>
+    <p class="mb-3"><%= t ".tabs_help" %></p>
+    <%= form_with url: gestio_manual_source_selection_path(@manual, @source) do |form| %>
+      <ul class="mb-4">
+        <% @source.tabs.each do |tab| %>
+          <li><label class="flex items-start gap-3 py-1"><%= check_box_tag "tabs[]", tab["id"], false, id: nil, autocomplete: "off", class: "mt-0.5 size-5 shrink-0" %> <span class="min-w-0 wrap-anywhere"><%= tab["title"] %><%= " (#{t ".hidden"})" if tab["hidden"] %></span></label></li>
+        <% end %>
+      </ul>
+      <%= form.submit t(".read"), class: "button" %>
+    <% end %>
+  <% when "text" %>
+    <% if @source.asked&.failed? %>
+      <p class="mb-4 border-l-4 border-yellow bg-line px-4 py-3"><%= t ".not_answered" %> <%= @source.asked.incidents.unsolved.first&.reason %></p>
+    <% end %>
+    <%= form_with model: @source, url: gestio_manual_source_question_path(@manual, @source), method: :post, class: "flex flex-col gap-3" do |form| %>
+      <h2 class="text-xl font-bold"><%= form.label :text, t(".text") %></h2>
+      <p id="text-help"><%= t ".text_help" %></p>
+      <%= form.text_area :text, rows: 20, class: "field w-full", aria: { describedby: "text-help text-errors" } %>
+      <%= render "gestio/texts/errors", id: "text-errors", messages: @source.errors[:text] %>
+      <%= form.submit t(".send"), class: "button self-start" %>
+    <% end %>
+  <% when "answered" %>
+    <% contents = @source.contents %>
+    <h2 class="mb-1 text-xl font-bold"><%= t ".draft" %></h2>
+    <p class="mb-3"><%= t ".draft_help" %></p>
+    <% if contents.pieces.empty? && contents.notes.nil? %>
+      <p class="mb-4 font-bold"><%= t ".nothing" %></p>
+    <% else %>
+      <%= form_with url: gestio_manual_source_acceptance_path(@manual, @source) do |form| %>
+        <% if contents.notes %>
+          <h3 class="mb-1 font-bold"><%= t "gestio.manuals.fields.notes" %></h3>
+          <label class="mb-6 flex items-start gap-3 py-1"><%= check_box_tag "pieces[]", "notes", true, id: nil, class: "mt-0.5 size-5 shrink-0" %> <span class="min-w-0 whitespace-pre-line wrap-anywhere"><%= contents.notes %></span></label>
+        <% end %>
+        <% contents.pieces.group_by { |_, piece| piece.model_name.plural }.each do |kind, pieces| %>
+          <h3 class="mb-1 font-bold"><%= t "gestio.#{kind}.title" %></h3>
+          <ul class="mb-6">
+            <% pieces.each do |name, piece| %>
+              <li>
+                <% if contents.new?(piece) %>
+                  <label class="flex items-start gap-3 py-1"><%= check_box_tag "pieces[]", name, true, id: nil, class: "mt-0.5 size-5 shrink-0" %> <span class="min-w-0 wrap-anywhere"><span class="block"><%= drafted_in_words piece %></span><span class="block text-sm whitespace-pre-line empty:hidden"><%= what_else_it_says piece %></span></span></label>
+                <% else %>
+                  <p class="py-1 pl-8 text-muted wrap-anywhere"><%= drafted_in_words piece %> (<%= t ".there" %>)</p>
+                <% end %>
+              </li>
+            <% end %>
+          </ul>
+        <% end %>
+        <%= form.submit t(".accept"), class: "button" %>
+      <% end %>
+    <% end %>
+    <details class="mt-8">
+      <summary class="cursor-pointer font-bold underline"><%= t ".sent" %></summary>
+      <p class="mt-3 text-sm whitespace-pre-line wrap-anywhere"><%= @source.text %></p>
+    </details>
+  <% end %>
+</div>
+
+<div class="mt-12 border-t border-line pt-6">
+  <%= gestio_button_to t(".delete"), gestio_manual_source_path(@manual, @source), method: :delete, form: { data: { turbo_confirm: t(".confirm_deletion") } } %>
+</div>

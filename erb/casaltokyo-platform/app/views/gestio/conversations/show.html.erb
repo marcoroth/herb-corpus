@@ -1,0 +1,90 @@
+<% content_for :title, @conversation.writer %>
+<% responsible = @conversation.responsible %>
+
+<p class="mb-4"><%= link_to t(".back"), gestio_conversations_path, class: "underline" %></p>
+
+<p class="wrap-anywhere">
+  <%= @conversation.email_address %>
+  <% if @conversation.contact %>
+    · <%= link_to t(".contact"), gestio_contact_path(@conversation.contact), class: "underline" %>
+    <% if @conversation.contact.email_address %>
+      · <%= link_to t(".lesson_pack"), new_gestio_lesson_pack_path(contact_id: @conversation.contact), class: "underline" %>
+    <% end %>
+  <% end %>
+</p>
+<% if @conversation.language %>
+  <p class="text-sm text-quiet"><%= t ".language", language: language_name(@conversation.language) %></p>
+<% end %>
+<% if @conversation.subject %>
+  <p class="mt-4 font-bold wrap-anywhere"><%= @conversation.subject %></p>
+<% end %>
+
+<div id="reading" class="mt-4"><%= render "gestio/conversations/reading", late: false %></div>
+
+<ol id="messages" class="my-6 space-y-4">
+  <%= render partial: "gestio/conversations/message", collection: @conversation.messages %>
+</ol>
+
+<% if @conversation.announcement %>
+  <%= render "gestio/announcements/proposal", announcement: @conversation.announcement %>
+<% end %>
+
+<% if @conversation.waiting? %>
+  <div id="responsible" class="mb-6 flex flex-wrap items-end gap-3 border-t border-line pt-6">
+    <% if responsible == Current.member %>
+      <p class="w-full font-bold"><%= t ".yours" %></p>
+    <% else %>
+      <p class="w-full"><%= responsible ? t(".of", name: responsible.name) : t(".of_nobody") %></p>
+      <%= gestio_button_to t(".take"), gestio_conversation_responsibility_path(@conversation), method: :patch, params: { member_id: Current.member.id } %>
+    <% end %>
+    <details>
+      <summary class="cursor-pointer py-2 underline"><%= t ".give" %></summary>
+      <%= form_with url: gestio_conversation_responsibility_path(@conversation), method: :patch, class: "mt-2 flex items-end gap-2" do |form| %>
+        <div>
+          <%= form.label :member_id, t(".to_whom"), class: "mb-1 block font-bold" %>
+          <%= form.collection_select :member_id, Member.current.where.not(id: responsible).order(:name), :id, :name, {}, class: "field" %>
+        </div>
+        <%= form.submit t(".give_it"), class: "button-quiet" %>
+      <% end %>
+    </details>
+  </div>
+<% else %>
+  <div class="mb-6 border-t border-line pt-6">
+    <% if (settlement = settlement_in_words(@conversation)) %>
+      <p class="mb-3"><%= settlement %></p>
+    <% end %>
+    <%= gestio_button_to t(".reopen"), gestio_conversation_settlement_path(@conversation), method: :delete %>
+  </div>
+<% end %>
+
+<%= form_with url: gestio_conversation_answer_path(@conversation), scope: :message, class: "flex flex-col gap-3" do |form| %>
+  <%= hidden_field_tag :seen, @conversation.mark, id: nil, autocomplete: "off" %>
+  <%= hidden_field_tag :reading, params[:reading] || @conversation.reading.id, id: nil, autocomplete: "off" if @draft || params[:reading] %>
+  <%= form.label :body, t(@conversation.waiting? ? ".answer" : ".write_again"), class: "text-xl font-bold" %>
+  <% if @draft && @typed.nil? %>
+    <div id="draft" class="border-l-4 border-yellow bg-line px-4 py-3">
+      <p><%= t ".draft" %> <%= link_to t(".blank"), gestio_conversation_path(@conversation, blank: 1), class: "underline" %></p>
+      <% if (catalan = @conversation.reading.draft_in_catalan) %>
+        <details>
+          <summary class="cursor-pointer py-2 underline"><%= t ".in_catalan" %></summary>
+          <p class="whitespace-pre-wrap wrap-anywhere"><%= catalan %></p>
+        </details>
+      <% end %>
+    </div>
+  <% end %>
+  <%= form.text_area :body, value: @typed || @draft, required: true, rows: 8, maxlength: Message::LONGEST_ANSWER, class: "field" %>
+  <p class="text-sm text-quiet"><%= t ".answer_help" %></p>
+  <%= form.submit t(".send"), class: "button", data: { turbo_submits_with: t(".sending") } %>
+<% end %>
+
+<% if @conversation.waiting? %>
+  <div id="settle" class="mt-8 flex flex-wrap gap-2">
+    <% Conversation::WAYS_TO_SETTLE.each do |way| %>
+      <%= gestio_button_to t(way, scope: "gestio.conversations.show.settle"), gestio_conversation_settlement_path(@conversation), params: { as: way, seen: @conversation.mark } %>
+    <% end %>
+  </div>
+<% end %>
+
+<div class="mt-12 border-t border-line pt-6">
+  <%= gestio_button_to t(".delete"), gestio_conversation_path(@conversation), method: :delete, form: { data: { turbo_confirm: t(".confirm_deletion") } } %>
+</div>

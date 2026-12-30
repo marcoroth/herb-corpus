@@ -1,0 +1,97 @@
+<% content_for :title, notice_name(@notice) %>
+<% activity = @notice.activity %>
+<% name = activity ? record_name(activity) : @notice.term.name(:ca) %>
+<p class="mb-6"><%= link_to t(@notice.calendar? ? ".back_to_term" : ".back", name:), notices_of(@notice.about), class: "underline" %></p>
+
+<% unless @notice.decided? %>
+  <% texts = activity&.manual&.mail_texts&.in_order.to_a %>
+  <section id="words" class="mb-10 max-w-2xl">
+    <h2 class="text-xl font-bold"><%= t @notice.message? ? ".message" : ".words" %></h2>
+    <% unless @notice.message? %><p class="mt-1 text-sm text-quiet"><%= t ".words_help" %></p><% end %>
+    <% if texts.any? %>
+      <p class="mt-3 text-sm"><%= t ".from_manual" %></p>
+      <ul class="mt-1 flex flex-wrap gap-2">
+        <% texts.each do |text| %>
+          <li><%= link_to text.name, gestio_guest_notice_path(@notice, mail_text: text), class: "button-quiet" %></li>
+        <% end %>
+      </ul>
+    <% end %>
+    <%= form_with model: @notice, url: gestio_guest_notice_path(@notice), class: "mt-4 flex flex-col gap-4" do |form| %>
+      <%= render "gestio/guest_notices/fields", form:, mail_text: @mail_text %>
+      <%= render "gestio/settings/guard", record: @notice, save: t(".save") %>
+      <%= form.submit t(".save"), class: "button-quiet self-start" %>
+    <% end %>
+  </section>
+<% end %>
+
+<%# What is in the form and not saved would not be in the mail. %>
+<% unless @mail_text || @notice.changed? %>
+  <% if @notice.to_families? %>
+    <section id="families" class="mb-10">
+      <h2 class="text-xl font-bold"><%= t ".families" %></h2>
+      <p class="mt-1 mb-3 text-sm text-quiet"><%= t @notice.to_families_alone? ? ".families_help" : ".families_help_change" %></p>
+      <div class="grid gap-4 md:grid-cols-2">
+        <% Edition::LANGUAGES.each do |language| %>
+          <div class="flex min-w-0 flex-col items-start gap-2" data-controller="clipboard">
+            <%= text_area_tag nil, text_to_paste(@notice, language), id: nil, readonly: true, rows: 12, lang: language, class: "field field-sizing-content max-h-[70vh]",
+                  aria: { label: t(".to_paste", language: language_name(language)) }, data: { clipboard_target: "source" } %>
+            <button type="button" hidden class="button-quiet" data-clipboard-target="button" data-action="clipboard#copy"><%= t ".copy", language: language_name(language) %></button>
+            <span role="status" class="text-sm" data-clipboard-target="done"></span>
+            <template data-clipboard-target="words"><%= t ".copied" %></template>
+          </div>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+
+  <% unless @notice.to_families_alone? %>
+  <section id="mail" class="mb-10">
+    <h2 class="text-xl font-bold"><%= t ".mail" %></h2>
+    <p class="mt-1 mb-3 text-sm text-quiet"><%= t @notice.reminder? ? ".mail_help_reminder" : ".mail_help" %></p>
+    <% money = @notice.with_address.any? { @notice.money_goes_back? it } %>
+    <div class="grid gap-4 md:grid-cols-2">
+      <% Edition::LANGUAGES.each do |language| %>
+        <div lang="<%= language %>" class="border border-line p-4 wrap-anywhere">
+          <% I18n.with_locale(language) do %>
+            <p class="mb-3 border-b border-line pb-2 text-sm"><%= t @notice.kind, scope: "guest_mailer.subjects", activity: name_of_activity(activity) %></p>
+            <%= render "guest_mailer/words", notice: @notice, money: %>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  </section>
+  <% end %>
+
+  <section id="sending" class="border-l-4 border-yellow bg-line px-5 py-4">
+    <h2 class="text-xl font-bold"><%= t ".sending" %></h2>
+    <% if @notice.decided? %>
+      <p class="mt-1"><%= notice_state @notice %></p>
+      <%= render "gestio/mailings/results", deliveries: @notice.deliveries if @notice.deliveries.any? %>
+    <% else %>
+      <% reached, obstacles = @notice.reached_now.size, @notice.obstacles %>
+      <p class="mt-1"><%= t ".would_get", count: @notice.with_address.size %></p>
+      <% unless PostmarkGateway.reaches_everybody? %>
+        <p class="mt-3"><%= t ".limited", count: reached, part: Part[:mail_to_everybody].label %></p>
+      <% end %>
+      <% if obstacles.any? %>
+        <ul id="obstacles" class="mt-3 list-disc pl-6 font-bold">
+          <% obstacles.each do |obstacle| %><li><%= t obstacle, scope: "gestio.guest_notices.obstacles" %></li><% end %>
+        </ul>
+      <% end %>
+      <div class="mt-4 flex flex-wrap gap-2">
+        <% if obstacles.empty? %>
+          <%= button_to t(".send", count: reached), gestio_guest_notice_sending_path(@notice), params: { seen: @notice.sending_mark }, class: "button", form: { data: { turbo_confirm: t(".confirm", count: reached) } } %>
+        <% end %>
+        <%= gestio_button_to t(".dismiss"), gestio_guest_notice_path(@notice), method: :delete, form: { data: { turbo_confirm: t(".confirm_dismissing") } } %>
+      </div>
+    <% end %>
+    <% if (others = @notice.without_address.to_a).any? && !@notice.dismissed? %>
+      <h3 class="mt-4 font-bold"><%= t ".without_address" %></h3>
+      <ul id="without-address" class="list-disc pl-6">
+        <% others.each do |booking| %>
+          <li class="wrap-anywhere"><%= [booking_name(booking), booking.phone].compact.join(", ") %></li>
+        <% end %>
+      </ul>
+    <% end %>
+  </section>
+<% end %>

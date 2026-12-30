@@ -1,0 +1,75 @@
+<% content_for :title, t(".title", line: t(@line.name, scope: "gestio.expenses.lines"), year: @grant_year.name) %>
+<% content_for :width, "max-w-5xl" %>
+<p class="mb-6"><%= link_to t(".back"), gestio_grant_report_path(any: @grant_year.starts_on.year), class: "underline" %></p>
+
+<% if @report.rate.nil? %>
+  <p role="note" class="border-l-4 border-yellow bg-line px-4 py-3"><%= t ".no_rate" %></p>
+<% else %>
+  <div class="max-w-xl"><%= render "gestio/grant_reports/progress", line: @line, rate: @report.rate %></div>
+
+  <% if @line.expenses.any? %>
+    <% warnings = Expense::Warnings.of(@line.expenses) %>
+    <% if @line.charged_too_much&.positive? %>
+      <p id="charged-too-much" role="note" class="mt-6 border-l-4 border-red bg-line px-4 py-3"><%= t ".charged_too_much", charged: euros(@line.charged), granted: euros(@line.progress.granted), excess: euros(@line.charged_too_much) %></p>
+    <% end %>
+    <% to_look_at = @line.expenses.select { @line.rows.lacking[it] || warnings[it].any? } %>
+    <% if to_look_at.any? %>
+      <section id="to-look-at" class="mt-10">
+        <h2 class="mb-1 text-xl font-bold"><%= t ".to_look_at" %></h2>
+        <p class="mb-3 text-sm text-quiet"><%= t ".to_look_at_help" %></p>
+        <ul class="divide-y divide-line border border-line">
+          <% to_look_at.each do |expense| %>
+            <li id="<%= dom_id expense %>" class="px-4 py-3">
+              <%= link_to expense_name(expense), edit_gestio_expense_path(expense), class: "font-bold underline wrap-anywhere" %> · <%= l expense.issued_on, format: :short %> · <%= yens expense.total %>
+              <ul class="list-disc pl-5 text-sm">
+                <% @line.rows.lacking[expense]&.each do |lack| %><li><%= t lack, scope: "gestio.grant_reports.lacking" %></li><% end %>
+                <% warnings[expense].each do |warning| %><li><%= warning_text warning %></li><% end %>
+              </ul>
+            </li>
+          <% end %>
+        </ul>
+      </section>
+    <% end %>
+
+    <section id="rows" class="mt-10">
+      <h2 class="mb-1 text-xl font-bold"><%= t ".rows" %></h2>
+      <ol class="mb-4 list-decimal pl-5 text-sm"><% t(".rows_help").each do |step| %><li><%= step %></li><% end %></ol>
+      <div class="space-y-6">
+        <% @line.rows.blocks.each do |columns, text| %>
+          <%= render "gestio/accounts/copy", id: "columns-#{columns}", label: t(".columns", columns:), text:, wide: true, rows: [@line.expenses.size + 1, 12].min %>
+        <% end %>
+      </div>
+      <p id="totals" class="mt-4 font-bold"><%= t ".totals", count: @line.expenses.size, spent: euros(@line.spent), charged: euros(@line.charged) %></p>
+    </section>
+
+    <% tables = { ".concepts" => [%w[.spent .charged], @line.concepts.map { [it.name || t(".no_concept"), it.spent, it.charged] }],
+         ".by_activity" => [%w[.spent .participants .others], @line.settlements.map { [settlement_name(it), it.spent, it.participants, it.others] }] } %>
+    <% tables.each do |title, (heads, rows)| %>
+      <table id="<%= title.delete_prefix(".").dasherize %>" class="mt-10 w-full text-left text-sm sm:text-base">
+        <caption class="mb-2 text-left text-xl font-bold"><%= t title %></caption>
+        <thead>
+          <tr class="border-b border-quiet">
+            <th scope="col" class="py-2 pr-3"><span class="sr-only"><%= t title %></span></th>
+            <% heads.each do |head| %><th scope="col" class="py-2 pr-3 text-right last:pr-0"><%= t head %></th><% end %>
+          </tr>
+        </thead>
+        <tbody>
+          <% rows.each do |name, *amounts| %>
+            <tr class="border-b border-line">
+              <th scope="row" class="py-2 pr-3 font-normal wrap-break-word"><%= name %></th>
+              <% amounts.each do |amount| %><td class="py-2 pr-3 text-right whitespace-nowrap last:pr-0"><%= euros amount %></td><% end %>
+            </tr>
+          <% end %>
+        </tbody>
+        <tfoot>
+          <tr class="font-bold">
+            <th scope="row" class="py-2 pr-3"><%= t ".total" %></th>
+            <% rows.map { it.drop(1) }.transpose.each do |column| %><td class="py-2 pr-3 text-right whitespace-nowrap last:pr-0"><%= euros column.sum %></td><% end %>
+          </tr>
+        </tfoot>
+      </table>
+    <% end %>
+  <% else %>
+    <p class="mt-6"><%= t ".none" %></p>
+  <% end %>
+<% end %>

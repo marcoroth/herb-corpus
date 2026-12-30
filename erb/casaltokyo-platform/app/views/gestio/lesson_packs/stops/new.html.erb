@@ -1,0 +1,41 @@
+<% content_for :title, t(".title") %>
+
+<p class="font-bold wrap-anywhere"><%= pupil_label(@pack) %></p>
+<p class="mb-6 text-quiet wrap-anywhere"><%= @pack.name_ca %> · <%= yens @pack.price %> · <%= t "lesson_packs.left", count: @pack.left, total: @pack.lesson_count %></p>
+
+<% if @pack.paid_before_platform? %>
+  <p id="paid-before" class="mb-6 font-bold"><%= t ".paid_before" %></p>
+<% elsif @pack.last_payment.returned_by_member? %>
+  <p class="mb-6 font-bold"><%= t ".given_back_before", amount: yens(@pack.last_payment.refunded) %></p>
+<% end %>
+
+<%= form_with url: gestio_lesson_pack_stop_path(@pack), scope: :stop, class: "flex flex-col gap-5 sm:max-w-md", data: { turbo_confirm: t(@pack.paid_before_platform? ? ".confirm_by_hand" : ".confirm") } do |form| %>
+  <%= render "gestio/texts/errors", id: "stop-errors", messages: @pack.errors.full_messages %>
+  <%= hidden_field_tag :seen, @pack.mark_to_stop, id: nil %>
+  <fieldset>
+    <legend class="mb-1 font-bold"><%= t ".because" %></legend>
+    <% LessonPack::Stopping::REASONS.each_key do |reason| %>
+      <label class="flex items-start gap-3 py-2">
+        <%= form.radio_button :because, reason, checked: @stop[:because] == reason, required: true, id: nil, class: "mt-0.5 size-5 shrink-0" %>
+        <span><%= t reason, scope: "gestio.lesson_packs.stops.new.reasons" %>
+          <span class="block text-sm text-quiet"><%= t(@pack.paid_before_platform? ? ".by_hand" : @pack.member_decides?(reason) ? ".you_decide" : (reason == "casal" ? ".all_left" : ".before_the_first"), amount: yens(@pack.value_of(@pack.left))) %></span></span>
+      </label>
+    <% end %>
+  </fieldset>
+  <% unless @pack.all_goes_back? || @pack.paid_before_platform? %>
+    <div>
+      <%= form.label :number, t(".number"), class: "mb-1 block font-bold" %>
+      <%= form.select :number, options_for_select(@pack.left.downto(0).map { [it.zero? ? t(".nothing") : "#{t "lesson_packs.lessons", count: it}: #{yens @pack.value_of(it)}", it] }, @stop[:number]), { prompt: t(".choose") }, class: "field", aria: { describedby: ("number-help" unless @pack.member_decides?("casal")) } %>
+      <% unless @pack.member_decides?("casal") %><p id="number-help" class="mt-1 text-sm text-quiet"><%= t ".number_help" %></p><% end %>
+    </div>
+  <% end %>
+  <div>
+    <%= form.label :note, t(".note"), class: "mb-1 block font-bold" %>
+    <%= form.text_area :note, value: @stop[:note], rows: 3, maxlength: Refund::LONGEST_NOTE, class: "field", aria: { describedby: "note-help" } %>
+    <p id="note-help" class="mt-1 text-sm text-quiet"><%= t(@pack.all_goes_back? ? ".note_help" : ".note_needed") %></p>
+  </div>
+  <div class="flex flex-wrap items-center gap-4">
+    <%= form.submit t(".save"), class: "button" %>
+    <%= link_to t(".back"), gestio_lesson_pack_path(@pack), class: "underline" %>
+  </div>
+<% end %>

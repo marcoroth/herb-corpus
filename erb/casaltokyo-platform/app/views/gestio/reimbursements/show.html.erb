@@ -1,0 +1,56 @@
+<% content_for :title, t(@reimbursement.paid? ? ".title_paid" : ".title", name: @reimbursement.name) %>
+
+<p class="mb-6"><%= link_to t(".back"), gestio_reimbursements_path, class: "underline" %></p>
+
+<% if @changed %>
+  <div class="mb-6"><%= render "shared/errors_of_file", messages: [t(".changed")] %></div>
+<% end %>
+<div class="mb-6 empty:hidden"><%= render "shared/errors_of_file", messages: @reimbursement.errors[:base] %></div>
+
+<% items = @seen ? @reimbursement.read_in(@seen) : @reimbursement.items %>
+<% owed = items.sum(&:owed) %>
+<p id="amount" class="text-3xl font-bold"><%= yens(@reimbursement.paid? ? @reimbursement.amount : owed) %></p>
+<% if @reimbursement.paid? %>
+  <p class="text-quiet"><%= payment_in_words @reimbursement %></p>
+  <%# What it paid can be of a year that is gone. %>
+  <% if items.any? && owed != @reimbursement.amount %>
+    <p id="difference" class="mt-3 border-l-4 border-yellow bg-line px-4 py-3"><%= t ".owed_now", amount: yens(owed) %></p>
+  <% end %>
+<% end %>
+
+<ul class="mt-6 divide-y divide-line border border-line empty:hidden">
+  <% items.each do |item| %>
+    <%= render "gestio/reimbursements/#{item.model_name.element}", item: %>
+  <% end %>
+</ul>
+
+<% if @reimbursement.can_be_undone? %>
+  <div class="mt-10 border-t border-line pt-6">
+    <p class="mb-3 text-sm text-quiet"><%= t ".undo_help" %></p>
+    <%= gestio_button_to t(".undo"), gestio_reimbursement_payment_path(@reimbursement), method: :delete, form: { data: { turbo_confirm: t(".confirm_undoing", name: @reimbursement.name) } } %>
+  </div>
+<% elsif @reimbursement.pending? %>
+  <h2 class="mt-10 mb-3 text-xl font-bold"><%= t ".pay_title" %></h2>
+  <p class="mb-4 text-sm text-quiet"><%= t ".pay_help" %></p>
+  <%= form_with model: @reimbursement, url: gestio_reimbursement_payment_path(@reimbursement), method: :post, class: "flex flex-col gap-5 sm:max-w-md" do |form| %>
+    <%= hidden_field_tag :seen, @seen || @reimbursement.mark, id: nil, autocomplete: "off" %>
+    <fieldset>
+      <legend class="mb-1 font-bold"><%= t ".payment_method" %></legend>
+      <% Reimbursement::PAYMENT_METHODS.each do |method| %>
+        <label class="flex items-center gap-3 py-2"><%= form.radio_button :payment_method, method, required: true, class: "size-5 shrink-0" %> <%= t method, scope: "gestio.reimbursements.payment_methods" %></label>
+      <% end %>
+      <%= render "gestio/texts/errors", id: "payment_method-errors", messages: @reimbursement.errors[:payment_method] %>
+    </fieldset>
+    <div>
+      <%= form.label :paid_on, t(".paid_on"), class: "mb-1 block font-bold" %>
+      <%= form.date_field :paid_on, value: @reimbursement.paid_on || Date.current, max: Date.current, required: true, class: "field", aria: { describedby: "paid_on-errors" } %>
+      <%= render "gestio/texts/errors", id: "paid_on-errors", messages: @reimbursement.errors[:paid_on] %>
+    </div>
+    <div>
+      <%= form.label :paid_by_id, t(".paid_by"), class: "mb-1 block font-bold" %>
+      <%= form.collection_select :paid_by_id, Member.current.order(:name), :id, :name, { selected: @reimbursement.paid_by_id || Current.member.id }, class: "field", aria: { describedby: "paid_by-errors" } %>
+      <%= render "gestio/texts/errors", id: "paid_by-errors", messages: @reimbursement.errors[:paid_by] %>
+    </div>
+    <%= form.submit t(".pay", amount: yens(owed)), class: "button" %>
+  <% end %>
+<% end %>

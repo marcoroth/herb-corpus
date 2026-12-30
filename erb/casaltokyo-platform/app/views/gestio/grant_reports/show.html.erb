@@ -1,0 +1,84 @@
+<% content_for :title, @grant_year ? t(".title", year: @grant_year.name) : t("gestio.menu.grant_report") %>
+
+<% if @grant_year.nil? %>
+  <%= render "gestio/accounts/no_year" %>
+<% else %>
+  <%= render "gestio/accounts/years", years: @grant_years, chosen: @grant_year, path: :gestio_grant_report_path %>
+  <% if @report.rate %>
+    <% year = @grant_year.starts_on.year %>
+    <p class="mb-6"><%= t ".help", lost_below: share_in_words(GrantReport::Progress::LOST_BELOW), whole_from: share_in_words(GrantReport::Progress::WHOLE_FROM) %></p>
+    <ul id="lines" class="grid gap-4 lg:grid-cols-2">
+      <% @report.lines.each do |line| %>
+        <li id="<%= line.name %>" class="border border-line p-4">
+          <%= render "gestio/grant_reports/progress", line:, rate: @report.rate %>
+          <p class="mt-4"><%= link_to t(".see_line", count: line.expenses.size), gestio_grant_report_line_path(line.name, any: year), class: "font-bold underline" %></p>
+        </li>
+      <% end %>
+    </ul>
+    <p id="whole" class="mt-4 font-bold"><%= t ".whole", spent: euros(@report.lines.sum(&:spent)), charged: euros(@report.lines.sum(&:charged)) %></p>
+
+    <% if @report.without_line.any? %>
+      <section id="without-line" class="mt-10 border-l-4 border-red pl-4">
+        <h2 class="mb-1 text-xl font-bold"><%= t ".without_line" %></h2>
+        <%= render "gestio/grant_reports/expenses", expenses: @report.without_line %>
+      </section>
+    <% end %>
+
+    <% if @report.left_out.any? %>
+      <section id="left-out" class="mt-10">
+        <h2 class="mb-1 text-xl font-bold"><%= t ".left_out" %></h2>
+        <p class="mb-3 text-sm text-quiet"><%= t ".left_out_help" %></p>
+        <%= render "gestio/grant_reports/expenses", expenses: @report.left_out %>
+      </section>
+    <% end %>
+
+    <% if @report.income_apart.any? %>
+      <section id="income-apart" class="mt-10">
+        <h2 class="mb-1 text-xl font-bold"><%= t ".income_apart" %></h2>
+        <p class="mb-3 text-sm text-quiet"><%= t ".income_apart_help" %></p>
+        <ul class="divide-y divide-line border border-line">
+          <% @report.income_apart.each do |activity, income| %>
+            <li class="flex justify-between gap-4 px-4 py-3"><%= link_to record_name(activity), gestio_activity_accounts_path(activity), class: "min-w-0 underline wrap-anywhere" %> <span class="whitespace-nowrap"><%= yens income.total %></span></li>
+          <% end %>
+        </ul>
+      </section>
+    <% end %>
+  <% else %>
+    <p role="note" class="mb-6 border-l-4 border-yellow bg-line px-4 py-3"><%= t ".no_rate" %></p>
+  <% end %>
+
+  <section id="amounts" class="mt-10 border-t border-line pt-6">
+    <h2 class="mb-1 text-xl font-bold"><%= t ".amounts" %></h2>
+    <p class="mb-4 text-sm text-quiet"><%= t ".amounts_help" %></p>
+    <%= form_with model: @grant_year, url: gestio_grant_year_amounts_path(@grant_year), method: :patch, class: "flex max-w-2xl flex-col gap-5" do |form| %>
+      <div class="grid gap-5 sm:grid-cols-2">
+        <%= render "gestio/pieces/text", form:, name: :rate, type: :number_field, min: 0.000001, step: 0.000001, inputmode: "decimal", hint: t(".rate_hint") %>
+        <%= render "gestio/pieces/text", form:, name: :rate_option, maxlength: 100, hint: t(".rate_option_hint") %>
+      </div>
+      <% GrantLine::ALL.each do |line| %>
+        <fieldset class="grid gap-5 sm:grid-cols-2">
+          <legend class="mb-2 font-bold"><%= t line, scope: "gestio.expenses.lines" %></legend>
+          <%= render "gestio/pieces/text", form:, name: GrantYear::GRANTED[line], type: :number_field, min: 0, step: 0.01, inputmode: "decimal" %>
+          <%= render "gestio/pieces/text", form:, name: GrantYear::TO_JUSTIFY[line], type: :number_field, min: 0.01, step: 0.01, inputmode: "decimal" %>
+        </fieldset>
+      <% end %>
+      <%= render "gestio/settings/guard", record: @grant_year, save: t(".save") %>
+      <%= form.submit t(".save"), class: "button self-start" %>
+    <% end %>
+  </section>
+
+  <% if @report.activities.any? %>
+    <section id="activities" class="mt-10 border-t border-line pt-6">
+      <h2 class="mb-1 text-xl font-bold"><%= t ".activities" %></h2>
+      <p class="mb-3 text-sm text-quiet"><%= t ".activities_help" %></p>
+      <ul class="divide-y divide-line border border-line">
+        <% @report.activities.each do |activity| %>
+          <li class="px-4 py-3">
+            <%= link_to record_name(activity), gestio_activity_memorandum_path(activity), class: "font-bold underline wrap-anywhere" %>
+            <p class="text-sm text-quiet"><%= [(l(activity.starts_at.to_date, format: :long) if activity.dated?), memorandum_state(activity), t(".photos", count: @report.photo_count_of(activity))].compact.join(" · ") %></p>
+          </li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+<% end %>

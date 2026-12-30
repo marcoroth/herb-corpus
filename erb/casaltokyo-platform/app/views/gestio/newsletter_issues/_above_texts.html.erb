@@ -1,0 +1,45 @@
+<%# locals: () -%>
+<% people = ->(count) { t(".people", count:) } %>
+<section id="sending" aria-labelledby="sending-title" class="mb-8 border-l-4 border-yellow bg-line px-5 py-4">
+  <h2 id="sending-title" class="text-xl font-bold"><%= t ".title" %></h2>
+  <% if @record.sent? %>
+    <p class="mt-1"><%= t ".sent", time: l(@record.sent_at, format: :long), name: @record.sent_by.name %></p>
+  <% else %>
+    <% reached, obstacles = @record.reached_now.size, @record.obstacles %>
+    <p class="mt-1"><%= t(@record.welcome? ? ".would_get_welcome_html" : ".would_get_html", people: people[@record.still_to_get.size]) %></p>
+    <% unless PostmarkGateway.reaches_everybody? %>
+      <p class="mt-3"><%= t ".limited_html", reached: people[reached], part: Part[:mail_to_everybody].label %></p>
+    <% end %>
+    <% if obstacles.any? %>
+      <p class="mt-3 font-bold"><%= t ".not_yet" %></p>
+      <ul class="list-disc pl-6">
+        <% obstacles.each do |obstacle| %>
+          <li>
+            <%= t obstacle, scope: "gestio.newsletter_issues.obstacles" %>
+            <% if obstacle == :no_address %>
+              <%= link_to t("gestio.menu.registered_address"), gestio_registered_address_path, class: "underline" %>
+            <% elsif obstacle.start_with?("people_") %>
+              <%= link_to t("gestio.photo_checks.look"), gestio_newsletter_issue_text_photo_check_path(@record, text_language: obstacle.to_s.last(2)), class: "underline" %>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+    <div class="mt-4 flex flex-wrap gap-2">
+      <% if obstacles.empty? %>
+        <%= button_to t(".send", count: reached), gestio_newsletter_issue_sending_path(@record, text_language: language), params: { seen: @record.sending_mark }, class: "button",
+              form: { data: { turbo_confirm: t(".confirm", count: reached, name: record_name(@record)) } } %>
+      <% end %>
+      <% if @record.newest_editions.any? %>
+        <%= gestio_button_to t(".trial"), gestio_newsletter_issue_trial_path(@record, text_language: language) %>
+      <% end %>
+    </div>
+    <% if @record.newest_editions.any? %>
+      <p class="mt-3 text-sm"><%= t ".trial_help", address: Current.member.email_address %></p>
+    <% end %>
+  <% end %>
+
+  <% if @record.deliveries.any? %>
+    <%= render "gestio/mailings/results", deliveries: @record.deliveries %>
+  <% end %>
+</section>

@@ -1,0 +1,48 @@
+<%# locals: () -%>
+<% again = @expense.persisted? %>
+<% look = ->(name, hint: nil) { { class: "field", autocomplete: "off", aria: { describedby: [("#{name}-hint" if hint), "#{name}-errors"].compact.join(" ") } } } %>
+<%= form_with model: @expense, scope: :expense, url: again ? outside_expense_path(id: @expense) : outside_expenses_path, multipart: true, class: "flex flex-col gap-5",
+      data: { controller: "connection", action: "turbo:submit-start->connection#clear turbo:fetch-request-error->connection#say" } do |form| %>
+  <%= hidden_field_tag :secret, params[:secret], id: nil, autocomplete: "off" %>
+  <%= hidden_field_tag :seen, @expense.version, id: nil, autocomplete: "off" if again %>
+
+  <div>
+    <%= form.label :receipt, t(again ? ".another_receipt" : ".receipt"), class: "mb-1 block font-bold" %>
+    <%= form.file_field :receipt, accept: "image/*,application/pdf", required: !again, **look.(:receipt, hint: true) %>
+    <p id="receipt-hint" class="mt-1 text-sm text-quiet"><%= t ".receipt_hint" %></p>
+    <%= render "gestio/texts/errors", id: "receipt-errors", messages: @expense.errors[:receipt] %>
+  </div>
+  <div>
+    <%= form.label :total, t(".total"), class: "mb-1 block font-bold" %>
+    <%= form.number_field :total, min: 1, step: 1, required: true, inputmode: "numeric", **look.(:total) %>
+    <%= render "gestio/texts/errors", id: "total-errors", messages: @expense.errors[:total] %>
+  </div>
+  <div>
+    <%= form.label :issued_on, t(".issued_on"), class: "mb-1 block font-bold" %>
+    <%= form.date_field :issued_on, max: Date.current, required: true, **look.(:issued_on) %>
+    <%= render "gestio/texts/errors", id: "issued_on-errors", messages: @expense.errors[:issued_on] %>
+  </div>
+  <% { supplier: nil, description: t(".description_example") }.each do |name, placeholder| %>
+    <div>
+      <%= form.label name, t(".#{name}"), class: "mb-1 block font-bold" %>
+      <%= form.text_field name, maxlength: Expense::LONGEST_TEXT, required: true, placeholder:, **look.(name) %>
+      <%= render "gestio/texts/errors", id: "#{name}-errors", messages: @expense.errors[name] %>
+    </div>
+  <% end %>
+  <% if activities.any? %>
+    <div>
+      <%= form.label :activity_choice, t(".activity"), class: "mb-1 block font-bold" %>
+      <%= form.select :activity_choice, activities.map { ["#{it.edition_for(I18n.locale).title} (#{l it.starts_at.to_date})", it.id] }, { include_blank: t(".another_activity") }, **look.(:activity_choice) %>
+      <%= render "gestio/texts/errors", id: "activity_choice-errors", messages: @expense.errors[:activity_choice] %>
+    </div>
+  <% end %>
+  <div>
+    <%= form.label :note, t(".note"), class: "mb-1 block font-bold" %>
+    <%= form.text_area :note, rows: 3, maxlength: Expense::LONGEST_NOTE, **look.(:note, hint: true) %>
+    <p id="note-hint" class="mt-1 text-sm text-quiet"><%= t ".note_hint" %></p>
+    <%= render "gestio/texts/errors", id: "note-errors", messages: @expense.errors[:note] %>
+  </div>
+
+  <p role="alert" hidden data-connection-target="message" class="bg-red-100 px-4 py-3 text-red-900"><%= t ".lost" %></p>
+  <%= form.button t(".send"), class: "button w-full text-xl sm:w-auto sm:self-start", data: { turbo_submits_with: t(".sending") } %>
+<% end %>

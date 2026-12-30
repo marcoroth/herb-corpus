@@ -1,0 +1,53 @@
+<%# locals: (draft:, stage:) -%>
+<%= turbo_frame_tag draft, class: "block min-w-0" do %>
+  <h4 class="mb-2 font-bold"><%= language_name draft.language %></h4>
+  <% if turbo_frame_request? && alert %>
+    <p role="alert" class="mb-3 bg-red-100 px-4 py-3 text-red-900"><%= alert %></p>
+  <% end %>
+
+  <% if draft.to_take_down? %>
+    <div class="mb-4 border-l-4 border-red bg-line px-4 py-3">
+      <p class="mb-3"><%= t "gestio.social_drafts.takedown.asked" %></p>
+      <%= button_to t("gestio.social_drafts.takedown.done"), gestio_social_draft_takedown_path(draft), class: "button" %>
+    </div>
+  <% elsif draft.taken_down_at %>
+    <p class="mb-4 border-l-4 border-line pl-4"><%= t "gestio.social_drafts.takedown.taken_down", name: draft.taken_down_by.name, time: l(draft.taken_down_at, format: :short) %></p>
+  <% end %>
+
+  <% if draft.posted? %>
+    <p role="status" class="mb-3 bg-green-100 px-4 py-2 text-green-900"><%= t "gestio.social_drafts.posted", name: draft.posted_by.name, time: l(draft.posted_at, format: :short) %></p>
+    <p lang="<%= draft.language %>" class="border border-line p-3 whitespace-pre-line wrap-anywhere"><%= draft.words %></p>
+    <% unless draft.takedown_asked_at %>
+      <%= button_to t("gestio.social_drafts.not_posted"), gestio_social_draft_posting_path(draft), method: :delete, form_class: "mt-3", class: "cursor-pointer text-sm underline" %>
+    <% end %>
+  <% else %>
+    <% unless draft.translated? %>
+      <p role="note" class="mb-3 border-l-4 border-yellow bg-line px-4 py-3"><%= t "gestio.social_drafts.not_translated", language: language_name(draft.language).downcase %></p>
+    <% end %>
+    <% if draft.outdated? %>
+      <p role="note" class="mb-3 border-l-4 border-yellow bg-line px-4 py-3"><%= t "gestio.social_drafts.outdated" %></p>
+    <% end %>
+
+    <%= form_with model: [:gestio, draft], id: dom_id(draft, :form), data: { controller: "clipboard" }, class: "flex flex-col gap-3" do |form| %>
+      <%= form.hidden_field :written_from, value: draft.mark_of_activity, id: nil, autocomplete: "off" %>
+      <%= form.text_area :text, value: draft.words, rows: (draft.network == "x") ? 9 : 14, maxlength: SocialDraft::LONGEST_TEXT, lang: draft.language, id: dom_id(draft, :text),
+            class: "field field-sizing-content max-h-[70vh]", aria: { label: draft_name(draft), describedby: dom_id(draft, :length) }, data: { clipboard_target: "source" } %>
+      <%= render "gestio/texts/errors", id: dom_id(draft, :errors), messages: draft.errors[:text] %>
+      <p id="<%= dom_id draft, :length %>" class="<%= class_names "text-sm", draft.network_of.left_in(draft.words)&.negative? ? "font-bold text-red-800" : "text-quiet" %>"><%= draft_length draft, draft.words %></p>
+      <%= render "gestio/settings/guard", record: draft, save: t("gestio.social_drafts.save") %>
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" hidden class="button" data-clipboard-target="button" data-action="clipboard#copy"><%= t "gestio.social_drafts.copy" %></button>
+        <%= form.button t("gestio.social_drafts.mark_posted"), name: "_method", value: "post", formaction: gestio_social_draft_posting_path(draft), class: "button-quiet" %>
+        <%= form.button t("gestio.social_drafts.save"), name: nil, class: "button-quiet" %>
+        <% if draft.text_in_database %>
+          <%= form.button t("gestio.social_drafts.start_again"), name: "social_draft[text]", value: "", class: "cursor-pointer text-sm underline", data: { turbo_confirm: t("gestio.social_drafts.start_again_confirm") } %>
+        <% end %>
+        <span role="status" class="text-sm" data-clipboard-target="done"></span>
+        <template data-clipboard-target="words"><%= t "gestio.social_drafts.copied" %></template>
+      </div>
+    <% end %>
+    <%# Of the text above, and in the form of the proposal, which comes later: somebody can have saved another meanwhile. %>
+    <%= hidden_field_tag :seen, draft.settings_mark, id: nil, form: dom_id(draft, :use), autocomplete: "off" %>
+    <div id="<%= dom_id draft, :proposal %>" class="mt-4"><%= render "gestio/social_drafts/proposal", draft:, stage: %></div>
+  <% end %>
+<% end %>

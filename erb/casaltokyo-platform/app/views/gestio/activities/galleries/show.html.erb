@@ -1,0 +1,61 @@
+<% content_for :title, record_name(@activity) %>
+<%= render "gestio/activities/plan_nav", activity: @activity %>
+
+<h2 class="mb-1 text-xl font-bold"><%= t ".title" %></h2>
+<p class="mb-6"><%= t ".help" %></p>
+
+<% if @album.nil? %>
+  <%= form_with url: gestio_activity_gallery_path(@activity), class: "flex flex-col items-start gap-4 sm:max-w-xl" do |form| %>
+    <div class="w-full">
+      <%= form.label :album_id, t(".album"), class: "mb-1 block font-bold" %>
+      <%= form.collection_select :album_id, Album.without_activity.order(id: :desc), :id, :name, { include_blank: t(".new_album") }, class: "field" %>
+    </div>
+    <%= form.submit t(".begin"), class: "button" %>
+  <% end %>
+<% else %>
+  <% unless @activity.visible? %>
+    <p role="note" class="mb-6 border-l-4 border-yellow bg-line px-4 py-3"><%= t ".page_closed" %></p>
+  <% end %>
+  <% if @activity.visible? && @published.positive? %>
+    <div class="mb-6 flex flex-wrap items-center gap-4 border border-line px-4 py-3">
+      <p class="grow"><%= t ".published", count: @published %> <%= link_to t(".open"), @activity.gallery_path, class: "underline" if part_on?(:public_site) && part_on?(:activities) %></p>
+      <%= gestio_button_to t(".withdraw"), gestio_activity_gallery_publication_path(@activity), method: :delete, form: { data: { turbo_confirm: t(".confirm_withdrawal") } } %>
+    </div>
+  <% end %>
+  <% if @album.photos.held.any? %>
+    <p class="mb-6 border-l-4 border-yellow bg-line px-4 py-3"><%= t ".held" %> <%= link_to t("gestio.albums.show.look_at_them"), gestio_held_album_path(@album), class: "font-bold underline" %></p>
+  <% end %>
+
+  <% ready, unseen = @checks.partition { it.photo.ready? } %>
+  <% if ready.any? %>
+    <% publish_ids = @activity.visible? ? @waiting.map(&:id) - unseen.map(&:photo_id) : [] %>
+    <%= render "gestio/photo_checks/form", checks: ready, url: gestio_activity_gallery_publication_path(@activity),
+          fields: { photo_ids: ready.map(&:photo_id) | publish_ids, publish_ids: },
+          submit: publish_ids.any? ? t(".pass_and_publish") : t("gestio.photo_checks.pass") %>
+  <% end %>
+
+  <%= render "gestio/photos/upload", album: @album, list: "photos", choosing: "gallery" %>
+
+  <%= form_with model: @album, url: gestio_activity_gallery_path(@activity), method: :patch do |form| %>
+    <div class="mb-6 sm:max-w-xl">
+      <%= form.label :photographer, t(".photographer"), class: "mb-1 block font-bold" %>
+      <%= form.text_field :photographer, maxlength: Album::LONGEST_PHOTOGRAPHER, autocomplete: "off", class: "field", aria: { describedby: "photographer-errors photographer-help" } %>
+      <%= render "gestio/texts/errors", id: "photographer-errors", messages: @album.errors[:photographer] %>
+      <p id="photographer-help" class="mt-1 text-sm text-quiet"><%= t ".photographer_help" %></p>
+    </div>
+
+    <h3 class="mb-3 font-bold"><%= t ".which" %></h3>
+    <div data-controller="photo-progress" data-photo-progress-url-value="<%= gestio_photo_thumbnails_path %>">
+      <ul id="photos" class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <%= render partial: "gestio/activities/galleries/photo", collection: @photos %>
+      </ul>
+    </div>
+    <div class="mt-6 flex flex-wrap gap-3">
+      <%= form.button t(".publish"), name: "publish", value: "1", class: "button" if @activity.visible? %>
+      <%= form.button t(".save"), name: "save", value: "1", class: "button-quiet" %>
+      <%= form.button t(".pick_all"), name: "pick_all", value: "1", class: "button-quiet" %>
+    </div>
+  <% end %>
+<% end %>
+
+<%= render "photo_link", activity: @activity if part_on?(:photo_uploads) %>

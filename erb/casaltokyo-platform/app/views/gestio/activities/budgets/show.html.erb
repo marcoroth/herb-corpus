@@ -1,0 +1,80 @@
+<% content_for :title, record_name(@activity) %>
+<%= render "gestio/activities/plan_nav", activity: @activity %>
+
+<h2 class="mb-3 text-xl font-bold"><%= t ".title" %></h2>
+<% if @budget.rows.any? || @budget.unplaced.any? %>
+  <table class="w-full">
+    <thead>
+      <tr class="border-b border-quiet text-left">
+        <th scope="col" class="py-2 pr-3"><%= t ".line" %></th>
+        <th scope="col" class="py-2 pr-3 text-right"><%= t ".planned" %></th>
+        <th scope="col" class="py-2 text-right"><%= t ".spent" %></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @budget.rows.each do |row| %>
+        <tr class="border-b border-line align-top">
+          <th scope="row" class="py-2 pr-3 text-left font-normal wrap-anywhere">
+            <% if row.line %>
+              <%= link_to row.name, edit_gestio_activity_budget_line_path(@activity, row.line), class: "font-bold underline" %>
+              <% if row.line.quantity > 1 && row.line.price %>
+                <span class="block text-sm text-quiet"><%= row.line.quantity %> × <%= yens row.line.price %></span>
+              <% end %>
+              <% if row.line.note %>
+                <span class="block text-sm whitespace-pre-line"><%= row.line.note %></span>
+              <% end %>
+            <% else %>
+              <span class="font-bold"><%= row.name %></span>
+              <span class="block text-sm text-quiet"><%= t ".not_planned" %></span>
+            <% end %>
+          </th>
+          <td class="py-2 pr-3 text-right"><%= row.planned ? yens(row.planned) : "–" %></td>
+          <td class="<%= class_names "py-2 text-right", "font-bold text-red-900": row.over? %>"><%= yens row.spent %><% if row.over? %><span class="block text-sm"><%= t ".over", amount: yens(row.spent - row.planned) %></span><% end %></td>
+        </tr>
+      <% end %>
+      <% if @budget.unplaced.any? %>
+        <tr class="border-b border-line">
+          <th scope="row" class="py-2 pr-3 text-left"><%= t ".unplaced" %></th>
+          <td class="py-2 pr-3 text-right">–</td>
+          <td class="py-2 text-right"><%= yens @budget.spent_unplaced %></td>
+        </tr>
+      <% end %>
+    </tbody>
+    <tfoot>
+      <tr id="total" class="font-bold">
+        <th scope="row" class="py-2 pr-3 text-left"><%= t ".total" %></th>
+        <td class="py-2 pr-3 text-right"><%= yens @budget.planned %></td>
+        <td class="py-2 text-right"><%= yens @budget.spent %></td>
+      </tr>
+    </tfoot>
+  </table>
+  <% if @budget.unpriced? %>
+    <p class="mt-2 text-sm text-quiet"><%= t ".unpriced" %></p>
+  <% end %>
+<% else %>
+  <p><%= t ".none" %></p>
+<% end %>
+<%= render "gestio/pieces/add", piece: BudgetLine.new, owner: @activity %>
+
+<% if @budget.to_place.any? && @budget.names.any? %>
+  <section id="unplaced" class="mt-10">
+    <h2 class="mb-1 text-xl font-bold"><%= t ".to_place" %></h2>
+    <p class="mb-3 text-sm text-quiet"><%= t ".to_place_help" %></p>
+    <ul class="divide-y divide-line border border-line">
+      <% @budget.to_place.each do |expense| %>
+        <li id="<%= dom_id expense %>" class="flex flex-wrap items-end justify-between gap-3 px-4 py-3">
+          <p class="min-w-0 wrap-anywhere"><%= link_to expense_name(expense), edit_gestio_expense_path(expense), class: "font-bold underline" %> · <%= yens expense.cost_to_activity %><span class="block text-sm"><%= expense.description %></span></p>
+          <%= form_with url: gestio_expense_budget_line_path(expense), method: :patch, class: "flex gap-2" do |form| %>
+            <%= hidden_field_tag :seen, expense.version, id: nil, autocomplete: "off" %>
+            <%= form.select :budget_line, @budget.names, { include_blank: true }, id: dom_id(expense, :budget_line), required: true, class: "field", aria: { label: t(".line_of", name: expense_name(expense)) } %>
+            <%= form.submit t(".place"), class: "button-quiet" %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>
+
+<% if @budget.waiting.any? %>
+  <p id="waiting" class="mt-6"><%= t ".waiting", count: @budget.waiting.size, amount: yens(@budget.amount_waiting) %> <%= link_to t(".see_expenses"), gestio_expenses_path, class: "underline" %></p>
+<% end %>

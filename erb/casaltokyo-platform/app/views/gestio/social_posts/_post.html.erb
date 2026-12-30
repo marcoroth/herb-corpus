@@ -1,0 +1,62 @@
+<%# locals: (post:) -%>
+<h2 class="mb-2 text-xl font-bold"><%= t post.phase, scope: "gestio.social_posts.phases" %></h2>
+<% unless post.page_open? %>
+  <p role="note" class="mb-4 border-l-4 border-yellow bg-line px-4 py-3"><%= t ".page_closed" %></p>
+<% end %>
+
+<%# The assistant is not asked anything where the names of people were read, and the check below reads them. %>
+<% stages = post.drafts.index_with(&:proposal_stage) %>
+<% check = post.photo_check %>
+<% ready = post.picture_ready?(check) %>
+<%# Nobody can look for people in a picture that does not show yet. %>
+<% if post.picture&.ready? && check.needed? %>
+  <%= render "gestio/photo_checks/check", check:, url: gestio_social_post_photo_check_path(post) %>
+<% elsif post.picture.nil? %>
+  <p class="mb-4"><%= t ".no_picture" %></p>
+<% elsif !post.picture.ready? %>
+  <p class="mb-4"><%= t post.picture.failed? ? ".picture_failed" : ".picture_waiting" %></p>
+<% end %>
+
+<details class="mb-8">
+  <summary class="cursor-pointer font-bold underline"><%= t post.picture ? ".change_picture" : ".choose_picture" %></summary>
+  <%= form_with model: [:gestio, post], class: "mt-4 flex flex-col items-start gap-4" do |form| %>
+    <%= photo_picker form, :photo_id, label: t(".picture"), multiple: false %>
+    <p class="text-sm text-quiet"><%= t post.recap? ? ".picture_help_recap" : ".picture_help" %></p>
+    <%= render "gestio/settings/guard", record: post, save: t(".save_picture") %>
+    <%= form.submit t(".save_picture"), class: "button" %>
+  <% end %>
+</details>
+
+<nav aria-label="<%= t ".networks" %>" class="mb-6">
+  <ul class="flex gap-6">
+    <% SocialDraft::NETWORKS.each_value do |network| %>
+      <li><%= link_to network.label, "##{network.name}", class: "underline" %></li>
+    <% end %>
+  </ul>
+</nav>
+
+<% post.drafts.group_by(&:network_of).each do |network, drafts| %>
+  <section id="<%= network.name %>" aria-labelledby="<%= network.name %>-title" class="mb-12 border-t border-line pt-6">
+    <h3 id="<%= network.name %>-title" class="mb-4 text-xl font-bold"><%= network.label %></h3>
+    <div class="grid items-start gap-8 lg:grid-cols-3">
+      <div class="flex flex-col items-start gap-3">
+        <% if ready %>
+          <%= tag.img src: social_picture_path(post, network), alt: photo_name(post.picture), loading: "lazy", class: "max-h-96 w-auto max-w-full border border-line" %>
+          <div class="flex flex-wrap gap-2" data-controller="share" data-action="visibilitychange@document->share#refresh" data-share-url-value="<%= social_picture_path(post, network) %>" data-share-filename-value="<%= network.filename %>">
+            <button type="button" hidden class="button" data-share-target="button" data-action="share#share"><%= t ".share_picture" %></button>
+            <%= link_to t(".download"), social_picture_path(post, network, download: 1), download: network.filename, class: "button-quiet" %>
+          </div>
+        <% end %>
+        <%= link_to t(".open", network: network.label), network.app, target: "_blank", rel: "noopener noreferrer", class: "underline" %>
+      </div>
+      <% drafts.each do |draft| %>
+        <div class="min-w-0">
+          <%= render "gestio/social_drafts/picture_on_page", draft:, photo: (post.picture if ready) %>
+          <%= render "gestio/social_drafts/draft", draft:, stage: stages[draft] %>
+        </div>
+      <% end %>
+    </div>
+  </section>
+<% end %>
+
+<p><%= link_to t(".meta_inbox"), "https://business.facebook.com/latest/inbox", target: "_blank", rel: "noopener noreferrer", class: "underline" %></p>

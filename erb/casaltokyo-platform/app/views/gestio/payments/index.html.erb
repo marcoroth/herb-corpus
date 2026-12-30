@@ -1,0 +1,66 @@
+<% content_for :title, t(".title") %>
+
+<% if @overdue.any? %>
+  <section class="mb-10">
+    <h2 class="mb-3 text-xl font-bold"><%= t ".overdue" %></h2>
+    <p class="mb-4 text-sm text-quiet"><%= t ".overdue_help" %></p>
+    <ul id="overdue" class="divide-y divide-line border border-l-4 border-line border-l-red">
+      <%= render partial: "gestio/payments/booking", collection: @overdue %>
+    </ul>
+  </section>
+<% end %>
+
+<h2 class="mb-3 text-xl font-bold"><%= t ".unpaid" %></h2>
+<p class="mb-4 text-sm text-quiet"><%= t ".unpaid_help" %></p>
+<% if @unpaid.any? %>
+  <ul id="unpaid" class="divide-y divide-line border border-line">
+    <%= render partial: "gestio/payments/booking", collection: @unpaid %>
+  </ul>
+<% else %>
+  <p><%= t ".none" %></p>
+<% end %>
+<% if @of_cancelled.any? %>
+  <details class="mt-4">
+    <summary class="cursor-pointer py-1 underline"><%= t ".of_cancelled" %></summary>
+    <p class="my-2 text-sm text-quiet"><%= t ".of_cancelled_help" %></p>
+    <ul id="of-cancelled" class="divide-y divide-line border border-line">
+      <%= render partial: "gestio/payments/booking", collection: @of_cancelled %>
+    </ul>
+  </details>
+<% end %>
+<% if @given_up.any? %>
+  <details class="mt-4">
+    <summary class="cursor-pointer py-1 underline"><%= t ".given_up" %></summary>
+    <p class="my-2 text-sm text-quiet"><%= t ".given_up_help" %></p>
+    <ul id="given-up" class="divide-y divide-line border border-line">
+      <%= render partial: "gestio/payments/booking", collection: @given_up %>
+    </ul>
+  </details>
+<% end %>
+
+<% if @received.any? %>
+  <h2 class="mt-10 mb-3 text-xl font-bold"><%= t ".received" %></h2>
+  <ul id="received" class="divide-y divide-line border border-line">
+    <% @received.each do |payment| %>
+      <li id="<%= dom_id payment %>" class="flex justify-between gap-4 px-4 py-3">
+        <div class="min-w-0">
+          <h3 class="font-bold wrap-anywhere"><%= payment.payer || t(".forgotten") %></h3>
+          <p class="text-sm text-quiet wrap-anywhere"><%= payment.payable.name_for_board %></p>
+          <p class="text-sm text-quiet"><%= [t(payment.way, scope: "gestio.payments.ways"), l(payment.received_at.to_date, format: :short), payment.received_by&.then { t(".marked_by", name: it.name) }].compact.join(" · ") %></p>
+          <% if payment.not_accepted? %>
+            <p class="text-sm"><%= t ".returned" %></p>
+          <% elsif payment.refunded.positive? %>
+            <p class="text-sm"><%= t ".given_back", amount: yens(payment.refunded) %></p>
+          <% end %>
+          <div class="flex flex-wrap items-center gap-x-6 gap-y-2 empty:hidden">
+            <%= link_to t(".order_details"), private_file_path(payment.order_details.attachment), target: "_blank", rel: "noopener", class: "py-1 underline" if payment.order_details.attached? %>
+            <%= link_to t(".give_back"), new_gestio_payment_refund_path(payment), class: "py-1 underline" if payment.can_give_back? %>
+            <%= button_to t(".undo"), gestio_payment_path(payment), method: :delete, class: "py-1 underline", form: { data: { turbo_confirm: t(payment.refunded.positive? ? ".confirm_undoing_all" : ".confirm_undoing") } } if payment.undoable? %>
+          </div>
+        </div>
+        <p class="shrink-0 font-bold"><%= yens payment.amount %></p>
+      </li>
+    <% end %>
+  </ul>
+  <%= render "shared/pages", page: @page, pages: @pages, address: ->(page) { gestio_payments_path(page: (page unless page == 1)) } %>
+<% end %>

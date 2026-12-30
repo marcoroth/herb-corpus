@@ -1,0 +1,46 @@
+<%# locals: (language:, newest:, edition:) -%>
+<%# The key Enter in the title presses the first button of the form, wherever it is. %>
+<%= form_with url: editor_path(language:), method: :patch, id: "text-#{language}", novalidate: true,
+      data: { controller: "autosave", autosave_confirm_value: t("gestio.texts.show.leave_anyway"), autosave_states_value: { 401 => "signedOut", 409 => "conflict", 412 => "idle" },
+              action: %w[input->autosave#change lexxy:change->autosave#change lexxy:initialize->autosave#initialized block-list:change->autosave#change photo-picker:change->autosave#change upload:change->autosave#change block-list:failed->autosave#ask upload:failed->autosave#ask
+                submit->autosave#submit:self submit@document->autosave#saveBeforeOthers turbo:submit-start->autosave#start:self turbo:submit-end->autosave#finish:self turbo:before-fetch-response->autosave#keepScreen
+                visibilitychange@document->autosave#saveWhenSeenOrHidden beforeunload@window->autosave#warn turbo:before-visit@document->autosave#saveBeforeLeaving].join(" ") } do |form| %>
+  <button hidden></button>
+  <%= hidden_field_tag :seen, newest&.mark, id: nil, autocomplete: "off", data: { autosave_target: "seen context" } %>
+  <%= hidden_field_tag :opened, SecureRandom.uuid, id: nil, autocomplete: "off" %>
+  <%= render "gestio/texts/beside", language: %>
+  <%= render "gestio/texts/note", language: %>
+  <div id="translation-<%= language %>" aria-live="polite"><%= render "gestio/texts/translation", language: %></div>
+  <div id="translate-<%= language %>"><%= render "gestio/texts/translate", language: %></div>
+
+  <div class="mb-6">
+    <%= form.label :title, text_words("show.title"), for: "title-#{language}", class: "mb-1 block font-bold" %>
+    <% field = { value: edition.title, id: "title-#{language}", maxlength: Edition::LONGEST_TITLE, lang: language, class: "field text-xl font-bold", aria: { describedby: "title-errors-#{language}" } } %>
+    <% if @record.home? %>
+      <%= form.text_area :title, rows: 2, **field %>
+    <% else %>
+      <%= form.text_field :title, autocomplete: "off", **field %>
+    <% end %>
+    <%= render "gestio/texts/errors", id: "title-errors-#{language}", messages: [] %>
+  </div>
+
+  <div data-controller="block-list" data-action="keydown.esc@window->block-list#release">
+    <template data-block-list-target="mark"><div class="h-1.5 bg-navy"></div></template>
+    <%= render "gestio/blocks/stack", blocks: edition.blocks_in, holds: @record.block_kinds, id: "blocks-#{language}", language: %>
+  </div>
+
+  <div class="sticky bottom-0 z-10 mt-6 flex flex-wrap items-center gap-3 border-t border-line bg-white py-3">
+    <%= form.submit t("gestio.texts.show.save"), name: nil, class: "button-quiet" %>
+    <% if @record.publishable? %>
+      <%= form.submit text_words("show.publish"), name: nil, formaction: polymorphic_path([:gestio, @record, :text, :publication], text_language: language), class: "button", data: { publishes: true, turbo_submits_with: text_words("show.publishing") } %>
+    <% end %>
+    <div class="min-w-0 grow basis-60 text-sm" aria-live="polite">
+      <p data-autosave-target="saving" hidden><%= t "gestio.texts.show.saving" %></p>
+      <p data-autosave-target="failed" class="text-red-900" hidden><%= t "gestio.texts.show.failed" %></p>
+      <p data-autosave-target="undone" class="text-red-900" hidden><%= t "gestio.texts.show.undone" %></p>
+      <div data-autosave-target="answer"><%= render "gestio/texts/status", edition: newest, language: %></div>
+    </div>
+  </div>
+<% end %>
+
+<%= render "gestio/texts/actions", newest:, language: %>

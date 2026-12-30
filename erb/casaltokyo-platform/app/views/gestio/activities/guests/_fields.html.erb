@@ -1,0 +1,66 @@
+<%# locals: (form:) -%>
+<% booking = form.object %>
+<% activity = booking.activity %>
+<div>
+  <%= form.label :name, class: "mb-1 block font-bold" %>
+  <%= form.text_field :name, required: true, maxlength: 100, autocomplete: "off", class: "field" %>
+</div>
+<div>
+  <%= form.label :email_address, class: "mb-1 block font-bold" %>
+  <%= form.text_field :email_address, maxlength: Identity::LONGEST_ADDRESS, autocomplete: "off", autocapitalize: "none", spellcheck: false, inputmode: "email", class: "field", aria: { describedby: "email-help" } %>
+  <p id="email-help" class="mt-1 text-sm text-quiet"><%= t "gestio.guests.email_help" %></p>
+</div>
+<div>
+  <%= form.label :phone, class: "mb-1 block font-bold" %>
+  <%= form.text_field :phone, inputmode: "tel", autocomplete: "off", class: "field" %>
+</div>
+<div>
+  <%= form.label :language, class: "mb-1 block font-bold" %>
+  <%= form.select :language, Edition::LANGUAGES.map { [t(it, scope: "public.languages"), it] }, {}, class: "field" %>
+</div>
+
+<%= form.fields_for :attendees do |fields| %>
+  <% person = fields.object %>
+  <% if person.asked? %>
+    <fieldset class="space-y-3 border border-line p-4">
+      <%= fields.hidden_field :category, id: nil %>
+      <legend class="px-1 font-bold"><%= name_of_piece person %></legend>
+      <% if person.asked_name? %>
+        <div>
+          <%= fields.label :name, class: "mb-1 block" %>
+          <%= fields.text_field :name, maxlength: 100, autocomplete: "off", class: "field" %>
+        </div>
+      <% end %>
+      <% if person.asked_age? %>
+        <div>
+          <%= fields.label :age, class: "mb-1 block" %>
+          <%= fields.select :age, Attendee::AGES.fetch(person.category).to_a, { include_blank: true }, class: "field w-24" %>
+        </div>
+      <% end %>
+      <% if activity.asks? :allergies %>
+        <div>
+          <%= fields.label :allergies, class: "mb-1 block" %>
+          <%= fields.text_field :allergies, maxlength: 1000, autocomplete: "off", class: "field" %>
+        </div>
+      <% end %>
+      <% if activity.asks? :photos %>
+        <label class="flex items-start gap-2"><%= fields.check_box :photos_allowed, { checked: person.photos_allowed == false, id: nil, class: "mt-1 size-5 shrink-0" }, "false", "" %> <%= t "gestio.guests.refuses_photos" %></label>
+      <% end %>
+    </fieldset>
+  <% end %>
+<% end %>
+
+<% ways = Booking.ways_by_hand(activity) %>
+<% if ways.many? %>
+  <fieldset>
+    <legend class="mb-1 font-bold"><%= t "gestio.guests.payment" %></legend>
+    <% ways.each do |way| %>
+      <label class="flex items-center gap-3 py-2"><%= radio_button_tag :way, way, params[:way] == way, required: true, id: nil, class: "size-5 shrink-0" %> <%= way_by_hand_in_words way %></label>
+    <% end %>
+  </fieldset>
+  <label class="block"><span class="mb-1 block font-bold"><%= t "gestio.guests.received_at" %></span>
+    <%= date_field_tag :received_at, params[:received_at] || Date.current, max: Date.current, id: nil, class: "field" %></label>
+<% else %>
+  <%= hidden_field_tag :way, ways.sole, id: nil %>
+<% end %>
+<p class="text-sm text-quiet"><%= t "gestio.guests.no_consent" %></p>

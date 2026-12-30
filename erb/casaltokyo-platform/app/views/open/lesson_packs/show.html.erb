@@ -1,0 +1,46 @@
+<div class="mx-auto max-w-md space-y-6">
+  <% if @pack.nil? %>
+    <%= render "open/shared/heading", title: t(".gone") %>
+    <p><%= t ".gone_why" %></p>
+  <% else %>
+    <% state = @pack.stage %>
+    <%= render "open/shared/heading", title: t(state, scope: "open.lesson_packs.show.titles") %>
+    <p class="font-bold wrap-anywhere"><%= @pack.title %></p>
+    <% if @pack.returned_payments.any? && (@pack.offered? || @pack.cancelled?) %>
+      <p><%= t ".paid_too_late" %></p>
+    <% end %>
+    <% if @pack.paid? %>
+      <%= render "lessons", pack: @pack %>
+      <p><%= t ".called_off" %></p>
+      <%= render "details", pack: @pack %>
+    <% elsif @pack.stopped? %>
+      <p><%= pack_stands @pack %></p>
+      <% unless @pack.paid_before_platform? %>
+        <p><%= (refund = @pack.refund_of_stop) ? t(".goes_back", amount: yen(refund.amount)) : t(".nothing_back") %></p>
+      <% end %>
+    <% elsif @pack.open_to_pay? %>
+      <% obstacle = @pack.obstacle %>
+      <% if obstacle %>
+        <p><%= @pack.errors.generate_message :base, obstacle %></p>
+      <% elsif @pack.paying? %>
+        <p role="status"><%= t ".paying" %></p>
+      <% else %>
+        <p><%= t ".intro" %></p>
+      <% end %>
+      <%= render "details", pack: @pack %>
+      <% unless obstacle %>
+        <%= form_with url: lesson_pack_confirmation_path, class: "space-y-4" do |form| %>
+          <%= hidden_field_tag :secret, params[:secret], id: nil %>
+          <%= hidden_field_tag :seen, @pack.total, id: nil %>
+          <%= render "open/consents/fields", questions: @pack.questions(Current.identity&.contact) %>
+          <%= form.submit t(".go_to_pay"), class: "button w-full text-balance whitespace-normal" %>
+        <% end %>
+      <% end %>
+    <% else %>
+      <p><%= t state, scope: "open.lesson_packs.show.explained" %></p>
+    <% end %>
+    <% @pack.payments_with_order_details.each do |payment| %>
+      <p><%= link_to t("open.bookings.show.order_details"), private_file_path(id: payment.order_details.attachment, secret: params[:secret]), target: "_blank", rel: "noopener", class: "underline" %></p>
+    <% end %>
+  <% end %>
+</div>

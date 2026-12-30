@@ -1,0 +1,98 @@
+<div class="mx-auto max-w-xl">
+  <%= render "open/shared/heading", title: t(".title") %>
+
+  <% if @deletion.nil? %>
+    <%= render "open/shared/code_first", purpose: :to_delete_family, intro: t(".first_a_code", email: Current.identity.email_address) %>
+  <% else %>
+    <% children, coming, unfinished, galleries = @deletion.saved_children, @deletion.coming, @deletion.unfinished, @deletion.galleries %>
+    <p class="mb-6"><%= t ".intro" %></p>
+
+    <%= form_with url: family_deletion_path, class: "space-y-10", data: { turbo_confirm: t(".sure") } do %>
+      <%= hidden_field_tag :page_token, Current.session.generate_token_for(:family_deletion), id: nil, autocomplete: "off" %>
+      <fieldset>
+        <legend class="mb-3 text-xl font-bold"><%= t ".what" %></legend>
+        <% children.each do |child| %>
+          <label class="flex items-center gap-3 py-2">
+            <%= check_box_tag "children[]", child.id, true, id: nil, class: "size-5 shrink-0" %>
+            <span class="wrap-anywhere"><%= t ".child", name: child.name %></span>
+          </label>
+        <% end %>
+        <label class="flex items-start gap-3 py-2">
+          <%= check_box_tag :account, "1", true, id: nil, class: "mt-0.5 size-5 shrink-0" %>
+          <span class="wrap-anywhere"><%= t ".account", email: Current.identity.email_address %></span>
+        </label>
+        <% if children.any? %>
+          <p class="mt-2 text-sm text-quiet"><%= t @deletion.other_adults? ? ".other_adults" : ".only_adult" %></p>
+        <% end %>
+      </fieldset>
+
+      <% if coming.any? %>
+        <section id="coming" aria-labelledby="coming-title">
+          <h2 id="coming-title" class="mb-3 text-xl font-bold"><%= t ".coming" %></h2>
+          <p class="mb-3"><%= t ".coming_help" %></p>
+          <ul class="divide-y divide-line border-y border-line">
+            <% coming.each do |given_up| %>
+              <li id="<%= dom_id given_up.booking %>" class="py-3 wrap-anywhere">
+                <h3 class="font-bold"><%= name_of_activity given_up.booking.activity %></h3>
+                <p class="text-sm"><%= activity_times given_up.booking.activity %></p>
+                <p class="text-sm"><%= pieces_in_words(given_up.gone).join(" · ") %></p>
+                <% if given_up.returned.positive? %>
+                  <p class="text-sm"><%= t ".returned", amount: yen(given_up.returned) %></p>
+                <% elsif given_up.asked.positive? %>
+                  <p class="text-sm"><%= t ".asked", amount: yen(given_up.asked) %></p>
+                <% elsif given_up.kept.positive? %>
+                  <p class="text-sm"><%= t ".not_returned", amount: yen(given_up.kept) %> <%= link_to t(".ask_first"), booking_path(secret: given_up.booking.secret), class: "underline" %></p>
+                <% end %>
+              </li>
+            <% end %>
+          </ul>
+        </section>
+      <% end %>
+
+      <% if unfinished.any? || coming.any? %>
+        <section id="unfinished" aria-labelledby="unfinished-title" class="border-l-4 border-yellow bg-line px-5 py-4">
+          <h2 id="unfinished-title" class="mb-2 font-bold"><%= t ".unfinished" %></h2>
+          <ul class="list-disc space-y-1 pl-5">
+            <% if coming.any? %><li><%= t ".reasons.cancelling" %></li><% end %>
+            <% unfinished.each do |reason| %>
+              <li><%= t reason, scope: "open.family_deletions.show.reasons" %></li>
+            <% end %>
+          </ul>
+        </section>
+      <% end %>
+
+      <% if galleries.any? %>
+        <section id="photos" aria-labelledby="photos-title">
+          <h2 id="photos-title" class="mb-3 text-xl font-bold"><%= t ".photos" %></h2>
+          <p class="mb-3"><%= t ".photos_help", count: Family::Deletion::MOST_PHOTOS %></p>
+          <% galleries.each do |activity, photos| %>
+            <details class="border-t border-line py-3 last:border-b">
+              <summary class="cursor-pointer font-bold wrap-anywhere"><%= name_of_activity activity %> (<%= photos.size %>)</summary>
+              <ul class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <% photos.each_with_index do |photo, index| %>
+                  <li>
+                    <label class="block cursor-pointer">
+                      <%= photo_tag photo, sizes: "(min-width: 40rem) 12rem, 50vw", class: "aspect-square w-full object-cover" %>
+                      <span class="flex items-center gap-2 py-2"><%= check_box_tag "photos[]", photo.id, false, id: nil, class: "size-5 shrink-0" %> <%= t ".photo", number: index + 1 %></span>
+                    </label>
+                  </li>
+                <% end %>
+              </ul>
+            </details>
+          <% end %>
+        </section>
+      <% end %>
+
+      <section id="stays" aria-labelledby="stays-title">
+        <h2 id="stays-title" class="mb-3 text-xl font-bold"><%= t ".stays" %></h2>
+        <ul class="list-disc space-y-1 pl-5">
+          <% %i[payments refusal newsletter].each do |kind| %><li><%= t kind, scope: "open.family_deletions.show.kept" %></li><% end %>
+        </ul>
+        <p class="mt-3"><%= t ".other_photos" %></p>
+      </section>
+
+      <button class="button w-full"><%= t ".delete" %></button>
+    <% end %>
+  <% end %>
+  <p class="mt-6"><%= link_to t(".back"), family_path, class: "underline" %></p>
+</div>

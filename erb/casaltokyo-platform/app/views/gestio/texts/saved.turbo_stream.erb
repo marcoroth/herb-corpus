@@ -1,0 +1,32 @@
+<%= turbo_stream.replace "status-#{language}", partial: "gestio/texts/status", locals: { edition: @edition, language: } %>
+<%= turbo_stream.replace "text-actions-#{language}", partial: "gestio/texts/actions", locals: { newest: @edition, language: } %>
+<%= turbo_stream.replace "title-errors-#{language}", partial: "gestio/texts/errors", locals: { id: "title-errors-#{language}", messages: @edition.errors[:title] } %>
+<% @edition.blocks.select(&:checked?).each do |block| %>
+  <%= turbo_stream.replace "errors-#{block.id}", partial: "gestio/texts/errors", locals: { id: "errors-#{block.id}", messages: block.errors.map(&:message) } %>
+<% end %>
+<% Edition::LANGUAGES.each do |other| %>
+  <%= turbo_stream.replace "states-#{other}", partial: "gestio/texts/states", locals: { language: other } %>
+  <%= turbo_stream.update "tab-states-#{other}", text_states(@record, other) %>
+  <% unless translation_asked(other)&.stage == "in_draft" %>
+    <%= turbo_stream.update "translate-#{other}", partial: "gestio/texts/translate", locals: { language: other } %>
+  <% end %>
+  <% unless other == language %>
+    <%# With a second text, the draft of the first can be discarded. The button that withdraws it stays, because
+        it names the edition that this screen shows. %>
+    <%= turbo_stream.replace "discard-place-#{other}", partial: "gestio/texts/discard", locals: { newest: @record.newest_edition(other), language: other } %>
+    <%= turbo_stream.replace "beside-#{other}", partial: "gestio/texts/beside", locals: { language: other } %>
+    <%# Whether the translation still serves depends on its source. The others may name a text that this screen
+        does not show yet, or are waiting for the answer. %>
+    <% unless translation_asked(other)&.stage.in?(%w[working in_draft same_as_live]) %>
+      <%= turbo_stream.update "translation-#{other}", partial: "gestio/texts/translation", locals: { language: other } %>
+    <% end %>
+    <%# A form without a text of its own keeps saying what its copy was made from. %>
+    <% if @record.newest_edition(other) %>
+      <%= turbo_stream.replace "note-#{other}", partial: "gestio/texts/note", locals: { language: other } %>
+    <% end %>
+  <% end %>
+<% end %>
+<%= turbo_stream.replace "note-#{language}", partial: "gestio/texts/note", locals: { language:, beside: params[:beside].presence } %>
+<% if (own = own_view(:saved)) %>
+  <%= render own %>
+<% end %>

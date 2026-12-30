@@ -1,0 +1,62 @@
+<%# locals: (form:, input:) -%>
+<fieldset class="flex flex-col gap-5 border border-line p-4">
+  <legend class="px-1 text-xl font-bold"><%= t "gestio.expenses.treasurer_fields.title" %></legend>
+  <div class="grid gap-5 sm:grid-cols-2">
+    <%= render layout: "gestio/expenses/field", locals: { form:, name: :number, hint: t("gestio.expenses.treasurer_fields.number_hint") } do %>
+      <%= form.text_field :number, maxlength: Expense::LONGEST_TEXT, **input.(:number) %>
+    <% end %>
+    <%= render layout: "gestio/expenses/field", locals: { form:, name: :tax_id, hint: t("gestio.expenses.treasurer_fields.tax_id_hint") } do %>
+      <%= form.text_field :tax_id, maxlength: 40, **input.(:tax_id) %>
+    <% end %>
+    <%= render layout: "gestio/expenses/field", locals: { form:, name: :tax } do %>
+      <%= form.number_field :tax, min: 0, step: 1, **input.(:tax) %>
+    <% end %>
+    <%= render layout: "gestio/expenses/field", locals: { form:, name: :paid_on, hint: t("gestio.expenses.treasurer_fields.paid_on_hint") } do %>
+      <%= form.date_field :paid_on, max: Date.current, **input.(:paid_on) %>
+    <% end %>
+    <%= render layout: "gestio/expenses/field", locals: { form:, name: :category } do %>
+      <%= form.select :category, options_of(Expense::CATEGORIES.keys, "categories"), { include_blank: true }, **input.(:category) %>
+    <% end %>
+    <%= render layout: "gestio/expenses/field", locals: { form:, name: :official_type, hint: t("gestio.expenses.treasurer_fields.official_type_hint") } do %>
+      <%= form.select :official_type, Expense::OFFICIAL_TYPES, { include_blank: true }, **input.(:official_type) %>
+    <% end %>
+    <%= render layout: "gestio/expenses/field", locals: { form:, name: :grant_year_id } do %>
+      <%= form.collection_select :grant_year_id, GrantYear.newest_first, :id, :name, { include_blank: @expense.grant_year.nil? }, **input.(:grant_year_id) %>
+    <% end %>
+    <%= render layout: "gestio/expenses/field", locals: { form:, name: :grant_line } do %>
+      <%= form.select :grant_line, options_of(GrantLine::ALL, "lines"), { include_blank: @expense.grant_line.nil? }, **input.(:grant_line) %>
+    <% end %>
+  </div>
+  <%= render layout: "gestio/expenses/field", locals: { form:, name: :budget_line, hint: t("gestio.expenses.treasurer_fields.budget_line_hint") } do %>
+    <%= form.text_field :budget_line, maxlength: Expense::LONGEST_TEXT, list: "budget-lines", **input.(:budget_line) %>
+    <datalist id="budget-lines"><%= options_for_select budget_lines_for(@expense) %></datalist>
+  <% end %>
+
+  <div class="grid gap-5 sm:grid-cols-2">
+    <% { charged_to_activity: nil, charged_to_grant: t("gestio.expenses.treasurer_fields.charged_hint"), charged_to_other_grant: nil }.each do |name, hint| %>
+      <%= render layout: "gestio/expenses/field", locals: { form:, name:, hint: } do %>
+        <%= form.number_field name, min: 0, step: 1, placeholder: { charged_to_activity: @expense.total, charged_to_grant: (@expense.cost_to_grant if @expense.total) }[name], **input.(name) %>
+      <% end %>
+    <% end %>
+    <%= render layout: "gestio/expenses/field", locals: { form:, name: :other_grant } do %>
+      <%= form.text_field :other_grant, maxlength: Expense::LONGEST_TEXT, **input.(:other_grant) %>
+    <% end %>
+    <%= render layout: "gestio/expenses/field", locals: { form:, name: :currency, hint: t("gestio.expenses.treasurer_fields.currency_hint") } do %>
+      <%= form.text_field :currency, maxlength: 3, pattern: "[A-Za-z]{3}", **input.(:currency) %>
+    <% end %>
+    <%= render layout: "gestio/expenses/field", locals: { form:, name: :foreign_total } do %>
+      <%= form.number_field :foreign_total, min: 0.01, step: 0.01, **input.(:foreign_total) %>
+    <% end %>
+  </div>
+
+  <%= render layout: "gestio/expenses/field", locals: { form:, name: :left_out_because, hint: t("gestio.expenses.treasurer_fields.left_out_hint") } do %>
+    <%= form.text_field :left_out_because, maxlength: Expense::LONGEST_TEXT, **input.(:left_out_because) %>
+  <% end %>
+  <%= render layout: "gestio/expenses/field", locals: { form:, name: :payment_proof } do %>
+    <% if @expense.payment_proof.attached? && @expense.payment_proof.persisted? %>
+      <p class="mb-1"><%= link_to t("gestio.expenses.treasurer_fields.open_proof"), private_file_path(@expense.payment_proof.attachment), target: "_blank", rel: "noopener", class: "underline" %></p>
+    <% end %>
+    <%= form.file_field :payment_proof, accept: "image/*,application/pdf", class: "field", aria: { describedby: "payment_proof-errors" } %>
+  <% end %>
+  <label class="flex items-start gap-3"><%= form.check_box :several_receipts, **input.(:several_receipts, action: "change->receipt#confirm").except(:aria, :autocomplete), class: "mt-0.5 size-5 shrink-0" %> <%= t "gestio.expenses.fields.several_receipts" %></label>
+</fieldset>

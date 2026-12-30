@@ -1,0 +1,55 @@
+<% grant = @year.is_a?(GrantYear) %>
+<% others = @totals.whole.outside.positive? %>
+<% content_for :title, t(grant ? ".title_grant" : ".title_casal", name: @year.name) %>
+
+<% { ".grant" => @grant_years.map { [it, { subvencio: it.starts_on.year }] }, ".casal" => @casal_years.map { [it, { casal: it.year }] } }.each do |label, years| %>
+  <nav aria-label="<%= t label %>" class="mb-3 flex flex-wrap items-center gap-2">
+    <span class="w-full text-sm sm:w-64"><%= t label %></span>
+    <% years.each do |year, address| %>
+      <%= link_to year.name, gestio_expense_totals_path(address), aria: { current: ("page" if year == @year) }, class: "border border-line px-3 py-1 aria-[current=page]:bg-black aria-[current=page]:text-white" %>
+    <% end %>
+  </nav>
+<% end %>
+
+<p class="mt-8 text-3xl font-bold" id="whole"><%= yens @totals.whole.total %></p>
+<p class="text-quiet"><%= t ".from_to", from: l(@year.starts_on, format: :long), to: l(@year.ends_on, format: :long) %> <%= t ".approved", count: @totals.whole.count %></p>
+<% if others %>
+  <p id="outside"><%= t ".others_paid", amount: yens(@totals.whole.outside) %></p>
+<% end %>
+<% if @totals.waiting.count.positive? %>
+  <p id="waiting"><%= t ".waiting", count: @totals.waiting.count, amount: yens(@totals.waiting.spent) %></p>
+<% end %>
+
+<% if @expenses.any? %>
+  <% tables = { ".by_activity" => @totals.by_activity.map { [record_name(it.name), it] } } %>
+  <% tables = { ".by_line" => @totals.by_line.map { [t(it.name, scope: "gestio.expenses.lines"), it] }, **tables } if grant %>
+  <% tables.each do |title, rows| %>
+    <table id="<%= title.delete_prefix(".").dasherize %>" class="mt-8 w-full text-left">
+      <caption class="mb-2 text-left text-xl font-bold"><%= t title %></caption>
+      <thead>
+        <tr class="border-b border-quiet">
+          <th scope="col" class="py-2 pr-3"><span class="sr-only"><%= t title %></span></th>
+          <th scope="col" class="py-2 pr-3 text-right"><%= t ".spent" %></th>
+          <% if others %><th scope="col" class="py-2 pr-3 text-right"><%= t ".others" %></th><% end %>
+          <% if grant %><th scope="col" class="py-2 text-right"><%= t ".to_grant" %></th><% end %>
+        </tr>
+      </thead>
+      <tbody>
+        <% rows.each do |name, sum| %>
+          <tr class="border-b border-line">
+            <th scope="row" class="py-2 pr-3 font-normal wrap-anywhere"><%= name %></th>
+            <td class="py-2 pr-3 text-right whitespace-nowrap"><%= yens sum.total %></td>
+            <% if others %><td class="py-2 pr-3 text-right whitespace-nowrap"><%= yens sum.outside %></td><% end %>
+            <% if grant %><td class="py-2 text-right whitespace-nowrap"><%= yens sum.to_grant %></td><% end %>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+
+  <h2 class="mt-10 mb-3 text-xl font-bold"><%= t ".list" %></h2>
+  <%= render "gestio/expenses/list", expenses: @expenses, warnings: @warnings %>
+  <%= render "shared/pages", page: @page, pages: @pages, address: ->(page) { gestio_expense_totals_path(page: (page unless page == 1), subvencio: params[:subvencio], casal: params[:casal]) } %>
+<% end %>
+
+<p class="mt-10"><%= link_to t(".back"), gestio_expenses_path, class: "underline" %></p>

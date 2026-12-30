@@ -1,0 +1,31 @@
+<%# locals: (booking:) -%>
+<% price = booking.price_now %>
+<% ways = booking.ways_on_offer if price&.positive? %>
+<%= form_with url: booking_confirmation_path, class: "space-y-4" do |form| %>
+  <%= hidden_field_tag :secret, params[:secret], id: nil %>
+  <%= hidden_field_tag :seen, price, id: nil %>
+  <% if price&.positive? %>
+    <% if ways.many? %>
+      <fieldset>
+        <legend class="mb-2 font-bold"><%= t "open.bookings.show.ways_to_pay" %></legend>
+        <% ways.each do |way| %>
+          <label class="flex items-center gap-2 py-1"><%= form.radio_button :way_to_pay, way, required: true, class: "size-4" %> <%= way_to_pay_in_words way, booking %></label>
+        <% end %>
+      </fieldset>
+    <% else %>
+      <%= form.hidden_field :way_to_pay, value: ways.first %>
+    <% end %>
+  <% end %>
+  <%= render "open/consents/fields", questions: [booking.mail_question].compact %>
+  <% button = if ways == [Activity::Places::ONLINE] then t("open.bookings.show.go_to_pay")
+       elsif price&.positive? then t("open.bookings.show.confirm_paid", total: yen(price))
+       else t("open.bookings.show.confirm_free")
+       end %>
+  <%= form.submit button, class: "button w-full text-balance whitespace-normal" %>
+  <% if ways&.many? && ways.include?(Activity::Places::ONLINE) %>
+    <p class="text-sm text-quiet"><%= t "open.bookings.show.online_comes_after" %></p>
+  <% end %>
+<% end %>
+<% if part_on?(:sign_ups) && booking.in_the_form? && booking.activity.path %>
+  <p><%= link_to t("open.bookings.show.back"), new_booking_path(slug: slug_of(booking.activity), **booking.choices), class: "underline" %></p>
+<% end %>

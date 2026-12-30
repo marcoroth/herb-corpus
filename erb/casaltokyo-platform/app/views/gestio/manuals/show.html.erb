@@ -1,0 +1,89 @@
+<% content_for :title, @manual.name %>
+<% last = @manual.series.last_activity %>
+
+<p class="mb-6"><%= link_to t(".back"), gestio_manuals_path, class: "underline" %></p>
+
+<section id="new-activity" class="mb-10 bg-line p-5">
+  <h2 class="mb-1 text-xl font-bold"><%= t ".new_activity" %></h2>
+  <% if last %>
+    <p class="mb-3 text-sm"><%= t ".new_activity_help_html", last: link_to("#{record_name(last)}, #{l last.starts_at.to_date, format: :long}", gestio_activity_tasks_path(last), class: "underline") %></p>
+    <%= form_with url: gestio_manual_activities_path(@manual), class: "flex flex-wrap items-end gap-3" do |form| %>
+      <%= form.hidden_field :activity_id, value: last.id %>
+      <div>
+        <%= form.label :starts_at, t(".starts_at"), class: "mb-1 block font-bold" %>
+        <%= form.datetime_field :starts_at, required: true, include_seconds: false, value: next_time(last), class: "field" %>
+      </div>
+      <%= form.submit t(".create"), class: "button" %>
+    <% end %>
+  <% else %>
+    <p><%= t ".first_activity_html", link: link_to(t(".create_first"), gestio_activities_path(serie: @manual.series_id), class: "underline") %></p>
+  <% end %>
+</section>
+
+<section id="notes" class="mb-10">
+  <%= form_with model: @manual, url: gestio_manual_path(@manual), class: "flex flex-col gap-3" do |form| %>
+    <h2 class="text-xl font-bold"><%= form.label :notes, t("gestio.manuals.fields.notes") %></h2>
+    <%= form.text_area :notes, rows: [@manual.notes.to_s.lines.size + 2, 14].min, class: "field", aria: { describedby: "notes-errors" } %>
+    <%= render "gestio/texts/errors", id: "notes-errors", messages: @manual.errors[:notes] %>
+    <%= render "gestio/settings/guard", record: @manual, save: t(".save_notes") %>
+    <%= form.submit t(".save_notes"), class: "button-quiet self-start" %>
+  <% end %>
+</section>
+
+<%= render "gestio/recaps/lessons", series: @manual.series %>
+<%= render "gestio/manuals/sources/start", manual: @manual if ManualSource.ready? %>
+
+<section id="manual_tasks" class="mb-10">
+  <h2 class="mb-3 text-xl font-bold"><%= t "gestio.manual_tasks.title" %></h2>
+  <ul class="divide-y divide-line border border-line empty:hidden">
+    <% @manual.manual_tasks.includes(:responsible, :second_responsible).each do |task| %>
+      <li id="<%= dom_id task %>" class="flex items-start justify-between gap-4 px-4 py-3">
+        <div class="min-w-0 wrap-anywhere">
+          <h3 class="font-bold"><%= task.name %></h3>
+          <p class="text-sm"><%= days_before_in_words task.days_before %> · <%= people_of task %></p>
+          <% if task.details %>
+            <p class="text-sm whitespace-pre-line"><%= task.details %></p>
+          <% end %>
+        </div>
+        <%= render "gestio/pieces/edit_link", piece: task, owner: @manual %>
+      </li>
+    <% end %>
+  </ul>
+  <%= render "gestio/pieces/add", piece: ManualTask.new, owner: @manual %>
+</section>
+
+<section id="budget_lines" class="mb-10">
+  <h2 class="mb-3 text-xl font-bold"><%= t "gestio.budget_lines.title" %></h2>
+  <ul class="divide-y divide-line border border-line empty:hidden">
+    <% @manual.budget_lines.each do |line| %>
+      <li id="<%= dom_id line %>" class="flex items-start justify-between gap-4 px-4 py-3">
+        <div class="min-w-0 wrap-anywhere">
+          <h3 class="font-bold"><%= [line.name, (yens(line.planned) if line.planned)].compact.join(": ") %></h3>
+          <% if line.note %>
+            <p class="text-sm whitespace-pre-line"><%= line.note %></p>
+          <% end %>
+        </div>
+        <%= render "gestio/pieces/edit_link", piece: line, owner: @manual %>
+      </li>
+    <% end %>
+  </ul>
+  <%= render "gestio/pieces/add", piece: BudgetLine.new, owner: @manual %>
+</section>
+
+<section id="shopping_items" class="mb-10">
+  <h2 class="mb-3 text-xl font-bold"><%= t "gestio.shopping_items.title" %></h2>
+  <%= render "gestio/shopping_items/list", owner: @manual %>
+</section>
+<section id="suppliers" class="mb-10">
+  <h2 class="mb-3 text-xl font-bold"><%= t "gestio.suppliers.title" %></h2>
+  <%= render "gestio/suppliers/list", owner: @manual %>
+</section>
+<section id="mail_texts" class="mb-10">
+  <h2 class="mb-3 text-xl font-bold"><%= t "gestio.mail_texts.title" %></h2>
+  <%= render "gestio/mail_texts/list", manual: @manual %>
+  <%= render "gestio/pieces/add", piece: MailText.new, owner: @manual %>
+</section>
+
+<div class="mt-12 border-t border-line pt-6">
+  <%= gestio_button_to t(".delete"), gestio_manual_path(@manual), method: :delete, form: { data: { turbo_confirm: t(".confirm_deletion", name: @manual.name) } } %>
+</div>

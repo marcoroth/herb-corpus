@@ -1,0 +1,47 @@
+<% content_for :title, record_name(@activity) %>
+<%= render "gestio/activities/plan_nav", activity: @activity %>
+
+<h2 class="text-xl font-bold"><%= t ".title" %></h2>
+<p class="mt-1 mb-4 text-sm text-quiet"><%= @income.grant_year ? t(".counts_in", year: @income.grant_year.name) : t(".no_grant_year") %></p>
+<dl id="income" class="divide-y divide-line border-y border-line">
+  <% { ".of_sign_ups" => @income.of_sign_ups, ".of_others" => @income.of_others, ".total" => @income.total }.each do |label, amount| %>
+    <div class="<%= class_names "flex justify-between gap-4 py-2", "font-bold": label == ".total" %>"><dt><%= t label %></dt><dd><%= yens amount %></dd></div>
+  <% end %>
+</dl>
+<% if @income.of_cancelled.positive? %>
+  <p id="of-cancelled" class="mt-2 text-sm"><%= t ".of_cancelled", amount: yens(@income.of_cancelled) %></p>
+<% end %>
+<% if @income.by_way.any? %>
+  <p id="by-way" class="mt-2 text-sm"><%= @income.by_way.map { |way, amount| "#{t way, scope: "gestio.payments.ways"}: #{yens amount}" }.join(" · ") %></p>
+<% end %>
+
+<% if @income.others.any? %>
+  <h3 class="mt-8 mb-2 text-lg font-bold"><%= t ".of_others" %></h3>
+  <ul id="others" class="divide-y divide-line border border-line">
+    <% @income.others.each do |income| %>
+      <li id="<%= dom_id income %>" class="flex justify-between gap-4 px-4 py-3">
+        <div class="min-w-0">
+          <p class="font-bold wrap-anywhere"><%= income.description %></p>
+          <p class="text-sm text-quiet"><%= [t(income.way, scope: "gestio.payments.ways"), l(income.received_on, format: :short), t("gestio.payments.index.marked_by", name: income.added_by.name)].join(" · ") %></p>
+          <%= button_to t(".delete"), gestio_activity_other_income_path(@activity, income), method: :delete, class: "py-1 underline", form: { data: { turbo_confirm: t(".confirm_deletion", name: income.description) } } %>
+        </div>
+        <p class="shrink-0 font-bold"><%= yens income.amount %></p>
+      </li>
+    <% end %>
+  </ul>
+<% end %>
+
+<h3 class="mt-10 mb-1 text-lg font-bold"><%= t ".add" %></h3>
+<p class="mb-4 text-sm text-quiet"><%= t ".add_help" %></p>
+<%= form_with model: @other_income, url: gestio_activity_other_incomes_path(@activity), class: "flex max-w-md flex-col gap-4" do |form| %>
+  <%= render "gestio/pieces/text", form:, name: :description, required: true, maxlength: 200 %>
+  <%= render "gestio/pieces/text", form:, name: :amount, type: :number_field, min: 1, required: true, inputmode: "numeric" %>
+  <fieldset>
+    <legend class="mb-1 font-bold"><%= t "gestio.payments.index.way" %></legend>
+    <% OtherIncome::WAYS.each do |way| %>
+      <label class="flex items-center gap-3 py-2"><%= form.radio_button :way, way, required: true, id: nil, class: "size-5 shrink-0" %> <%= t way, scope: "gestio.activities.ways_to_pay" %></label>
+    <% end %>
+  </fieldset>
+  <%= render "gestio/pieces/text", form:, name: :received_on, type: :date_field, max: Date.current, required: true %>
+  <%= form.submit t(".save"), class: "button self-start" %>
+<% end %>

@@ -1,0 +1,81 @@
+<% name = Term.find(@term.id).name %>
+<% content_for :title, t(".title", name:) %>
+
+<p class="mb-6 flex flex-wrap gap-x-6 gap-y-2">
+  <%= link_to t(".back"), gestio_terms_path, class: "underline" %>
+  <% if part_on?(:public_site) && part_on?(:activities) %>
+    <%= link_to t(".programme"), programme_path(locale: nil), class: "underline" %>
+  <% end %>
+</p>
+
+<section class="mb-10">
+  <h2 class="mb-4 text-xl font-bold"><%= t ".sessions" %></h2>
+  <% sessions = @term.sessions.includes(:live_editions, current_editions: :source).to_a %>
+  <% if sessions.empty? %>
+    <p><%= t ".no_sessions" %></p>
+  <% else %>
+    <ul class="divide-y divide-line border border-line">
+      <% sessions.each do |session| %>
+        <li id="<%= dom_id session %>" class="px-4 py-3">
+          <h3 class="font-bold wrap-anywhere"><%= link_to record_name(session), gestio_activity_text_path(session, session.language_written), class: "underline" %></h3>
+          <p class="text-sm"><%= [l(session.starts_at, format: :default), activity_state(session)].join(" · ") %></p>
+          <ul class="mt-1 text-sm">
+            <% Edition::LANGUAGES.each do |language| %>
+              <li><%= language_name language %>: <%= text_states session, language %></li>
+            <% end %>
+          </ul>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>
+
+<section id="calendar" class="mb-10">
+  <h2 class="mb-2 text-xl font-bold"><%= t ".calendar" %></h2>
+  <p class="mb-4 text-sm"><%= t ".calendar_help", days: GuestNotice::PREPARE_BEFORE %></p>
+  <% notices = @term.guest_notices.newest_first.includes(:sent_by).to_a %>
+  <% if notices.any? %>
+    <ul class="mb-4 text-sm">
+      <% notices.each do |notice| %>
+        <li><%= link_to notice_name(notice), gestio_guest_notice_path(notice), class: "underline" %>: <%= notice_state notice %></li>
+      <% end %>
+    </ul>
+  <% end %>
+  <%= gestio_button_to t(".prepare_calendar"), gestio_term_calendar_notice_path(@term) %>
+</section>
+
+<section class="mb-10 bg-line p-5">
+  <h2 class="mb-2 text-xl font-bold"><%= t ".new_session" %></h2>
+  <p class="mb-4 text-sm"><%= t ".new_session_help" %></p>
+  <%= form_with model: @new_session, scope: :session, url: gestio_term_sessions_path(@term), class: "grid gap-4 sm:grid-cols-2" do |form| %>
+    <div class="sm:col-span-2">
+      <%= form.label :title, t(".session_title"), class: "mb-1 block font-bold" %>
+      <%= form.text_field :title, required: true, maxlength: Edition::LONGEST_TITLE, autocomplete: "off", class: "field", aria: { describedby: "title-errors" } %>
+      <%= render "gestio/texts/errors", id: "title-errors", messages: @new_session.errors[:title] %>
+    </div>
+    <%= render "gestio/activities/moment", fields: form, name: :starts_at, required: true %>
+    <%= render "gestio/activities/moment", fields: form, name: :ends_at, required: true %>
+    <div>
+      <%= form.label :price, t(".price"), class: "mb-1 block font-bold" %>
+      <%= form.number_field :price, required: true, min: 0, class: "field", aria: { describedby: "price-errors" } %>
+      <%= render "gestio/texts/errors", id: "price-errors", messages: @new_session.errors[:price] %>
+    </div>
+    <%= form.submit t(".add_session"), class: "button self-end justify-self-start" %>
+  <% end %>
+</section>
+
+<section>
+  <h2 class="mb-4 text-xl font-bold"><%= t ".settings" %></h2>
+  <%= form_with model: @term, url: gestio_term_path(@term), class: "grid gap-4 sm:grid-cols-2" do |form| %>
+    <%= render "gestio/terms/fields", form: %>
+    <div class="sm:col-span-2"><%= photo_picker form, :poster_id, label: t("gestio.terms.fields.poster"), multiple: false %>
+      <%= render "gestio/texts/errors", id: "poster-errors", messages: @term.errors[:poster_id] %></div>
+    <div class="contents *:sm:col-span-2"><%= render "gestio/settings/guard", record: @term, save: t(".save") %></div>
+    <%= form.submit t(".save"), class: "button justify-self-start" %>
+  <% end %>
+  <% if sessions.empty? %>
+    <div class="mt-10 border-t border-line pt-6">
+      <%= gestio_button_to t(".delete"), gestio_term_path(@term), method: :delete, form: { data: { turbo_confirm: t(".confirm_deletion", name:) } } %>
+    </div>
+  <% end %>
+</section>

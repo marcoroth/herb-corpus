@@ -1,0 +1,65 @@
+<% total = @payable.total %>
+<% kinds = Payment.kinds_for(total) %>
+<% words = "open.payments.#{@payable.model_name.singular}" %>
+<% content_for :loads_by_itself, "yes" %>
+<% content_for :head do %>
+  <meta name="turbo-visit-control" content="reload">
+<% end %>
+<div class="mx-auto max-w-md space-y-6">
+  <%= render "open/shared/heading", title: t(".title") %>
+  <%= render "open/payments/#{@payable.model_name.singular}", payable: @payable %>
+
+  <%= guarded_form_with url: payment_path, class: "space-y-6", data: {
+        controller: "payment",
+        action: "submit->payment#pay payment:ready->turnstile#ask payment:tried->turnstile#renew pageshow@window->payment#reload",
+        payment_accepts_value: kinds, payment_amount_value: total, payment_key_value: stripe_key,
+        payment_language_value: stripe_language, payment_placeholders_value: { expiry: t(".expiry_example") },
+        payment_script_value: stripe_script, payment_texts_value: refusals_in_words
+      } do |form| %>
+    <%= hidden_field_tag :payable, @payable.id, id: nil %>
+    <%= hidden_field_tag :seen, total, id: nil %>
+    <p data-payment-target="problem" role="alert" class="bg-red-100 px-4 py-3 text-red-900" hidden></p>
+    <noscript><p><%= t ".without_javascript" %></p></noscript>
+
+    <% if kinds.include? "card" %>
+      <section data-payment-target="wallets" class="space-y-3" hidden>
+        <p><%= t "wallet", scope: words, total: yen(total) %></p>
+        <div data-payment-target="walletButtons"></div>
+        <button type="submit" name="way" data-payment-target="wallet" hidden></button>
+      </section>
+
+      <section class="space-y-3" aria-labelledby="card">
+        <h2 id="card" class="text-xl font-bold"><%= t ".card" %></h2>
+        <div>
+          <label for="card-number"><%= t ".number" %></label>
+          <div id="card-number" data-payment-target="number" class="field"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="card-expiry"><%= t ".expiry" %></label>
+            <div id="card-expiry" data-payment-target="expiry" class="field"></div>
+          </div>
+          <div>
+            <label for="card-cvc"><%= t ".cvc" %></label>
+            <div id="card-cvc" data-payment-target="cvc" class="field"></div>
+          </div>
+        </div>
+        <p class="text-sm text-quiet"><%= t ".cvc_help" %></p>
+        <%= form.button t("pay", scope: words, total: yen(total)), type: "submit", name: "way", value: "card", disabled: true, class: "button w-full text-balance", data: { payment_target: "button" } %>
+      </section>
+    <% end %>
+
+    <% if kinds.include? "paypay" %>
+      <section class="space-y-3" aria-labelledby="paypay">
+        <h2 id="paypay" class="text-xl font-bold">PayPay</h2>
+        <p class="text-sm text-quiet"><%= t ".paypay_help" %></p>
+        <%= form.button t("pay_with_paypay", scope: words, total: yen(total)), type: "submit", name: "way", value: "paypay", disabled: true, class: "#{kinds.one? ? "button" : "button-quiet"} w-full text-balance", data: { payment_target: "button" } %>
+      </section>
+    <% end %>
+    <p data-payment-target="busy" role="status" hidden><%= t ".busy" %></p>
+  <% end %>
+
+  <% if opened_by_link? %>
+    <p><%= link_to t(".back"), leave_payment_path, class: "underline" %></p>
+  <% end %>
+</div>

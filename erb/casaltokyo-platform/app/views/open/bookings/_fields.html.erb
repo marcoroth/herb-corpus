@@ -1,0 +1,72 @@
+<%# locals: (form:) -%>
+<% booking = form.object %>
+<% activity = booking.activity %>
+<div>
+  <%= form.label :name, class: "mb-1 block font-bold" %>
+  <%= form.text_field :name, required: true, maxlength: 100, autocomplete: "name", class: "field" %>
+</div>
+<div>
+  <%= form.label :email_address, class: "mb-1 block font-bold" %>
+  <%# Not an email field: the browser would refuse the letters in full width of a Japanese keyboard. %>
+  <%= form.text_field :email_address, required: true, pattern: ".+[@＠].+", maxlength: Identity::LONGEST_ADDRESS, autocomplete: "email", autocapitalize: "none", spellcheck: false, inputmode: "email", class: "field", aria: { describedby: "email-help" } %>
+  <p id="email-help" class="mt-1 text-sm text-quiet"><%= t "open.bookings.form.email_help" %></p>
+</div>
+<% if activity.asks? :phone %>
+  <div>
+    <%= form.label :phone, class: "mb-1 block font-bold" %>
+    <%= form.text_field :phone, required: true, inputmode: "tel", autocomplete: "tel", class: "field" %>
+  </div>
+<% end %>
+<% if activity.asks? :language %>
+  <div>
+    <%= form.label :language, class: "mb-1 block font-bold" %>
+    <%= form.select :language, Edition::LANGUAGES.map { [t(it, scope: "public.languages"), it] }, {}, class: "field" %>
+  </div>
+<% end %>
+
+<% if activity.asks? :photos %>
+  <p class="[&_a]:underline"><%= t "open.bookings.form.photos_intro_html", link: legal_path("photos")&.then { link_to t("open.bookings.form.photos_link"), it, target: "_blank", rel: "noopener" } %></p>
+<% end %>
+<%= form.fields_for :attendees do |fields| %>
+  <% attendee = fields.object %>
+  <% if attendee.asked? %>
+    <fieldset class="space-y-3 border border-line p-4">
+      <%= fields.hidden_field :category, id: nil %>
+      <legend class="px-1 font-bold"><%= name_of_piece attendee %></legend>
+      <% if attendee.asked_name? %>
+        <div>
+          <%= fields.label :name, class: "mb-1 block" %>
+          <%= fields.text_field :name, required: true, maxlength: 100, autocomplete: "off", class: "field" %>
+        </div>
+      <% end %>
+      <% if attendee.asked_age? %>
+        <div>
+          <%= fields.label :age, class: "mb-1 block" %>
+          <%= fields.select :age, Attendee::AGES.fetch(attendee.category).to_a, { include_blank: true }, required: true, class: "field w-24" %>
+        </div>
+      <% end %>
+      <% if activity.asks? :allergies %>
+        <div>
+          <%= fields.label :allergies, class: "mb-1 block" %>
+          <%= fields.text_field :allergies, maxlength: 1000, autocomplete: "off", class: "field" %>
+        </div>
+      <% end %>
+      <% if activity.asks? :photos %>
+        <fieldset class="space-y-1">
+          <legend class="mb-1"><%= t "open.bookings.form.photos" %></legend>
+          <% { true => "photos_accepted", false => "photos_refused" }.each do |answer, words| %>
+            <label class="flex items-start gap-2"><%= fields.radio_button :photos_allowed, answer, class: "mt-1 size-4 shrink-0" %> <%= t words, scope: "open.bookings.form" %></label>
+          <% end %>
+        </fieldset>
+      <% end %>
+    </fieldset>
+  <% end %>
+<% end %>
+
+<% if booking.code.present? || (activity.priced? && activity.ticket_codes.usable.any?) %>
+  <div>
+    <%= form.label :code, class: "mb-1 block font-bold" %>
+    <%= form.text_field :code, maxlength: 40, autocomplete: "off", autocapitalize: "characters", spellcheck: false, class: "field", aria: { describedby: "code-help" } %>
+    <p id="code-help" class="mt-1 text-sm text-quiet"><%= t "open.bookings.form.code_help" %></p>
+  </div>
+<% end %>

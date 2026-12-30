@@ -1,0 +1,55 @@
+<% content_for :title, t(".title") %>
+
+<%= form_with model: @edition, url: gestio_activities_path, class: "mb-10 grid gap-4 bg-line p-5 sm:grid-cols-2" do |form| %>
+  <div class="sm:col-span-2">
+    <%= form.label :title, t(".new_title"), class: "mb-1 block font-bold" %>
+    <%= form.text_field :title, maxlength: Edition::LONGEST_TITLE, required: true, autocomplete: "off", class: "field", aria: { describedby: ("title-errors" if @edition.errors[:title].any?) } %>
+    <%= render "gestio/texts/errors", id: "title-errors", messages: @edition.errors[:title] %>
+  </div>
+  <%= fields_for :record, @record do |fields| %>
+    <%= render "gestio/activities/moment", fields:, name: :starts_at, required: true %>
+    <%= render "gestio/activities/moment", fields:, name: :ends_at, required: true %>
+    <div>
+      <%= fields.label :kind_name, t("gestio.activities.fields.kind_name"), class: "mb-1 block font-bold" %>
+      <%= fields.select :kind_name, kinds_to_choose(@record), {}, class: "field" %>
+    </div>
+    <div>
+      <%= fields.label :series_id, t("gestio.activities.fields.series"), class: "mb-1 block font-bold" %>
+      <%= fields.collection_select :series_id, Series.in_order, :id, :name, { include_blank: t("gestio.activities.fields.no_series") }, class: "field", aria: { describedby: "series-help" } %>
+      <p id="series-help" class="mt-1 text-sm text-quiet"><%= t ".takes_manual" %></p>
+    </div>
+  <% end %>
+  <div>
+    <%= form.label :language, t("gestio.texts.language"), class: "mb-1 block font-bold" %>
+    <%= form.select :language, Edition::LANGUAGES.map { [language_name(it), it] }, {}, class: "field" %>
+  </div>
+  <%= form.submit t(".create"), class: "button self-end justify-self-start" %>
+<% end %>
+
+<nav aria-label="<%= t ".title" %>" class="mb-4">
+  <ul class="flex flex-wrap gap-2">
+    <% { ".upcoming" => [gestio_activities_path, !@past], ".past" => [gestio_activities_path(quan: "passades"), @past] }.each do |label, (path, current)| %>
+      <li><%= link_to t(label), path, aria: { current: ("page" if current) }, class: "block border border-line px-4 py-2 font-bold aria-[current=page]:bg-black aria-[current=page]:text-white" %></li>
+    <% end %>
+  </ul>
+</nav>
+
+<% if @records.empty? %>
+  <p><%= t @past ? ".none_past" : ".none" %></p>
+<% else %>
+  <ul class="divide-y divide-line border border-line">
+    <% @records.each do |activity| %>
+      <li id="<%= dom_id activity %>" class="px-4 py-3">
+        <h2 class="font-bold wrap-anywhere"><%= link_to record_name(activity), editor_path(activity, language: activity.language_written), class: "underline" %></h2>
+        <p class="text-sm"><%= [l(activity.starts_at, format: :default), activity_state(activity)].join(" · ") %></p>
+        <p class="text-sm text-quiet"><%= kind_label(activity.kind_name) %></p>
+        <ul class="mt-1 text-sm">
+          <% Edition::LANGUAGES.each do |language| %>
+            <li><%= language_name language %>: <%= text_states activity, language %></li>
+          <% end %>
+        </ul>
+      </li>
+    <% end %>
+  </ul>
+  <%= render "shared/pages", page: @page, pages: @pages, address: ->(page) { gestio_activities_path(page: (page unless page == 1), quan: params[:quan]) } %>
+<% end %>

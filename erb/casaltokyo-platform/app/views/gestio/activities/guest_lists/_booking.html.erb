@@ -1,0 +1,41 @@
+<%# locals: (booking:, list:) -%>
+<li id="<%= dom_id booking %>" class="px-4 py-3">
+  <div class="flex justify-between gap-4">
+    <h3 class="min-w-0 font-bold wrap-anywhere"><%= booking_name booking %></h3>
+    <p class="<%= class_names "shrink-0 text-right", "font-bold text-red-900": booking.unpaid? %>"><%= yens booking.total unless booking.free? %><span class="block text-sm"><%= payment_of_guest booking %></span></p>
+  </div>
+  <ul>
+    <% list.people_of(booking).each do |person| %>
+      <li class="wrap-anywhere">
+        <%= [name_of_guest(person), (t("gestio.guests.age", count: person.age) if person.age)].compact.join(", ") %>
+        <% if (photos = photos_in_words(list, person)) %><span class="<%= class_names "text-sm", "font-bold text-red-900": list.no_photos?(person) %>">· <%= photos %></span><% end %>
+        <% if (allergies = person.allergies_now) %><span class="block border-l-4 border-red pl-2 whitespace-pre-line"><strong><%= t "gestio.guests.allergies" %></strong> <%= allergies %></span><% end %>
+      </li>
+    <% end %>
+    <% pieces_in_words(list.products_of(booking)).each do |products| %>
+      <li class="wrap-anywhere"><%= products %></li>
+    <% end %>
+  </ul>
+  <% if (names = list.others_without_photos(booking)).any? %>
+    <p class="text-sm font-bold text-red-900 wrap-anywhere"><%= t "gestio.guests.photos.others", names: names.to_sentence %></p>
+  <% end %>
+  <%= render("gestio/payments/receipt", booking:) if booking.unpaid? %>
+  <details class="mt-1">
+    <summary class="cursor-pointer py-1 text-sm underline"><%= t "gestio.guests.more" %></summary>
+    <div class="space-y-2 py-2 text-sm">
+      <% if booking.phone %><p><%= link_to booking.phone, "tel:#{booking.phone.delete("^0-9+")}", class: "underline" %></p><% end %>
+      <p class="wrap-anywhere"><%= booking.email_address ? mail_to(booking.email_address, class: "underline") : t("gestio.guests.no_address") %> · <%= t booking.language, scope: "public.languages" %></p>
+      <% if booking.ticket_code %><p><%= t "gestio.guests.with_code", code: booking.ticket_code.code %></p><% end %>
+      <% if booking.added_by %><p><%= t "gestio.guests.added_by", name: booking.added_by.name %></p><% end %>
+      <% unless list.activity.cancelled? %>
+        <div class="flex flex-wrap gap-2">
+          <%= link_to t("gestio.guests.open"), booking_path(secret: booking.secret, locale: nil), class: "button-quiet" unless list.activity.finished? %>
+          <% if booking.unpaid? %>
+            <%= gestio_button_to t("gestio.guests.make_free"), gestio_booking_exemption_path(booking), params: { seen: booking.total }, form: { data: { turbo_confirm: t("gestio.guests.confirm_free", name: booking_name(booking)) } } %>
+          <% end %>
+          <%= gestio_button_to t("gestio.guests.cancel"), gestio_booking_path(booking), method: :delete, params: { seen: booking.standing }, form: { data: { turbo_confirm: t("gestio.guests.confirm_cancelling", name: booking_name(booking)) } } %>
+        </div>
+      <% end %>
+    </div>
+  </details>
+</li>

@@ -1,0 +1,78 @@
+<% content_for :title, t(".title") %>
+
+<% if @lists.any? %>
+  <section aria-labelledby="cancelled" class="mb-10">
+    <h2 id="cancelled" class="mb-3 text-xl font-bold"><%= t ".cancelled" %></h2>
+    <ul class="divide-y divide-line border border-line">
+      <% @lists.each do |list| %>
+        <li id="<%= dom_id list.activity %>" class="flex flex-wrap items-center justify-between gap-4 px-4 py-3">
+          <span class="font-bold wrap-anywhere"><%= list.activity.name %></span>
+          <%= link_to t(".see_list", amount: yens(list.total)), gestio_activity_refunds_path(list.activity), class: "button" %>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>
+
+<h2 class="mb-3 text-xl font-bold"><%= t ".requests" %></h2>
+<% if @requests.any? %>
+  <ul id="requests" class="divide-y divide-line border border-line">
+    <% @requests.each do |refund_request| %>
+      <li id="<%= dom_id refund_request %>" class="px-4 py-3">
+        <div class="flex justify-between gap-4">
+          <div class="min-w-0">
+            <h3 class="font-bold wrap-anywhere"><%= refund_request.booking.name || t(".forgotten") %></h3>
+            <p class="text-sm text-quiet wrap-anywhere"><%= refund_request.booking.activity.name %> · <%= l refund_request.created_at, format: :short %></p>
+            <% if refund_request.moved? %><p class="font-bold"><%= t ".moved" %></p><% end %>
+            <% if refund_request.payment.refunded.positive? %><p class="font-bold"><%= t ".given_back_before", amount: yens(refund_request.payment.refunded) %></p><% end %>
+            <% if refund_request.reason %><p class="mt-1 whitespace-pre-line wrap-anywhere"><%= refund_request.reason %></p><% end %>
+          </div>
+          <p class="shrink-0 font-bold"><%= yens refund_request.amount %></p>
+        </div>
+        <div class="mt-3 flex flex-wrap items-start gap-4">
+          <%= button_to t(refund_request.to_give.zero? ? ".nothing_left" : ".give_all", amount: yens(refund_request.to_give)), gestio_refund_request_path(refund_request), method: :patch, params: { decision: "all" }, class: "button" %>
+          <% if refund_request.can_be_turned_down? %>
+            <details class="min-w-0 grow">
+              <summary class="cursor-pointer py-2 underline"><%= t(refund_request.owed_whole? ? ".give_nothing" : ".give_less") %></summary>
+              <%= form_with url: gestio_refund_request_path(refund_request), method: :patch, class: "mt-3 flex flex-col gap-4 sm:max-w-md" do |form| %>
+                <label class="block"><span class="mb-1 block font-bold"><%= t ".reason" %></span>
+                  <%= form.text_area :reason, rows: 3, required: true, maxlength: Refund::LONGEST_NOTE, id: nil, class: "field" %></label>
+                <% unless refund_request.owed_whole? %>
+                  <label class="block"><span class="mb-1 block font-bold"><%= t ".part" %></span>
+                    <%= form.number_field :amount, min: 1, max: [refund_request.to_give, refund_request.amount - 1].min, inputmode: "numeric", id: nil, class: "field" %></label>
+                <% end %>
+                <div class="flex flex-wrap gap-3">
+                  <%= form.button t(".give_part"), name: :decision, value: "part", class: "button" unless refund_request.owed_whole? %>
+                  <%= form.button t(".give_nothing"), name: :decision, value: "nothing", class: "button-quiet" %>
+                </div>
+              <% end %>
+            </details>
+          <% end %>
+        </div>
+      </li>
+    <% end %>
+  </ul>
+<% else %>
+  <p><%= t ".no_requests" %></p>
+<% end %>
+
+<% if @refunds.any? %>
+  <h2 class="mt-10 mb-3 text-xl font-bold"><%= t ".refunds" %></h2>
+  <ul id="refunds" class="divide-y divide-line border border-line">
+    <% @refunds.each do |refund| %>
+      <li id="<%= dom_id refund %>" class="flex justify-between gap-4 px-4 py-3">
+        <div class="min-w-0">
+          <h3 class="font-bold wrap-anywhere"><%= refund.payer || t(".forgotten") %></h3>
+          <p class="text-sm text-quiet wrap-anywhere"><%= refund.payment&.payable&.name_for_board %></p>
+          <p class="text-sm"><%= refund_in_words refund %></p>
+          <% if refund.another_way? %>
+            <%= button_to t(".other_way"), gestio_refund_other_way_path(refund), class: "button-quiet my-2 text-sm", form: { data: { turbo_confirm: t(refund.at_square? ? ".square_sure" : ".other_way_sure") } } %>
+          <% end %>
+          <p class="text-sm text-quiet wrap-anywhere"><%= [t(refund.reason, scope: "gestio.refunds.reasons"), refund.decided_by&.name, refund.note].compact.join(" · ") %></p>
+        </div>
+        <p class="shrink-0 font-bold"><%= yens refund.amount %></p>
+      </li>
+    <% end %>
+  </ul>
+  <%= render "shared/pages", page: @page, pages: @pages, address: ->(page) { gestio_refunds_path(page: (page unless page == 1)) } %>
+<% end %>

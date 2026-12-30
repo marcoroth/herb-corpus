@@ -1,0 +1,72 @@
+<% content_for :title, record_name(@activity) %>
+<% memorandum = @activity.memorandum %>
+<% if @activity.dated? %>
+  <%= render "gestio/activities/plan_nav", activity: @activity %>
+<% end %>
+<% if (year = @activity.counted_in) %><p class="mb-6"><%= link_to t(".back", year: year.name), gestio_grant_report_path(any: year.starts_on.year), class: "underline" %></p><% end %>
+
+<section id="texts" class="max-w-2xl">
+  <h2 class="mb-1 text-xl font-bold"><%= t ".texts" %></h2>
+  <p class="mb-4 text-sm text-quiet"><%= t ".texts_help" %></p>
+  <% if memorandum.held.nil? %>
+    <p id="not-over" class="mb-4"><%= t ".not_over" %></p>
+  <% end %>
+  <dl class="mb-6 divide-y divide-line border-y border-line">
+    <% memorandum_facts(memorandum).each do |name, words| %>
+      <div class="py-2 sm:flex sm:gap-4"><dt class="font-bold sm:w-48 sm:shrink-0"><%= t name, scope: "gestio.memorandums.facts" %></dt><dd class="wrap-anywhere"><%= words %></dd></div>
+    <% end %>
+  </dl>
+  <% if memorandum.by_hand.any? %>
+    <p id="by-hand" class="mb-6"><%= t ".by_hand", what: memorandum.by_hand.map { t(it, scope: "gestio.memorandums.by_hand") }.to_sentence %></p>
+  <% end %>
+  <% if @activity.recap %>
+    <%= render "gestio/accounts/copy", id: "description", label: t(".description", count: @activity.recap.report.length), text: @activity.recap.report, lang: "ca", rows: 10 %>
+  <% elsif @activity.over? %>
+    <p id="no-recap"><%= t ".no_recap" %> <%= link_to t(".write_recap"), gestio_activity_recap_path(@activity), class: "underline" %></p>
+  <% end %>
+</section>
+
+<section id="messages" class="mt-12 max-w-2xl border-t border-line pt-6">
+  <h2 class="mb-1 text-xl font-bold"><%= t ".messages" %></h2>
+  <p class="mb-4 text-sm text-quiet"><%= t ".messages_help" %></p>
+  <% messages = memorandum.messages %>
+  <div class="space-y-6">
+    <% messages.each do |message| %>
+      <div>
+        <%= render "gestio/accounts/copy", label: "#{message_kind message} · #{l message.day, format: :long}", text: message.text, lang: "ca", rows: 5 %>
+        <% if message.address %><p class="mt-1 text-sm wrap-anywhere"><%= link_to message.address, message.address, class: "underline" %></p><% end %>
+      </div>
+    <% end %>
+  </div>
+  <% if messages.empty? %><p><%= t ".no_messages" %></p><% end %>
+</section>
+
+<section id="photos" class="mt-12 border-t border-line pt-6">
+  <h2 class="mb-1 text-xl font-bold"><%= t ".photos" %></h2>
+  <p class="mb-4 text-sm text-quiet"><%= t ".photos_help" %></p>
+  <% waiting, ready = @sample.checks.partition(&:needed?) %>
+  <%# Nobody can look for people in a picture that does not show yet. %>
+  <% waiting.each do |check| %>
+    <% if check.photo.ready? %>
+      <%= render "gestio/photo_checks/check", check:, url: gestio_activity_memorandum_photo_check_path(@activity), id: dom_id(check.photo, :check) %>
+    <% else %>
+      <p class="mb-4"><%= t check.photo.failed? ? ".not_made" : ".not_ready", name: photo_name(check.photo) %></p>
+    <% end %>
+  <% end %>
+  <% if ready.any? %>
+    <ul id="ready" class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <% ready.each do |check| %>
+        <li>
+          <%= render "gestio/photos/thumbnail", photo: check.photo %>
+          <% if check.photo.ready? %><%= link_to t(".download"), check.photo.address(:social), download: "#{@activity.name.parameterize}-#{check.photo.id.last 6}.jpg", class: "text-sm underline" %><% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+  <%= form_with model: @sample, url: gestio_activity_memorandum_sample_path(@activity), method: :patch, class: "flex flex-col items-start gap-4" do |form| %>
+    <%= photo_picker form, :photo_ids, label: t(".choose") %>
+    <%= render "gestio/texts/errors", id: "photo_ids-errors", messages: @sample.errors[:photo_ids] %>
+    <%= render "gestio/settings/guard", record: @sample, save: t(".save") %>
+    <%= form.submit t(".save"), class: "button" %>
+  <% end %>
+</section>

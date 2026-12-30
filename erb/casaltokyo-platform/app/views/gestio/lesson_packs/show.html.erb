@@ -1,0 +1,97 @@
+<% content_for :title, pupil_label(@pack) %>
+
+<p class="mb-6"><%= link_to t(".back"), gestio_lesson_packs_path, class: "underline" %></p>
+<%= render "missing" if @pack.offered? %>
+
+<dl class="mb-6 grid gap-x-6 gap-y-2 sm:grid-cols-[max-content_1fr]">
+  <% { state: t(@pack.state, scope: "gestio.lesson_packs.states"), pack_offer: "#{pack_in_words @pack}, #{yens @pack.price}", contact: @pack.contact&.then { link_to it.email_address || it.label, gestio_contact_path(it), class: "underline" },
+       teacher: @pack.teacher&.label, expires_on: l(@pack.expires_on_in_database, format: :long), paid_at: @pack.paid_at&.then { l it, format: :long }, activity: @pack.activity&.then { "#{it.name}, #{it.grant_year.name}" },
+       **(@pack.stopped? ? stop_in_words(@pack) : {}) }.compact.each do |name, value| %>
+    <dt class="font-bold"><%= t name, scope: "gestio.lesson_packs.fields" %></dt>
+    <dd class="wrap-anywhere"><%= value %></dd>
+  <% end %>
+</dl>
+
+<% if @pack.offered? %>
+  <section id="offer">
+    <h2 class="mb-2 text-xl font-bold"><%= t ".link" %></h2>
+    <p class="mb-3 text-sm text-quiet"><%= t ".link_help" %></p>
+    <div class="flex flex-wrap items-center gap-2 sm:max-w-xl" data-controller="clipboard">
+      <%= render "gestio/personal_links/copy", address: lesson_pack_url(secret: @pack.secret, locale: (@pack.language unless @pack.language == "ca")), label: t(".link") %>
+    </div>
+    <div class="mt-4"><%= gestio_button_to t(".cancel"), gestio_lesson_pack_cancellation_path(@pack), form: { data: { turbo_confirm: t(".confirm_cancelling") } } %></div>
+  </section>
+<% elsif @pack.paid? || @pack.stopped? %>
+  <% if @pack.paid_before_platform? %>
+    <section id="paid-before" class="mb-8">
+      <p class="mb-4"><%= t ".paid_before", count: @pack.given_before %></p>
+      <% if @pack.paid? && !@pack.link_over? %>
+        <h2 class="mb-2 text-xl font-bold"><%= t ".pupil_link" %></h2>
+        <p class="mb-3 text-sm text-quiet"><%= t ".pupil_link_help" %></p>
+        <div class="flex flex-wrap items-center gap-2 sm:max-w-xl" data-controller="clipboard">
+          <%= render "gestio/personal_links/copy", address: lesson_pack_url(secret: @pack.secret, locale: (@pack.language unless @pack.language == "ca")), label: t(".pupil_link") %>
+        </div>
+      <% end %>
+    </section>
+  <% end %>
+  <section id="lessons">
+    <h2 class="mb-2 text-xl font-bold"><%= t "lesson_packs.left", count: @pack.left, total: @pack.lesson_count %></h2>
+    <% if @pack.stopped? %>
+      <p class="mb-3"><%= pack_stands @pack %></p>
+    <% elsif @pack.expired? %>
+      <p class="mb-3"><%= t "lesson_packs.expired", day: l(@pack.expires_on_in_database, format: :long) %> <%= t ".extend" %></p>
+    <% elsif @pack.left.positive? %>
+      <p class="mb-3 text-sm text-quiet"><%= t ".mark_help" %></p>
+      <%= form_with url: gestio_lesson_pack_lessons_path(@pack), class: "mb-4 flex flex-wrap items-end gap-2" do |form| %>
+        <%= form.hidden_field :seen, value: @pack.left, id: nil %>
+        <div>
+          <%= form.label :given_on, t(".given_on"), class: "mb-1 block font-bold" %>
+          <%= form.date_field :given_on, value: Date.current, min: @pack.offered_on, max: Date.current, required: true, class: "field" %>
+        </div>
+        <%= form.submit t(".mark"), class: "button" %>
+      <% end %>
+    <% end %>
+    <% if @pack.lessons.any? %>
+      <ul class="divide-y divide-line border border-line sm:max-w-xl">
+        <% @pack.lessons.includes(:marked_by, :personal_link).each do |lesson| %>
+          <li id="<%= dom_id lesson %>" class="flex items-center justify-between gap-4 px-4 py-2">
+            <p><%= l lesson.given_on, format: :long %>
+              <span class="block text-sm text-quiet"><%= t ".marked_by", name: lesson.marked_by&.name || lesson.personal_link&.person || t("gestio.lesson_packs.forgotten") %></span></p>
+            <% if @pack.paid? %><%= gestio_button_to t(".undo"), gestio_lesson_pack_lesson_path(@pack, lesson), method: :delete, form: { data: { turbo_confirm: t(".confirm_undoing") } } %><% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+    <% if @pack.can_be_stopped? %>
+      <p class="mt-4"><%= link_to t(".stop"), new_gestio_lesson_pack_stop_path(@pack), class: "underline" %></p>
+    <% end %>
+  </section>
+<% end %>
+
+<% if @pack.offered? || @pack.paid? %>
+  <% links = LessonPack.links_of(@pack.teacher) if @pack.teacher %>
+  <% if @pack.teacher&.teacher? || links.present? %>
+    <section id="teacher" class="mt-10">
+      <h2 class="mb-2 text-xl font-bold"><%= t ".teacher_link" %></h2>
+      <p class="mb-3 text-sm text-quiet"><%= t ".teacher_link_help", day: l(LessonPack.teacher_links_end_at.to_date, format: :long) %></p>
+      <%= render "gestio/personal_links/list", links:, address: ->(link) { lessons_url(secret: link.secret) }, cancel: ->(link) { gestio_lesson_pack_teacher_link_path(@pack, link) } %>
+      <%= gestio_button_to t(".make_link"), gestio_lesson_pack_teacher_links_path(@pack) if @pack.teacher.teacher? %>
+    </section>
+  <% end %>
+
+  <section id="settings" class="mt-10 border-t border-line pt-6">
+    <h2 class="mb-4 text-xl font-bold"><%= t ".settings" %></h2>
+    <%= form_with model: [:gestio, @pack], class: "flex flex-col gap-4 sm:max-w-xl" do |form| %>
+      <%= render "gestio/texts/errors", id: "base-errors", messages: @pack.errors[:base] %>
+      <div>
+        <%= form.label :expires_on, t("gestio.lesson_packs.fields.expires_on"), class: "mb-1 block font-bold" %>
+        <%= form.date_field :expires_on, min: @pack.expires_on_in_database, required: true, class: "field sm:max-w-xs", aria: { describedby: "expires-errors expires-help" } %>
+        <%= render "gestio/texts/errors", id: "expires-errors", messages: @pack.errors[:expires_on] %>
+        <p id="expires-help" class="mt-1 text-sm text-quiet"><%= t ".only_later" %></p>
+      </div>
+      <%= render "teacher", form:, prompt: @pack.teacher.nil? %>
+      <%= render "gestio/settings/guard", record: @pack, save: t(".save") %>
+      <div><%= form.submit t(".save"), class: "button-quiet" %></div>
+    <% end %>
+  </section>
+<% end %>

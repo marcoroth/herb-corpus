@@ -1,0 +1,102 @@
+<% content_for :title, record_name(@activity) %>
+<%= render "gestio/activities/plan_nav", activity: @activity %>
+
+<h2 class="text-xl font-bold"><%= t ".title" %></h2>
+<p id="numbers" class="mt-1 mb-4"><%= [t(".people", count: @list.people.size), *@list.by_band.map { |band, number| "#{band_name band}: #{number}" }, *pieces_in_words(@list.bookings.flat_map { @list.products_of it })].join(" · ") %></p>
+<% if @list.unpaid.any? %>
+  <p id="owed" class="mb-4 border-l-4 border-yellow bg-line px-4 py-3"><%= t ".owed", count: @list.unpaid.size, amount: yens(@list.unpaid.sum(&:total)) %></p>
+<% end %>
+
+<% if @list.bookings.any? %>
+  <ul id="guests" class="divide-y divide-line border border-line">
+    <%= render partial: "gestio/activities/guest_lists/booking", collection: @list.bookings, locals: { list: @list } %>
+  </ul>
+<% else %>
+  <p id="nobody"><%= t ".nobody" %></p>
+<% end %>
+
+<% unless @activity.cancelled? %>
+  <p class="mt-6"><%= link_to t(".add"), new_gestio_activity_guest_path(@activity), class: "button" %></p>
+<% end %>
+
+<% if @list.answering.positive? %>
+  <p id="answering" class="mt-6 text-sm"><%= t ".answering", count: @list.answering %></p>
+<% end %>
+<% if @list.in_line.any? %>
+  <section id="in-line" class="mt-10">
+    <h2 class="mb-3 text-xl font-bold"><%= t ".in_line" %></h2>
+    <ol class="divide-y divide-line border border-line">
+      <% @list.in_line.each do |booking| %>
+        <li class="px-4 py-3">
+          <p class="font-bold wrap-anywhere"><%= booking_name booking %></p>
+          <p class="text-sm"><%= [*pieces_in_words(booking.pieces), t(".since", time: l(booking.waiting_since, format: :short))].join(" · ") %></p>
+        </li>
+      <% end %>
+    </ol>
+  </section>
+<% end %>
+
+<% if @activity.priced? %>
+  <p class="mt-10"><%= link_to t(".codes"), gestio_activity_ticket_codes_path(@activity), class: "underline" %></p>
+<% end %>
+
+<% if @activity.for_families? || @activity.sheet_links.usable.exists? %>
+  <section id="sheet" class="mt-10 border-t border-line pt-6">
+    <h2 class="mb-1 text-xl font-bold"><%= t ".sheet" %></h2>
+    <p class="mb-3 text-sm text-quiet"><%= t ".sheet_help" %></p>
+    <%= render "gestio/personal_links/list", links: @activity.sheet_links.usable.includes(:added_by).order(:id), address: ->(link) { session_sheet_url(secret: link.secret, locale: nil) }, cancel: ->(link) { gestio_activity_sheet_link_path(@activity, link) } %>
+    <% if @activity.for_families? && @activity.sheet_ends_at.future? && !@activity.cancelled? %>
+      <%= form_with url: gestio_activity_sheet_links_path(@activity), class: "flex flex-wrap items-end gap-2 sm:max-w-xl" do |form| %>
+        <div class="grow basis-60">
+          <%= form.label :person, t(".teacher"), class: "mb-1 block font-bold" %>
+          <%= form.text_field :person, required: true, maxlength: 100, autocomplete: "off", class: "field" %>
+        </div>
+        <%= form.submit t(".make_sheet"), class: "button-quiet" %>
+      <% end %>
+    <% end %>
+    <% openings = PersonalLink::Opening.where(personal_link: @activity.sheet_links).includes(:personal_link).order(created_at: :desc, id: :desc).limit(10).to_a %>
+    <% if openings.any? %>
+      <h3 class="mt-6 font-bold"><%= t ".openings" %></h3>
+      <ul id="openings" class="text-sm">
+        <% openings.each do |opening| %>
+          <li class="wrap-anywhere"><%= l opening.created_at, format: :short %>: <%= opening.personal_link.person %></li>
+        <% end %>
+      </ul>
+    <% end %>
+  </section>
+<% end %>
+
+<% if @access_records.any? %>
+  <section id="access" class="mt-10 border-t border-line pt-6">
+    <h2 class="mb-1 text-xl font-bold"><%= t "gestio.families.show.access" %></h2>
+    <p class="mb-3 text-sm text-quiet"><%= t ".access_help" %></p>
+    <%# Whoever is not on the list goes without a name, or this visit would open them too. %>
+    <% listed = @list.people.map(&:id) %>
+    <ul class="text-sm">
+      <% @access_records.each do |record| %>
+        <li class="wrap-anywhere"><%= access_in_words record, child: (record.attendee.name if record.attendee_id.in?(listed)) || name_of_piece(record.attendee) %></li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>
+
+<section id="export" class="mt-10 border-t border-line pt-6">
+  <h2 class="mb-1 text-xl font-bold"><%= t ".export" %></h2>
+  <p class="mb-3 text-sm text-quiet"><%= t ".export_help" %></p>
+  <%# The answer is a file, which Turbo cannot show. %>
+  <%= form_with url: gestio_activity_guest_export_path(@activity), data: { turbo: false }, class: "space-y-3" do |form| %>
+    <% if @activity.asks? :allergies %>
+      <label class="flex items-center gap-3 py-2"><%= form.check_box :allergies, { id: nil, class: "size-5 shrink-0" }, "1", nil %> <%= t ".with_allergies" %></label>
+    <% end %>
+    <%= form.submit t(".download"), class: "button-quiet" %>
+  <% end %>
+  <% exports = @activity.guest_exports.newest_first.includes(:member).limit(10).to_a %>
+  <% if exports.any? %>
+    <h3 class="mt-6 font-bold"><%= t ".exports" %></h3>
+    <ul class="text-sm">
+      <% exports.each do |export| %>
+        <li><%= t(export.with_allergies ? ".exported_with_allergies" : ".exported", name: export.member.name, time: l(export.created_at, format: :short), count: export.people) %></li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>

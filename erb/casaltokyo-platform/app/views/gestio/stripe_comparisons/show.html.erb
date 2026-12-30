@@ -1,0 +1,42 @@
+<% content_for :title, t(".title") %>
+
+<p class="mb-6"><%= t ".help" %></p>
+<%= form_with url: gestio_stripe_comparison_path, method: :get, class: "mb-8 flex flex-wrap items-end gap-4" do |form| %>
+  <% { from: @from, to: @to }.each do |name, day| %>
+    <div>
+      <%= form.label name, t(".#{name}"), class: "mb-1 block font-bold" %>
+      <%= form.date_field name, value: day, required: true, class: "field" %>
+    </div>
+  <% end %>
+  <%= form.submit t(".compare"), name: nil, class: "button" %>
+<% end %>
+
+<% if @refusal %>
+  <p role="alert" class="border-l-4 border-red bg-line px-4 py-3"><%= @refusal %></p>
+<% elsif @comparison %>
+  <% differences = @comparison.differences %>
+  <% if StripeGateway.test? %><p class="mb-4 text-sm text-quiet"><%= t ".test" %></p><% end %>
+  <% if differences.any? %>
+    <p id="result" class="mb-4 text-lg font-bold"><%= t ".differences", count: differences.size %></p>
+    <ul id="differences" class="divide-y divide-line border border-line">
+      <% differences.each do |difference| %>
+        <li class="px-4 py-3">
+          <h2 class="font-bold"><%= t difference.kind, scope: "gestio.stripe_comparisons.show.kinds" %></h2>
+          <% if (payment = difference.record.is_a?(Refund) ? difference.record.payment : difference.record) %>
+            <p class="wrap-anywhere"><%= [payment.payer || t("gestio.refunds.index.forgotten"), payment.payable.name_for_board].join(" · ") %></p>
+          <% end %>
+          <p class="text-sm text-quiet wrap-anywhere"><%= l difference.at, format: :short %> · <%= difference.id %></p>
+          <dl class="mt-2 flex flex-wrap gap-x-8">
+            <% { here: difference.here, at_stripe: difference.at_stripe }.each do |side, amount| %>
+              <div class="flex gap-2"><dt><%= t ".#{side}" %>:</dt><dd class="font-bold"><%= amount ? yens(amount) : t(difference.kind == :fee ? ".unknown" : ".missing") %></dd></div>
+            <% end %>
+          </dl>
+        </li>
+      <% end %>
+    </ul>
+  <% elsif (@comparison.payment_count + @comparison.refund_count).zero? %>
+    <p id="result"><%= t ".nothing" %></p>
+  <% else %>
+    <p id="result" class="border-l-4 border-black bg-line px-4 py-3 font-bold"><%= t ".equal", payments: t(".payments", count: @comparison.payment_count), refunds: t(".refunds", count: @comparison.refund_count) %></p>
+  <% end %>
+<% end %>
