@@ -9,9 +9,9 @@ Every application is pinned to an exact commit, so results are reproducible acro
 
 | Corpus | |
 | --- | --- |
-| Applications and engines | **448** |
-| `.erb`, `.rhtml` and `.herb` files in `erb/` | **55,068** from 365 apps |
-| Size of `erb/` | ~83 MB |
+| Applications and engines | **449** |
+| `.erb`, `.rhtml` and `.herb` files in `erb/` | **54,329** from 366 apps |
+| Size of `erb/` | ~82 MB |
 | Excluded pending license review | 83 apps |
 
 <!-- corpus:stats:end -->
@@ -222,7 +222,7 @@ cannot make a comparison silently measure the same Herb twice.
 
 ### Herb
 
-**187 of 448** applications use Herb: `herb` 130, `@herb-tools/linter` 76, `@herb-tools/formatter` 41, `@herb-tools/language-server` 3, `.herb.yml` 141, `.herb/` 6.
+**186 of 449** applications use Herb: `herb` 130, `@herb-tools/linter` 73, `@herb-tools/formatter` 41, `@herb-tools/language-server` 3, `.herb.yml` 136, `.herb/` 6.
 
 | App | Component | Version | Dependency | Adopted |
 | --- | --- | --- | --- | --- |
@@ -437,7 +437,9 @@ cannot make a comparison silently measure the same Herb twice.
 |  | linter | ^0.11.2 | explicit | [2026-04-24](https://github.com/Ikigai-Systems/fundamento-cloud/commit/a49d21f9c9f146cde97c04ca37991d4c75d7d227 "first seen in package.json") |
 |  | .herb.yml | 0.9.7 | – | [2026-04-23](https://github.com/Ikigai-Systems/fundamento-cloud/commit/9d001db4f427619f8a6bdc73868f5d3cc63fbb7f "first seen in .herb.yml") |
 |  |  |  |  |  |
-| [gatherpack](https://github.com/GatherPack/gatherpack/tree/7535c98d5896ce60e448ba3140fb549d1db33c91) | herb | 0.11.3 | explicit | [2026-07-05](https://github.com/GatherPack/gatherpack/commit/a40f87ff1a9ff5c10536c3ec670038818d78fd4c "first seen in Gemfile") |
+| [gannon.io](https://github.com/gmcgibbon/gannon.io/tree/ef183819c585f7504c17470b70a31b5591d4e197) | herb | 0.12.0 | transitive | – |
+|  |  |  |  |  |
+| [gatherpack](https://github.com/GatherPack/gatherpack/tree/3cedf6ef92ffec927ec4f80ecb6918fe2558962b) | herb | 0.11.3 | explicit | [2026-07-05](https://github.com/GatherPack/gatherpack/commit/a40f87ff1a9ff5c10536c3ec670038818d78fd4c "first seen in Gemfile") |
 |  |  |  |  |  |
 | [gedeon-app-rails](https://github.com/ICI-Cancionero/gedeon-app-rails/tree/2d7af9d2bd39c7191feaec2908a39404ab42cc6b) | .herb.yml | present | – | [2026-03-21](https://github.com/ICI-Cancionero/gedeon-app-rails/commit/64b1f746bdc8e46f1cb1568fa50fb1e701f86a0b "first seen in .herb.yml") |
 |  |  |  |  |  |
@@ -812,7 +814,7 @@ cannot make a comparison silently measure the same Herb twice.
 
 ### ReActionView
 
-**30 of 448** applications use ReActionView: `reactionview` 30.
+**32 of 449** applications use ReActionView: `reactionview` 32.
 
 | App | Component | Version | Dependency | Adopted |
 | --- | --- | --- | --- | --- |
@@ -894,11 +896,11 @@ Herb 187 · ReActionView 30
 ```mermaid
 pie showData
   title Herb releases across 126 apps
-  "0.12.0" : 17
-  "0.11.3" : 57
-  "0.11.2" : 16
-  "0.11.1" : 9
-  "0.11.0" : 5
+  "0.12.0" : 2
+  "0.11.3" : 54
+  "0.11.2" : 26
+  "0.11.1" : 14
+  "0.11.0" : 8
   "0.10.4" : 1
   "0.10.3" : 7
   "0.10.2" : 4
@@ -947,7 +949,7 @@ the commit that removed it.
 
 ### erb_lint
 
-**60 of 448** applications use `erb_lint` directly. 12 dropped it and now use Herb, and 29 run both.
+**62 of 449** applications use `erb_lint` directly. 10 dropped it and now use Herb, and 31 run both.
 
 > History could not be searched in 116 repositories, so the dropped and migrated counts are lower bounds.
 
@@ -1106,7 +1108,7 @@ the commit that removed it.
 
 ### better_html
 
-**10 of 448** applications use `better_html` directly. 4 dropped it and now use Herb, and 5 run both.
+**10 of 449** applications use `better_html` directly. 4 dropped it and now use Herb, and 5 run both.
 
 > History could not be searched in 119 repositories, so the dropped and migrated counts are lower bounds.
 
@@ -1149,7 +1151,7 @@ the commit that removed it.
 
 ### erb-formatter
 
-**4 of 448** applications use `erb-formatter` directly. 7 dropped it and now use Herb, and 3 run both.
+**4 of 449** applications use `erb-formatter` directly. 7 dropped it and now use Herb, and 3 run both.
 
 > History could not be searched in 115 repositories, so the dropped and migrated counts are lower bounds.
 
