@@ -1248,14 +1248,21 @@ bin/corpus performance \
   --herb 0.11.0 \
   --gem-path ../herb \
   --fail-on-regression
+
+bin/corpus performance \
+  --gem-path ../herb-main \
+  --gem-path ../herb \
+  --fail-on-regression
 ```
 
-The working tree must be built first with
-`bundle exec rake templates make compile` from the Herb checkout.
+Repeating `--gem-path` compares two working trees, in the order given, and writes them to
+`working-tree-1.json` and `working-tree-2.json`. Every working tree must be built first with
+`bundle exec rake templates make compile` from its Herb checkout.
 
 `performance` compiles templates through Rails main's production ActionView Erubi and Herb
 handlers. It first finds the files that Erubi and every requested Herb version can compile, then
-measures that exact shared set for every version. Sources are loaded before timing, each engine
+measures that exact shared set for every version. The report shows how many files each version can
+compile and how many of those are not in the shared set. Sources are loaded before timing, each engine
 gets one warmup and five measured corpus passes, engine order alternates, and the median
 Herb/Erubi ratio is recorded in JSON under `runs/action-view/`.
 
