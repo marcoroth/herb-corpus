@@ -1,0 +1,73 @@
+<% provider = connection.provider %>
+
+<%= form_with model: connection, url: settings_provider_connection_path(provider), method: :patch,
+      class: "flex flex-col gap-8" do |form| %>
+  <fieldset class="flex flex-col gap-4">
+    <legend class="mb-3 text-md font-semibold">Settings</legend>
+
+    <%= form.fields :settings do |fields| %>
+      <% ProviderConnection::SETTING_KEYS.fetch(provider).each do |key| %>
+        <% hint = t("settings.provider_connections.hints.#{provider}.#{key}", default: "") %>
+        <% hint_id = "#{provider}_#{key}_hint" %>
+        <% error = connection.errors.messages_for(key).to_sentence.presence %>
+        <div class="flex flex-col gap-1">
+          <%= fields.label key, t("settings.provider_connections.fields.#{key}") %>
+          <%= fields.text_field key, value: connection.settings[key], class: "field", autocomplete: "off",
+                required: required_setting?(key),
+                inputmode: ("numeric" if numeric_setting?(key)),
+                autofocus: error.present?,
+                aria: { invalid: error.present? || nil,
+                        describedby: (error ? "#{provider}_#{key}_error" : (hint_id if hint.present?)) } %>
+          <% if error %>
+            <p id="<%= provider %>_<%= key %>_error" class="text-sm text-critical-text"><%= error %></p>
+          <% elsif hint.present? %>
+            <p id="<%= hint_id %>" class="text-sm text-ink-muted"><%= hint %></p>
+          <% end %>
+        </div>
+      <% end %>
+    <% end %>
+  </fieldset>
+
+  <fieldset class="flex flex-col gap-4">
+    <legend class="mb-3 text-md font-semibold">Credentials</legend>
+
+    <%= form.fields :credentials do |fields| %>
+      <% ProviderConnection::CREDENTIAL_KEYS.fetch(provider).each do |key| %>
+        <% saved = connection.credential(key).present? %>
+        <% hint = t("settings.provider_connections.hints.#{provider}.#{key}", default: "") %>
+        <% hint_id = "#{provider}_#{key}_hint" %>
+        <% error = connection.errors.messages_for(key).to_sentence.presence %>
+        <% error_id = "#{provider}_#{key}_error" if error %>
+        <div class="flex flex-col gap-1">
+          <%= fields.label key, t("settings.provider_connections.fields.#{key}") %>
+          <%= fields.password_field key, class: "field", autocomplete: "new-password", autofocus: error.present?,
+                aria: { invalid: error.present? || nil, describedby: [error_id, hint_id].compact.join(" ") } %>
+          <% if error %>
+            <p id="<%= error_id %>" class="text-sm text-critical-text"><%= error %></p>
+          <% end %>
+          <p id="<%= hint_id %>" class="text-sm text-ink-muted">
+            <%= hint %>
+            <% if (ending = connection.credential_ending(key)) %>
+              Saved, ending in <code class="font-mono"><%= ending %></code>. Leave empty to keep it.
+            <% else %>
+              <%= saved ? "Saved. Leave empty to keep it." : "Not set yet." %>
+            <% end %>
+          </p>
+        </div>
+      <% end %>
+    <% end %>
+  </fieldset>
+
+  <div class="flex flex-col gap-1">
+    <div class="flex items-center gap-2">
+      <%= form.check_box :enabled, class: "size-6 accent-accent sm:size-4", aria: { describedby: "enabled-hint" } %>
+      <%= form.label :enabled, "Enabled" %>
+    </div>
+    <p id="enabled-hint" class="text-sm text-ink-muted">Syncs run and webhooks are accepted only while the connection is enabled.</p>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-2">
+    <%= form.submit "Save connection", class: "btn btn-primary" %>
+    <%= link_to "Cancel", settings_provider_connections_path, class: "btn btn-secondary" %>
+  </div>
+<% end %>

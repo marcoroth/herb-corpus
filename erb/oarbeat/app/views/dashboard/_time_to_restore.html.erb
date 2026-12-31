@@ -1,0 +1,55 @@
+<% longest = result.incidents.map(&:minutes).max.to_f %>
+<% range_start = filters.time_range.begin %>
+<% range_seconds = filters.days.days.to_f %>
+<% incidents_table = capture do %>
+  <%= render "shared/chart_table", caption: "Resolved incidents",
+        headers: ["Monitor", "Triggered", "Time to restore", "Deploy"],
+        rows: result.incidents.map { |incident|
+          [incident.monitor_name, incident.triggered_at.strftime("%b %-d, %H:%M"), format_duration(incident.minutes),
+           incident.deployment_id ? link_to("Open deploy", deployment_path(incident.deployment_id), class: "text-accent underline underline-offset-2") : "Not linked"]
+        },
+        events: annotations, filters: filters %>
+<% end %>
+<%= render layout: "metrics/tile", locals: {
+      label: "Time to restore", definition: "From an incident's trigger to its resolve",
+      provider: "datadog", n: result.count, unit: "incident",
+      value: format_duration(result.p50_minutes),
+      qualifier: "median, #{pluralize(result.count, "incident")}",
+      change: change_line(current: result.p50_minutes, previous: previous.p50_minutes, sample_size: result.count,
+                          previous_sample_size: previous.count, kind: :duration, days: filters.days),
+      evidence_table: (incidents_table if local_assigns.fetch(:chart, true)),
+      indicators: local_assigns[:indicators],
+      level: dora_level_pill(:time_to_restore, result.p50_minutes),
+      note: [("#{pluralize(result.open_count, "incident")} still open, not counted" if result.open_count.positive?),
+             ("Not filtered by attribution" if filters.attribution)],
+      connect_message: "Connect Datadog to measure time to restore.",
+      empty_message: "No resolved incidents #{between_dates(filters)}."
+    } do %>
+<% if local_assigns.fetch(:chart, true) %>
+  <svg class="block h-[180px] w-full overflow-visible" role="img"
+       aria-label="<%= pluralize(result.count, "resolved incident") %> <%= between_dates(filters) %>, longest <%= format_duration(longest) %>">
+    <line x1="0" x2="100%" y1="20.5" y2="20.5" class="stroke-hairline" stroke-width="1" />
+    <text x="0" y="14" class="fill-ink-muted text-xs tabular"><%= format_duration(longest) %></text>
+    <line x1="0" x2="100%" y1="156.5" y2="156.5" class="stroke-hairline" stroke-width="1" />
+    <% marker_positions(annotations, filters).each do |position, annotation| %>
+      <% x = "#{(position * 100).round(3)}%" %>
+      <g>
+        <title><%= chart_date(annotation.occurred_on, filters) %>, <%= annotation.label %></title>
+        <line x1="<%= x %>" x2="<%= x %>" y1="20" y2="156" class="stroke-ink-muted" stroke-width="1" stroke-dasharray="4 4" />
+      </g>
+    <% end %>
+    <% result.incidents.each do |incident| %>
+      <% x = "#{((incident.triggered_at - range_start) / range_seconds * 100).round(3)}%" %>
+      <% y = (156 - (longest.zero? ? 0 : incident.minutes / longest * 136)).round(1) %>
+      <g>
+        <title><%= incident.monitor_name %>, <%= incident.triggered_at.strftime("%b %-d, %H:%M") %>, <%= format_duration(incident.minutes) %></title>
+        <circle cx="<%= x %>" cy="<%= y %>" r="10" class="fill-transparent" />
+        <circle cx="<%= x %>" cy="<%= y %>" r="4" class="fill-series-1 stroke-surface" stroke-width="2" />
+      </g>
+    <% end %>
+    <text x="0" y="174" class="fill-ink-muted text-xs tabular"><%= chart_date(filters.start_date, filters) %></text>
+    <text x="100%" y="174" text-anchor="end" class="fill-ink-muted text-xs tabular"><%= chart_date(filters.end_date, filters) %></text>
+  </svg>
+  <%= render "shared/events_line", events: annotations, filters: filters %>
+<% end %>
+<% end %>

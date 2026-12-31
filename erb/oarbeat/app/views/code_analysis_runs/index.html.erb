@@ -1,0 +1,78 @@
+<% content_for :title, "Analysis reports" %>
+<% carry = params.permit(:sort, :dir).to_h %>
+<% sort_url = ->(sort_params) { code_analysis_runs_path(carry.merge(@filters.to_query).merge(sort_params)) } %>
+<% several_repositories = ProviderConnection.tracked_repositories.many? %>
+
+<h1 class="text-lg font-semibold">Analysis reports</h1>
+
+<%= turbo_frame_tag "dashboard", target: "_top", class: "mt-4 flex flex-col gap-6" do %>
+  <%= render "shared/filter_bar", filters: @filters, url: code_analysis_runs_path, attribution: false, providers: %w[qlty], carry: %>
+
+  <section id="analysis-reports" class="panel flex flex-col gap-3" aria-labelledby="analysis-reports-title">
+    <h2 id="analysis-reports-title" class="text-md font-semibold">
+      Analysis reports
+      <span class="tabular text-ink-muted"><%= @pagy.count %></span>
+    </h2>
+
+    <% if @runs.empty? %>
+      <p class="text-sm text-ink-muted">No analysis reports <%= between_dates(@filters) %>.</p>
+    <% else %>
+      <%= render "shared/sort_menu", sort: @sort, url_for_params: sort_url, class: "lg:hidden" %>
+      <table class="table-dense table-stack-lg">
+        <thead>
+          <tr>
+            <% header = ->(key, css = nil) { render "shared/sort_header", sort: @sort, column: @sort.column(key), url_for_params: sort_url, class: css } %>
+            <%= header.("analyzed_at") %>
+            <% if several_repositories %>
+              <th scope="col">Repository</th>
+            <% end %>
+            <th scope="col">Commit</th>
+            <%= header.("smells", "lg:text-end") %>
+            <%= header.("change") %>
+            <%= header.("duplication", "lg:text-end") %>
+            <%= header.("debt", "lg:text-end") %>
+            <%= header.("complexity", "lg:text-end") %>
+            <th scope="col">Pull request</th>
+            <%= header.("files", "lg:text-end") %>
+          </tr>
+        </thead>
+        <tbody>
+          <% @runs.each do |run| %>
+            <% change = run.smells_change %>
+            <% pull_request = @pull_requests[run.commit_sha] %>
+            <tr>
+              <td class="whitespace-nowrap"><%= run.analyzed_at.strftime("%b %-d, %H:%M") %></td>
+              <% if several_repositories %>
+                <td data-label="Repository"><%= short_repository_name(run.repository) %></td>
+              <% end %>
+              <td data-label="Commit" class="font-mono">
+                <%= link_to run.commit_sha.first(7), github_commit_url(run.commit_sha, run.repository), class: "text-accent underline underline-offset-2" %>
+              </td>
+              <td data-label="Smells" class="tabular lg:text-end"><%= number_with_delimiter(run.smells_count) %></td>
+              <% if change %>
+                <td data-label="Change"><%= change_from_prior_report(change) %></td>
+              <% else %>
+                <td></td>
+              <% end %>
+              <td data-label="Duplication" class="tabular lg:text-end"><%= number_with_delimiter(run.duplication_smells_count) %></td>
+              <td data-label="Technical debt" class="tabular lg:text-end"><%= effort(run.debt_minutes) %></td>
+              <% if run.lines.positive? %>
+                <td data-label="Complexity per 1,000 lines" class="tabular lg:text-end"><%= number_with_precision(run.complexity * 1000.0 / run.lines, precision: 1) %></td>
+              <% else %>
+                <td></td>
+              <% end %>
+              <% if pull_request %>
+                <td data-label="Pull request"><%= link_to_pull_request(pull_request) %></td>
+              <% else %>
+                <td></td>
+              <% end %>
+              <td data-label="Files" class="tabular lg:text-end"><%= number_with_delimiter(run.files_count) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+
+      <%= render "shared/pagination", pagy: @pagy %>
+    <% end %>
+  </section>
+<% end %>

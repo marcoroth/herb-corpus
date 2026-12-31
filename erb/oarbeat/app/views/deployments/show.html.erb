@@ -1,0 +1,114 @@
+<% content_for :title, "Deploy #{@deployment.label}" %>
+
+<p class="text-sm"><%= link_to "Deploys", deployments_path, class: "text-accent underline underline-offset-2" %></p>
+
+<header class="mt-2 flex flex-col gap-1">
+  <h1 class="figure-sm"><%= @deployment.label %><% if Deployment.several_services? %> <span class="text-ink-muted"><%= @deployment.service %></span><% end %></h1>
+  <p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-muted">
+    <span class="flex items-center gap-1 font-medium text-ink" data-role="deploy-status">
+      <% if @failed %>
+        <%= deploy_glyph(:failed) %>
+        Failed
+      <% elsif @deployment.is_rollback %>
+        <%= deploy_glyph(:rollback) %>
+        Rollback
+      <% else %>
+        <%= deploy_glyph(:deploy) %>
+        <%= @deployment.status.to_s.humanize %>
+      <% end %>
+    </span>
+    <% if @failed && @deployment.is_rollback %>
+      <span>Rollback</span>
+    <% end %>
+    <span class="tabular"><%= @deployment.deployed_at&.strftime("%b %-d, %Y, %H:%M") %></span>
+    <span class="font-mono"><%= @deployment.commit_sha.to_s.first(7) %></span>
+  </p>
+  <% if @deployment.is_rollback && @deployment.description.present? %>
+    <p class="text-sm"><%= @deployment.description %></p>
+  <% end %>
+  <% if @rolled_back_by %>
+    <p class="text-sm">
+      Rolled back by
+      <%= link_to @rolled_back_by.label, deployment_path(@rolled_back_by), class: "text-accent underline underline-offset-2" %>
+    </p>
+  <% end %>
+</header>
+
+<% if @pull_requests.any? %>
+  <% few = too_few?(@pull_requests.size) %>
+  <dl class="panel mt-6 grid gap-px overflow-hidden bg-hairline p-0 sm:grid-cols-3" aria-label="What this deploy shipped">
+    <div class="flex flex-col gap-1 bg-surface p-4">
+      <dt class="text-sm text-ink-muted">Pull requests</dt>
+      <dd class="figure-sm tabular"><%= @pull_requests.size %></dd>
+    </div>
+    <div class="flex flex-col gap-1 bg-surface p-4">
+      <dt class="text-sm text-ink-muted">Lines changed</dt>
+      <dd class="figure-sm tabular"><%= number_with_delimiter(@pull_requests.sum(&:loc)) %></dd>
+    </div>
+    <div class="flex flex-col gap-1 bg-surface p-4">
+      <dt class="text-sm text-ink-muted">Median lead time</dt>
+      <dd class="figure-sm tabular <%= "text-ink-muted" if few %>"><%= format_duration(@median_lead_time_hours * 60) %></dd>
+      <% if few %>
+        <dd class="text-sm text-ink-muted">Based on <%= pluralize(@pull_requests.size, "PR") %></dd>
+      <% end %>
+    </div>
+  </dl>
+<% end %>
+
+<section id="shipped" class="panel mt-6 flex flex-col gap-3" aria-labelledby="shipped-title">
+  <h2 id="shipped-title" class="text-md font-semibold">Pull requests shipped <span class="tabular text-ink-muted"><%= @pull_requests.size %></span></h2>
+
+  <% if @pull_requests.empty? %>
+    <p class="text-sm text-ink-muted">No pull requests linked to this deploy yet. Links appear after the next GitHub sync. A PR already linked to an earlier deploy stays with that one.</p>
+  <% else %>
+    <table class="table-dense table-stack">
+      <thead>
+        <tr>
+          <th scope="col">PR</th>
+          <th scope="col">Author</th>
+          <th scope="col" class="sm:text-end">Lines</th>
+          <th scope="col" class="sm:text-end">Lead time</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @pull_requests.each do |pull_request| %>
+          <tr>
+            <td><%= link_to_pull_request(pull_request) %></td>
+            <td data-label="Author"><%= person_link(pull_request.author) %></td>
+            <td data-label="Lines" class="sm:text-end"><%= number_with_delimiter(pull_request.loc) %></td>
+            <td data-label="Lead time" class="sm:text-end"><%= format_duration(pull_request.lead_time_hours * 60) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+</section>
+
+<section id="incidents" class="panel mt-6 flex flex-col gap-3" aria-labelledby="incidents-title">
+  <h2 id="incidents-title" class="text-md font-semibold">Incidents</h2>
+
+  <% if @incidents.empty? %>
+    <p class="text-sm text-ink-muted">No incidents linked to this deploy.</p>
+  <% else %>
+    <table class="table-dense table-stack">
+      <thead>
+        <tr>
+          <th scope="col">Monitor</th>
+          <th scope="col">Triggered</th>
+          <th scope="col">Resolved</th>
+          <th scope="col">Time to restore</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @incidents.each do |incident| %>
+          <tr>
+            <td><%= incident.monitor_name %></td>
+            <td data-label="Triggered" class="tabular"><%= incident.triggered_at&.strftime("%b %-d, %H:%M") %></td>
+            <td data-label="Resolved" class="tabular"><%= incident.resolved_at ? incident.resolved_at.strftime("%b %-d, %H:%M") : "Open" %></td>
+            <td data-label="Time to restore"><%= format_duration(incident.minutes_to_restore) || "Still open" %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+</section>

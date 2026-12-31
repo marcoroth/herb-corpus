@@ -1,0 +1,35 @@
+<% labels = result.series.keys.map { chart_date(it, filters) } %>
+<% p50s = result.series.values.map { it[:p50]&.round(1) } %>
+<% p90s = result.series.values.map { it[:p90]&.round(1) } %>
+<% undeployed_note = capture do %>
+  <%= link_to "#{pluralize(result.undeployed_count, "merged PR")} not deployed yet, not counted",
+        pull_requests_path(filters.to_query.merge(deployed: false)), class: "underline underline-offset-2" %>
+<% end %>
+<%= render layout: "metrics/tile", locals: {
+      label: "Lead time", definition: "From a PR's first commit to its production deploy",
+      provider: "github", n: result.count, unit: "PR",
+      value: (format_duration(result.p50_hours * 60) if result.p50_hours),
+      qualifier: ("median, p90 #{format_duration(result.p90_hours * 60)}" if result.p90_hours),
+      change: change_line(current: result.p50_hours, previous: previous.p50_hours, sample_size: result.count,
+                          previous_sample_size: previous.count, kind: :duration, days: filters.days),
+      evidence_label: "See #{pluralize(result.count, "PR")}",
+      evidence_path: pull_requests_path(filters.to_query.merge(deployed: true, sort: "lead_time")),
+      note: (undeployed_note if result.undeployed_count.positive?),
+      indicators: local_assigns[:indicators],
+      level: dora_level_pill(:lead_time, result.p50_hours),
+      connect_message: "Connect GitHub to measure lead time.",
+      empty_message: "No deployed PRs #{between_dates(filters)}."
+    } do %>
+<% if local_assigns.fetch(:chart, true) %>
+  <%= area_chart [
+        { name: "Median", data: labels.zip(p50s), dataset: { fill: false } },
+        { name: "p90", data: labels.zip(p90s), dataset: { fill: "-1", borderWidth: 0, pointRadius: 0, pointHoverRadius: 0 } }
+      ], height: "180px", suffix: " h", points: false, curve: false, discrete: true,
+      library: { spanGaps: true, plugins: { annotation: { annotations: category_scale_markers(annotations, result.series.keys, filters.granularity) } } } %>
+  <%= render "shared/events_line", events: annotations, filters: filters %>
+  <%= render "shared/chart_table", caption: "Lead time per #{filters.granularity}",
+        headers: [filters.granularity == :week ? "Week of" : "Day", "Median", "p90"],
+        rows: labels.zip(p50s, p90s).map { |label, p50, p90| [label, format_duration(p50&.*(60)) || "None", format_duration(p90&.*(60)) || "None"] },
+        events: annotations, filters: filters %>
+<% end %>
+<% end %>

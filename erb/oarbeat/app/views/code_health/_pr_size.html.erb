@@ -1,0 +1,41 @@
+<% bins = result.histogram.to_a %>
+<% peak = bins.map(&:last).max.to_f %>
+<% bin_width = 100.0 / bins.size %>
+<% threshold_bin = Metrics::PrSize::BINS.values.index { it.end && it.cover?(threshold) } %>
+<% threshold_note = capture do %>
+  Threshold <%= threshold %> lines<% if admin? %>,
+  <%= link_to "set in Settings", edit_settings_provider_connection_path("github"), class: "underline underline-offset-2" %><% end %>
+<% end %>
+<%= render layout: "metrics/tile", locals: {
+      label: "PR size", provider: "github", n: result.count, unit: "merged PR",
+      value: ("#{number_with_delimiter(result.median_loc.round)} lines" if result.median_loc),
+      qualifier: "median of #{pluralize(result.count, "merged PR")}, #{result.over_threshold_count} over #{threshold} lines",
+      change: change_line(current: result.median_loc, previous: previous.median_loc, sample_size: result.count,
+                          previous_sample_size: previous.count, kind: :count, days: filters.days),
+      evidence_label: "See #{pluralize(result.over_threshold_count, "oversized PR")}",
+      evidence_path: pull_requests_path(filters.to_query.merge(over_loc: threshold, sort: "loc")),
+      note: threshold_note,
+      connect_message: "Connect GitHub to measure PR size.",
+      empty_message: "No merged PRs #{between_dates(filters)}."
+    } do %>
+  <svg class="block h-40 w-full overflow-visible" role="img"
+       aria-label="Merged PRs by lines changed: <%= bins.map { |label, count| "#{label}, #{count}" }.join("; ") %>">
+    <% bins.each_with_index do |(label, count), index| %>
+      <% height = peak.zero? ? 0 : (count / peak * 100).round(1) %>
+      <rect x="<%= (index * bin_width + 1).round(3) %>%" width="<%= (bin_width - 2).round(3) %>%" y="<%= 124 - height %>"
+            height="<%= height %>" class="fill-series-1" />
+      <text x="<%= ((index + 0.5) * bin_width).round(3) %>%" y="<%= 118 - height %>" text-anchor="middle"
+            class="fill-ink text-xs tabular"><%= count %></text>
+      <text x="<%= ((index + 0.5) * bin_width).round(3) %>%" y="142" text-anchor="middle"
+            class="fill-ink-muted text-xs tabular"><%= label %></text>
+    <% end %>
+    <line x1="0" x2="100%" y1="124.5" y2="124.5" class="stroke-hairline" stroke-width="1" />
+    <% if threshold_bin %>
+      <% bin = Metrics::PrSize::BINS.values[threshold_bin] %>
+      <% rule_x = "#{((threshold_bin + (threshold - bin.begin + 1).fdiv(bin.size)) * bin_width).round(3)}%" %>
+      <line x1="<%= rule_x %>" x2="<%= rule_x %>" y1="4" y2="124" class="stroke-ink" stroke-width="1" stroke-dasharray="3 3" />
+      <text x="<%= rule_x %>" y="0" dx="4" class="fill-ink-muted text-xs tabular">over <%= threshold %></text>
+    <% end %>
+  </svg>
+  <%= render "shared/chart_table", caption: "Merged PRs by lines changed", headers: ["Lines changed", "PRs"], rows: bins %>
+<% end %>

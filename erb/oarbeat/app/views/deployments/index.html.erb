@@ -1,0 +1,80 @@
+<% content_for :title, "Deploys" %>
+
+<h1 class="text-lg font-semibold">Deploys</h1>
+
+<%= turbo_frame_tag "dashboard", target: "_top", class: "mt-4 flex flex-col gap-6" do %>
+  <%= render "shared/filter_bar", filters: @filters, url: deployments_path, attribution: false, providers: ProviderConnection.deploy_sources,
+        carry: @list_filter ? { @list_filter => true } : {} %>
+
+  <section id="deploys" class="panel flex flex-col gap-3" aria-labelledby="deploys-title">
+    <h2 id="deploys-title" class="text-md font-semibold">
+      <%= { failed: "Failed deploys", rework: "Deploys made during an incident" }.fetch(@list_filter, "Production deploys") %>
+      <span class="tabular text-ink-muted"><%= @pagy.count %></span>
+    </h2>
+    <% if @list_filter %>
+      <p class="text-sm"><%= link_to "See all deploys", deployments_path(@filters.to_query), class: "text-accent underline underline-offset-2" %></p>
+    <% end %>
+
+    <% if @deployments.empty? %>
+      <p class="text-sm text-ink-muted">
+        No <%= { failed: "failed deploys", rework: "deploys made during an incident" }.fetch(@list_filter, "deploys") %> <%= between_dates(@filters) %>.
+      </p>
+    <% else %>
+      <% several_services = Deployment.several_services? %>
+      <table class="table-dense table-stack">
+        <thead>
+          <tr>
+            <th scope="col">Version</th>
+            <th scope="col">Time</th>
+            <th scope="col" class="w-full">Shipped</th>
+            <th scope="col" class="sm:text-end">PRs</th>
+            <th scope="col" class="sm:text-end">Lines</th>
+            <th scope="col">Commit</th>
+          </tr>
+        </thead>
+        <% @deployments.group_by { it.deployed_at.to_date }.each do |day, deployments| %>
+          <tbody>
+            <tr>
+              <th scope="rowgroup" colspan="6" class="bg-ground font-medium">
+                <span class="flex items-baseline justify-between gap-3">
+                  <span><%= deploy_day_label(day) %></span>
+                  <span class="tabular font-normal text-ink-muted"><%= pluralize(deployments.size, "deploy") %></span>
+                </span>
+              </th>
+            </tr>
+            <% deployments.each do |deployment| %>
+              <% flags = deploy_flags(deployment, failed_ids: @failed_ids, rework_ids: @rework_ids) %>
+              <% pull_requests = @shipped.fetch(deployment.id, []) %>
+              <tr>
+                <td class="whitespace-nowrap">
+                  <%= deploy_glyph(flags.first || :deploy, extra_class: "me-2 inline-block align-[-3px]") %><%= link_to deployment.label, deployment_path(deployment), class: "text-accent underline underline-offset-2" %>
+                  <% if several_services %>
+                    <span class="ms-2 text-ink-muted" data-role="deploy-service"><%= deployment.service %></span>
+                  <% end %>
+                  <% if flags.any? %>
+                    <span class="ms-2 font-medium" data-role="deploy-flags"><%= deploy_flags_label(flags) %></span>
+                  <% end %>
+                </td>
+                <td data-label="Time" class="tabular whitespace-nowrap">
+                  <time datetime="<%= deployment.deployed_at.iso8601 %>" title="<%= deployment.deployed_at.strftime("%b %-d, %Y, %H:%M") %>"><%= deployment.deployed_at.strftime("%H:%M") %></time>
+                </td>
+                <td data-label="Shipped" class="max-w-0 max-sm:max-w-none">
+                  <% if pull_requests.any? %>
+                    <span class="block sm:truncate" title="<%= pull_requests.first.title %>"><%= pull_requests.first.title %></span>
+                  <% else %>
+                    <span class="text-ink-muted">No PRs linked</span>
+                  <% end %>
+                </td>
+                <td data-label="PRs" class="sm:text-end"><%= pull_requests.size %></td>
+                <td data-label="Lines" class="sm:text-end"><%= number_with_delimiter(pull_requests.sum(&:loc)) if pull_requests.any? %></td>
+                <td data-label="Commit" class="font-mono text-ink-muted"><%= deployment.commit_sha.to_s.first(7) %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        <% end %>
+      </table>
+
+      <%= render "shared/pagination", pagy: @pagy %>
+    <% end %>
+  </section>
+<% end %>

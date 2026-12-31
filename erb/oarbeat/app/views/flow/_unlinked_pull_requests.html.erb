@@ -1,0 +1,55 @@
+<% bucket_dates = result.series.keys %>
+<% labels = bucket_dates.map { chart_date(it, filters) } %>
+<% percents = result.series.values.map { it&.round(1) } %>
+<% project_key = ProviderConnection.for("jira").setting("project_key") %>
+<% attribution_table = capture do %>
+  <% unless filters.attribution %>
+    <table class="table-dense mt-2">
+      <caption>PRs with no issue per attribution</caption>
+      <thead>
+        <tr>
+          <th scope="col">Attribution</th>
+          <th scope="col">No issue</th>
+          <th scope="col">Merged PRs</th>
+          <th scope="col">Share</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% result.by_attribution.each do |attribution, (unlinked, total)| %>
+          <tr>
+            <td><%= t("attributions.#{attribution}") %></td>
+            <td class="tabular"><%= unlinked %></td>
+            <td class="tabular"><%= total %></td>
+            <% if total.zero? %>
+              <td>None</td>
+            <% else %>
+              <td class="tabular <%= "text-ink-muted" if too_few?(total) %>"><%= number_to_percentage(unlinked * 100.0 / total, precision: 0) %></td>
+            <% end %>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+<% end %>
+<%= render layout: "metrics/tile", locals: {
+      label: "PRs with no issue",
+      definition: "Merged PRs whose branch name and title carry no #{project_key} issue key. Bot PRs are left out.",
+      provider: "jira", n: result.count, unit: "merged PR",
+      value: number_to_percentage(result.percent, precision: 0),
+      qualifier: "#{result.unlinked_count} of #{pluralize(result.count, "merged PR")}",
+      change: change_line(current: result.percent, previous: previous.percent, sample_size: result.count,
+                          previous_sample_size: previous.count, kind: :rate, days: filters.days),
+      evidence_label: "See #{pluralize(result.unlinked_count, "PR")} with no issue",
+      evidence_path: (pull_requests_path(filters.to_query.merge(no_issue: true)) if result.unlinked_count.positive?),
+      evidence_table: attribution_table,
+      connect_message: "Connect Jira to see PRs with no issue.",
+      empty_message: "No merged PRs #{between_dates(filters)}."
+    } do %>
+  <%= line_chart labels.zip(percents), height: "180px", suffix: "%", points: false, curve: false, discrete: true,
+        library: { plugins: { annotation: { annotations: category_scale_markers(annotations, bucket_dates, filters.granularity) } } } %>
+  <%= render "shared/events_line", events: annotations, filters: filters %>
+  <%= render "shared/chart_table", caption: "PRs with no issue per #{filters.granularity}",
+        headers: [filters.granularity == :week ? "Week of" : "Day", "No issue"],
+        rows: labels.zip(percents.map { it ? number_to_percentage(it, precision: 0) : "None" }),
+        events: annotations, filters: filters %>
+<% end %>

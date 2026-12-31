@@ -1,0 +1,71 @@
+<% content_for :title, "Smells" %>
+<% carry = params.permit(:sort, :dir, :path).to_h %>
+<% sort_url = ->(sort_params) { code_smells_path(carry.merge(@filters.to_query).merge(sort_params)) } %>
+
+<h1 class="text-lg font-semibold">Smells</h1>
+
+<%= turbo_frame_tag "dashboard", target: "_top", class: "mt-4 flex flex-col gap-6" do %>
+  <%= render "shared/filter_bar", filters: @filters, url: code_smells_path, range: false, attribution: false, providers: %w[qlty],
+        carry: params.permit(:sort, :dir).to_h.merge(@filters.to_query.except(:repository, :attribution)) %>
+
+  <section id="smells" class="panel flex flex-col gap-3" aria-labelledby="smells-title">
+    <h2 id="smells-title" class="text-md font-semibold">
+      <% if @path %>
+        Smells in <span class="font-mono wrap-anywhere"><%= @path %></span>
+      <% else %>
+        Smells
+        <span class="tabular text-ink-muted"><%= @pagy.count %></span>
+      <% end %>
+    </h2>
+
+    <% if @smells.empty? %>
+      <p class="text-sm text-ink-muted">No smells are listed. Oarbeat lists the smells of the latest analysis report when CI sends Qlty's own files.</p>
+    <% else %>
+      <div class="text-sm text-ink-muted">
+        <% @reports.each do |report| %>
+          <% repository = short_repository_name(report.repository) %>
+          <p>
+            <%= "#{repository}: " if repository %>From the Qlty report of <%= report.analyzed_at.strftime("%b %-d") %> on commit
+            <%= link_to report.commit_sha.first(7), github_commit_url(report.commit_sha, report.repository), class: "font-mono text-accent underline underline-offset-2" %>
+          </p>
+        <% end %>
+        <p>Each smell links to its lines on GitHub at that commit.</p>
+        <% if @path %>
+          <p><%= link_to "See every smell", code_smells_path(@filters.to_query), class: "text-accent underline underline-offset-2" %></p>
+        <% end %>
+      </div>
+      <%= render "shared/sort_menu", sort: @sort, url_for_params: sort_url, class: "lg:hidden" %>
+      <table class="table-dense table-stack-lg">
+        <thead>
+          <tr>
+            <% header = ->(key, css = nil) { render "shared/sort_header", sort: @sort, column: @sort.column(key), url_for_params: sort_url, class: css } %>
+            <%= header.("file") %>
+            <th scope="col">Lines</th>
+            <%= header.("kind") %>
+            <%= header.("rule") %>
+            <th scope="col">Message</th>
+            <%= header.("debt", "lg:text-end") %>
+          </tr>
+        </thead>
+        <tbody>
+          <% @smells.each do |smell| %>
+            <% run = smell.code_analysis_run %>
+            <% lines = smell.start_line..smell.end_line %>
+            <tr>
+              <%= render "shared/file_path_cell", repository: run.repository, path: smell.path %>
+              <td data-label="Lines" class="tabular whitespace-nowrap">
+                <%= link_to lines.one? ? lines.begin : "#{lines.begin} to #{lines.end}", github_blob_url(run.repository, run.commit_sha, smell.path, start_line: smell.start_line, end_line: smell.end_line), class: "text-accent underline underline-offset-2" %>
+              </td>
+              <td data-label="Kind"><%= smell.category.humanize %></td>
+              <td data-label="Rule"><%= smell.rule.tr("-", " ").capitalize %></td>
+              <td data-label="Message" class="wrap-anywhere"><%= smell.message %></td>
+              <td data-label="Technical debt" class="tabular lg:text-end"><%= effort(smell.debt_minutes) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+
+      <%= render "shared/pagination", pagy: @pagy %>
+    <% end %>
+  </section>
+<% end %>

@@ -1,0 +1,115 @@
+<% stages = Metrics::CycleTimeBreakdown::STAGES %>
+<% medians = stages.index_with { result.public_send(:"#{it}_hours") } %>
+<% total = medians.values.compact.sum %>
+<% fills = { "coding" => "fill-stage-1", "pickup" => "fill-stage-2", "review" => "fill-stage-3", "deploy" => "fill-stage-4" } %>
+<% swatches = { "coding" => "bg-stage-1", "pickup" => "bg-stage-2", "review" => "bg-stage-3", "deploy" => "bg-stage-4" } %>
+<% definitions = { "coding" => "Issue started or first commit, whichever is earlier, to PR opened", "pickup" => "PR opened to first review",
+                   "review" => "First review to merge", "deploy" => "Merge to deploy" } %>
+<% state = tile_state(provider: "github", sample_size: result.count) %>
+<% slowest = result.slowest_stage %>
+
+<section id="cycle-time" class="panel flex flex-col gap-4" aria-labelledby="cycle-time-title">
+  <div>
+    <h2 id="cycle-time-title" class="text-md font-semibold">Cycle time</h2>
+    <p class="text-sm text-ink-muted">Stage medians; they don't add up to the total median</p>
+  </div>
+
+  <% case state %>
+  <% when :not_connected %>
+    <p class="text-sm text-ink-muted">
+      Connect GitHub to measure cycle time.
+      <%= link_to "Open Settings", settings_provider_connections_path, class: "text-accent underline underline-offset-2" if admin? %>
+    </p>
+  <% when :empty %>
+    <p class="text-sm text-ink-muted">
+      No merged PRs <%= between_dates(filters) %>.
+      <%= link_to "See the last 90 days", range_path("90d"), class: "text-accent underline underline-offset-2" %>
+    </p>
+  <% else %>
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div class="flex min-w-0 flex-col gap-4 lg:col-span-12">
+        <% takeaway = cycle_time_takeaway(result) %>
+        <% if takeaway %>
+          <p class="text-md"><%= takeaway %></p>
+        <% end %>
+        <% if total.positive? %>
+          <svg class="block h-6 w-full" role="img"
+               aria-label="Stage medians: <%= medians.compact.map { |stage, hours| "#{t("stages.#{stage}")} #{format_duration(hours * 60)}" }.join("; ") %>">
+            <% offset = 0.0 %>
+            <% medians.each do |stage, hours| %>
+              <% next unless hours %>
+              <% width = hours / total * 100 %>
+              <rect x="<%= offset.round(3) %>%" y="0" width="<%= width.round(3) %>%" height="24"
+                    class="<%= fills[stage] %> stroke-surface" stroke-width="2">
+                <title><%= t("stages.#{stage}") %>: <%= format_duration(hours * 60) %></title>
+              </rect>
+              <% offset += width %>
+            <% end %>
+          </svg>
+        <% end %>
+
+        <dl class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <% stages.each do |stage| %>
+            <% hours = medians[stage] %>
+            <% n = result.stage_counts[stage] %>
+            <div class="flex min-w-0 flex-col gap-1">
+              <dt class="flex items-center gap-2 text-sm font-semibold">
+                <span class="size-2.5 shrink-0 rounded-sm <%= swatches[stage] %>" aria-hidden="true"></span>
+                <%= t("stages.#{stage}") %>
+              </dt>
+              <% if hours.nil? %>
+                <dd class="text-sm text-ink-muted">No data in this range</dd>
+              <% else %>
+                <dd class="figure-sm <%= "text-ink-muted" if too_few?(n) %>"><%= format_duration(hours * 60) %></dd>
+                <dd class="text-sm text-ink-muted tabular"><%= too_few?(n) ? "Based on #{pluralize(n, "PR")}" : pluralize(n, "PR") %></dd>
+                <dd class="text-sm">
+                  <%= change_line(current: hours, previous: previous.public_send(:"#{stage}_hours"),
+                                  sample_size: result.count, previous_sample_size: previous.count, kind: :duration, days: filters.days) %>
+                </dd>
+              <% end %>
+              <dd class="text-xs text-ink-muted"><%= definitions[stage] %></dd>
+            </div>
+          <% end %>
+        </dl>
+
+        <%= render "shared/chart_table", caption: "Stage medians over #{pluralize(result.count, "merged PR")}",
+              headers: ["Stage", "Median", "PRs"],
+              rows: stages.map { [t("stages.#{it}"), format_duration(medians[it]&.*(60)) || "None", result.stage_counts[it]] } %>
+      </div>
+
+      <div class="min-w-0 <%= slowest ? "lg:col-span-7" : "lg:col-span-12" %>">
+        <%= render "flow/cycle_time_trends", result:, filters:, annotations: %>
+      </div>
+
+      <div class="flex min-w-0 flex-col gap-3 lg:col-span-5">
+        <% if slowest %>
+          <h3 class="text-sm font-semibold">Slowest in <%= t("stages.#{slowest}").downcase %></h3>
+          <div class="overflow-x-auto">
+            <table class="table-dense">
+              <thead>
+                <tr>
+                  <th scope="col">PR</th>
+                  <th scope="col">Author</th>
+                  <th scope="col"><%= t("stages.#{slowest}") %> time</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% slowest_pull_requests.each do |pull_request| %>
+                  <tr>
+                    <td class="w-full min-w-28 max-w-0 [&_a]:block [&_a]:truncate [&_a]:leading-6"><%= link_to_pull_request(pull_request) %></td>
+                    <td><%= person_link(pull_request.author) %></td>
+                    <td class="whitespace-nowrap"><%= format_duration(pull_request["#{slowest}_hours"] * 60) %></td>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+          </div>
+          <p class="text-sm">
+            <%= link_to "See all #{pluralize(result.stage_counts[slowest], "PR")}",
+                  pull_requests_path(filters.to_query.merge(stage: slowest)), class: "text-accent underline underline-offset-2" %>
+          </p>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+</section>

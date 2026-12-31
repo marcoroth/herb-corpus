@@ -1,0 +1,58 @@
+<% title = bounced? ? "Bounced issues" : "Issues completed" %>
+<% content_for :title, title %>
+<% carry = params.permit(:bounced, :sort, :dir).to_h %>
+<% sort_url = ->(sort_params) { issues_path(carry.merge(@filters.to_query).merge(sort_params)) } %>
+
+<h1 class="text-lg font-semibold"><%= title %></h1>
+
+<%= turbo_frame_tag "dashboard", target: "_top", class: "mt-4 flex flex-col gap-6" do %>
+  <%= render "shared/filter_bar", filters: @filters, url: issues_path, providers: %w[jira], carry: %>
+
+  <section id="issues" class="panel flex flex-col gap-3" aria-labelledby="issues-title">
+    <h2 id="issues-title" class="text-md font-semibold">
+      Issues
+      <span class="tabular text-ink-muted"><%= @pagy.count %></span>
+    </h2>
+
+    <% if @issues.empty? %>
+      <p class="text-sm text-ink-muted">No issues match these filters.</p>
+    <% else %>
+      <%= render "shared/sort_menu", sort: @sort, url_for_params: sort_url, class: "sm:hidden" %>
+      <table class="table-dense table-stack">
+        <thead>
+          <tr>
+            <th scope="col">Issue</th>
+            <th scope="col">Type</th>
+            <th scope="col">Assignee</th>
+            <% @sort.columns.each do |column| %>
+              <%= render "shared/sort_header", sort: @sort, column:, url_for_params: sort_url %>
+            <% end %>
+          </tr>
+        </thead>
+        <tbody>
+          <% @issues.each do |issue| %>
+            <tr>
+              <td class="wrap-anywhere"><%= link_to_issue(issue) %></td>
+              <td data-label="Type"><%= issue.issue_type %></td>
+              <td data-label="Assignee"><%= issue.assignee %></td>
+              <td data-label="Completed" class="whitespace-nowrap"><%= issue.completed_at.strftime("%b %-d, %H:%M") %></td>
+              <% bounces = @bounces.fetch(issue.id, []) %>
+              <% if bounces.any? %>
+                <td data-label="Bounces" class="py-1.5">
+                  <% bounces.each do |bounce| %>
+                    <span class="block"><%= bounce.from_status %> to <%= bounce.to_status %>, <%= bounce.changed_at.strftime("%b %-d") %></span>
+                  <% end %>
+                </td>
+              <% else %>
+                <td></td>
+              <% end %>
+              <td data-label="PRs" class="tabular"><%= @pull_request_counts.fetch(issue.external_id, 0) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+
+      <%= render "shared/pagination", pagy: @pagy %>
+    <% end %>
+  </section>
+<% end %>

@@ -1,0 +1,36 @@
+<% labels = result.series.keys.map { chart_date(it, filters) } %>
+<% failed = result.series.values.pluck(:failed) %>
+<% totals = result.series.values.pluck(:total) %>
+<% rollbacks_only = ProviderConnection.for("datadog").sync_state == :not_connected && !result.counts_incidents %>
+<% failures_of_deploys = "#{result.failed} of #{pluralize(result.total, "deploy")}" %>
+<%= render layout: "metrics/tile", locals: {
+      label: "Change failure rate", definition: "Deploys followed by a rollback or linked to an incident",
+      state: deploys_state(result.total), n: result.total, unit: "deploy",
+      value: (number_to_percentage(result.rate, precision: 0) if result.rate),
+      qualifier: failures_of_deploys, few_qualifier: failures_of_deploys,
+      change: change_line(current: result.rate, previous: previous.rate, sample_size: result.total,
+                          previous_sample_size: previous.total, kind: :rate, days: filters.days),
+      evidence_label: "See #{pluralize(result.failed, "failure")}",
+      evidence_path: deployments_path(filters.to_query.merge(failed: true)),
+      indicators: local_assigns[:indicators],
+      level: dora_level_pill(:change_failure_rate, result.rate),
+      note: [("Counting rollbacks only. Connect Datadog to count incidents." if rollbacks_only),
+             ("Not filtered by attribution" if filters.attribution)],
+      connect_message: "Connect a deploy source to measure change failure rate.",
+      empty_message: "No deploys #{between_dates(filters)}."
+    } do %>
+<% if local_assigns.fetch(:chart, true) %>
+  <%= column_chart [
+        { name: "Failed deploys", data: labels.zip(failed) },
+        { name: "All deploys", data: labels.zip(totals),
+          dataset: { type: "line", borderWidth: 1, borderDash: [3, 3], pointRadius: 0, pointHoverRadius: 3, order: -1 } }
+      ], height: "180px",
+      library: { plugins: { legend: { display: true, position: "bottom" },
+                            annotation: { annotations: category_scale_markers(annotations, result.series.keys, filters.granularity) } } } %>
+  <%= render "shared/events_line", events: annotations, filters: filters %>
+  <%= render "shared/chart_table", caption: "Failed and total production deploys per #{filters.granularity}",
+        headers: [filters.granularity == :week ? "Week of" : "Day", "Failed", "Deploys"],
+        rows: labels.zip(failed, totals),
+        events: annotations, filters: filters %>
+<% end %>
+<% end %>

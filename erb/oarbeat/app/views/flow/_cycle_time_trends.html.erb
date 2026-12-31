@@ -1,0 +1,30 @@
+<% stages = Metrics::CycleTimeBreakdown::STAGES %>
+<% colors = { "coding" => "--color-stage-1", "pickup" => "--color-stage-2", "review" => "--color-stage-3", "deploy" => "--color-stage-4" } %>
+<% bucket_dates = result.series.fetch(stages.first).keys %>
+<% labels = bucket_dates.map { chart_date(it, filters) } %>
+<% rounded = result.series.transform_values { |series| series.values.map { it&.round(1) } } %>
+<% max = rounded.values.flatten.compact.max %>
+<% markers = category_scale_markers(annotations, bucket_dates, filters.granularity) %>
+
+<div class="flex flex-col gap-2">
+  <h3 class="text-sm font-semibold">Stage medians per <%= filters.granularity %></h3>
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <% stages.each do |stage| %>
+      <div class="flex min-w-0 flex-col gap-1">
+        <h4 class="text-sm"><%= t("stages.#{stage}") %></h4>
+        <% if rounded[stage].compact.empty? %>
+          <p class="text-sm text-ink-muted">No data in this range</p>
+        <% else %>
+          <%= line_chart labels.zip(rounded[stage]), height: "180px", max:, suffix: " h", points: false, curve: false,
+                discrete: true, colors: [colors[stage]],
+                library: { plugins: { annotation: { annotations: markers } } } %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+  <%= render "shared/events_line", events: annotations, filters: filters %>
+  <%= render "shared/chart_table", caption: "Stage medians per #{filters.granularity}",
+        headers: [filters.granularity == :week ? "Week of" : "Day", *stages.map { t("stages.#{it}") }],
+        rows: labels.each_with_index.map { |label, index| [label, *stages.map { format_duration(rounded[it][index]&.*(60)) || "None" }] },
+        events: annotations, filters: filters %>
+</div>

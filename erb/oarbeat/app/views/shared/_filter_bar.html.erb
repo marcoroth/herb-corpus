@@ -1,0 +1,56 @@
+<% show_range = local_assigns.fetch(:range, true) %>
+<%= form_with url:, method: :get, class: "flex flex-col gap-3",
+      data: { turbo_frame: "dashboard", turbo_action: "advance", controller: "autosubmit", action: "change->autosubmit#submit" } do |form| %>
+  <% local_assigns.fetch(:carry, {}).each do |name, value| %>
+    <%= hidden_field_tag name, value, id: nil %>
+  <% end %>
+  <div class="flex flex-wrap items-end gap-x-6 gap-y-3">
+    <% if show_range %>
+      <div class="segmented flex-wrap" role="radiogroup" aria-label="Range">
+        <% [["7d", "7 days"], ["30d", "30 days"], ["90d", "90 days"], ["quarter", "Quarter"], ["custom", "Custom"]].each do |value, label| %>
+          <label><%= form.radio_button :range, value, checked: filters.preset == value %><%= label %></label>
+        <% end %>
+      </div>
+
+      <%= tag.div class: "flex flex-wrap items-end gap-3", hidden: filters.preset != "custom" do %>
+        <div class="flex flex-col gap-1">
+          <%= form.label :start_date, "From", class: "text-sm text-ink-muted" %>
+          <%= form.date_field :start_date, value: filters.start_date, max: Date.current, class: "field w-auto tabular" %>
+        </div>
+        <div class="flex flex-col gap-1">
+          <%= form.label :end_date, "To", class: "text-sm text-ink-muted" %>
+          <%= form.date_field :end_date, value: filters.end_date, max: Date.current, class: "field w-auto tabular" %>
+        </div>
+      <% end %>
+    <% end %>
+
+    <% if ProviderConnection.tracked_repositories.many? %>
+      <div class="flex flex-col gap-1">
+        <%= form.label :repository, "Repository", class: "text-sm text-ink-muted" %>
+        <%= form.select :repository,
+              options_for_select([["All repositories", ""]] + ProviderConnection.tracked_repositories, filters.repository),
+              {}, class: "select w-auto" %>
+      </div>
+    <% end %>
+
+    <% if local_assigns.fetch(:attribution, true) %>
+      <% attribution_counts = local_assigns[:attribution_counts] || Metrics::AttributionShare.new(**filters.query_args).counts %>
+      <div class="flex flex-col gap-1">
+        <%= form.label :attribution, "Attribution", class: "text-sm text-ink-muted" %>
+        <%= form.select :attribution,
+              options_for_select([["All PRs", ""]] + PullRequest.attributions.keys.map { ["#{t("attributions.#{it}")} (#{attribution_counts[it]})", it] }, filters.attribution),
+              {}, class: "select w-auto" %>
+      </div>
+    <% end %>
+  </div>
+
+  <p class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted">
+    <% if show_range %>
+      <span class="tabular"><%= date_range(filters.start_date, filters.end_date) %><% if local_assigns.fetch(:comparison, true) %>, compared with <%= date_range(filters.previous.start_date, filters.previous.end_date) %><% end %>.</span>
+    <% end %>
+    <%= render "shared/freshness", providers: local_assigns.fetch(:providers) { %w[github] | ProviderConnection.deploy_sources } %>
+  </p>
+<% end %>
+<% if turbo_frame_request? %>
+  <%= turbo_stream_action_tag :update, targets: "[data-nav-pages]", template: render("shared/nav_pages", filters:) %>
+<% end %>

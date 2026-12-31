@@ -1,0 +1,189 @@
+<% content_for :title, "People" %>
+<% q = @filters.to_query %>
+<% days = @filters.days %>
+<% logins = @logins %>
+<% sort_url = ->(sort_params) { people_path(q.merge(sort_params)) } %>
+<% sort_header = ->(key, css, **options) { render "shared/sort_header", sort: @sort, column: @sort.column(key), url_for_params: sort_url, class: css, **options } %>
+<% link_class = "text-accent underline underline-offset-2" %>
+<% th_class = "align-bottom font-medium" %>
+<% group_edge = "lg:border-l lg:border-hairline lg:pl-4" %>
+<% merged_by_author = @medians.merged_by_author %>
+<% merged_peak = [*merged_by_author.values, @medians.pull_requests_merged].compact.max %>
+<% reviews_by_reviewer = @medians.reviews_by_reviewer %>
+<% reviews_peak = [*reviews_by_reviewer.values, @medians.reviews_given].compact.max %>
+<% count_change = ->(current, previous) { change_line(current:, previous:, sample_size: current, previous_sample_size: previous, kind: :count, days: nil) unless too_few?(current) } %>
+<% merged_changes = logins.index_with { count_change.(merged_by_author.fetch(it, 0), @previous_medians.merged_by_author.fetch(it, 0)) } %>
+<% review_changes = logins.index_with { count_change.(reviews_by_reviewer.fetch(it, 0), @previous_medians.reviews_by_reviewer.fetch(it, 0)) } %>
+<% median_figure = ->(median) { number_with_precision(median, precision: 1, strip_insignificant_zeros: true) if median } %>
+<% stages = Metrics::CycleTimeBreakdown::STAGES %>
+<% stage_tones = { "coding" => "bg-stage-1", "pickup" => "bg-stage-2", "review" => "bg-stage-3", "deploy" => "bg-stage-4" } %>
+<% team_stage_hours = stages.index_with { @team_cycle_time.public_send(:"#{it}_hours") } %>
+<% solid_logins = logins.reject { too_few?(merged_by_author.fetch(it, 0)) } %>
+<% size_peak = [@team_pr_size.median_loc, *solid_logins.map { @pr_size[it]&.median_loc }].compact.max %>
+<% churn_peak = [@team_churn.churn_percent, *@churn.values.reject { too_few?(it.count) }.map(&:churn_percent)].compact.max %>
+<% lines = ->(median_loc) { "#{number_with_delimiter(median_loc.round)} lines" if median_loc } %>
+<% percent = ->(churn_percent) { number_to_percentage(churn_percent, precision: 0) if churn_percent } %>
+<% stage_peak = [*team_stage_hours.values, *solid_logins.flat_map { |login| stages.map { @cycle_time[login]&.public_send(:"#{it}_hours") } }].compact.max %>
+
+<header class="flex flex-col gap-1">
+  <h1 class="text-lg font-semibold">People</h1>
+  <p class="text-sm text-ink-muted">Everyone side by side for the same range. Open a person for their numbers beside the team's.</p>
+</header>
+
+<%= turbo_frame_tag "dashboard", target: "_top", class: "mt-4 flex flex-col gap-6" do %>
+  <%= render "shared/filter_bar", filters: @filters, url: people_path, providers: %w[github],
+        carry: params.permit(:sort, :dir).to_h %>
+
+  <% if logins.empty? %>
+    <section id="people" class="panel">
+      <p class="text-sm text-ink-muted">
+        No merged PRs or reviews <%= between_dates(@filters) %>.
+        <%= link_to "See the last 90 days", range_path("90d"), class: link_class %>
+      </p>
+    </section>
+  <% else %>
+    <section id="people" class="panel flex flex-col gap-3" aria-labelledby="people-title">
+      <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h2 id="people-title" class="text-md font-semibold">
+          <%= pluralize(logins.size, "person", plural: "people") %>, <%= pluralize(merged_by_author.values.sum, "merged PR") %>
+        </h2>
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
+          <% if [*merged_changes.values, *review_changes.values].any? %>
+            <p class="text-ink-muted">Changes compare with the prior <%= pluralize(days, "day") %></p>
+          <% end %>
+          <p class="flex items-center gap-2"><span class="h-3 border-l border-dashed border-ink" aria-hidden="true"></span>Team's value</p>
+          <% if @rules_exist %>
+            <ul aria-label="Attribution" class="flex flex-wrap gap-x-4 gap-y-1">
+              <% PeopleHelper::ATTRIBUTION_TONES.each do |name, tone| %>
+                <li class="flex items-center gap-1.5"><span class="size-2.5 shrink-0 rounded-sm <%= tone %>" aria-hidden="true"></span><%= t("attributions.#{name}") %></li>
+              <% end %>
+            </ul>
+          <% else %>
+            <p class="text-ink-muted">
+              Every PR is Unknown until attribution rules exist.
+              <%= link_to "Attribution rules", settings_attribution_rules_path, class: link_class if admin? %>
+            </p>
+          <% end %>
+        </div>
+      </div>
+
+      <%= render "shared/sort_menu", sort: @sort, url_for_params: sort_url, class: "lg:hidden" %>
+      <table class="table-dense table-stack-lg lg:table-fixed">
+        <caption class="sr-only">Each person's numbers <%= between_dates(@filters) %>, sorted by <%= @sort.description %></caption>
+        <colgroup class="max-lg:hidden">
+          <col class="w-[12%]"><col class="w-[13%]"><col class="w-[13%]">
+          <col class="w-[8%]"><col class="w-[8%]"><col class="w-[8%]"><col class="w-[8%]">
+          <col class="w-[9%]"><col class="w-[10%]">
+          <% if @rules_exist %>
+            <col class="w-[11%]">
+          <% end %>
+        </colgroup>
+        <thead>
+          <tr>
+            <%= sort_header.("person", th_class, rowspan: 2) %>
+            <%= sort_header.("merged", th_class, rowspan: 2) %>
+            <%= sort_header.("reviews", th_class, rowspan: 2) %>
+            <th scope="colgroup" colspan="4" class="<%= th_class %> h-7 border-b-0 <%= group_edge %>">Cycle time, stage medians</th>
+            <%= sort_header.("pr_size", "#{th_class} #{group_edge}", rowspan: 2) %>
+            <%= sort_header.("churn", th_class, rowspan: 2) %>
+            <% if @rules_exist %>
+              <th scope="col" rowspan="2" class="<%= th_class %>">Attribution</th>
+            <% end %>
+          </tr>
+          <tr>
+            <% stages.each do |stage| %>
+              <% label = capture do %><span class="inline-flex items-center gap-1.5"><span class="size-2.5 shrink-0 rounded-sm <%= stage_tones[stage] %>" aria-hidden="true"></span><%= t("stages.#{stage}") %></span><% end %>
+              <%= sort_header.(stage, "#{th_class} top-7 #{group_edge if stage == stages.first}", label:) %>
+            <% end %>
+          </tr>
+        </thead>
+        <tbody>
+          <tr data-team class="bg-ground max-lg:grid max-lg:grid-cols-2 max-lg:gap-x-4 max-lg:py-3 sm:max-lg:grid-cols-4">
+            <th scope="row" class="h-auto py-2 lg:py-3 align-top text-start font-semibold max-lg:col-span-full max-lg:block max-lg:border-b-0 max-lg:px-0">Team</th>
+            <%= render "people/bar_cell", label: "PRs merged",
+                  figure: median_figure.(@medians.pull_requests_merged),
+                  peak: merged_peak, reference: @medians.pull_requests_merged, notes: ["Median per person"] %>
+            <%= render "people/bar_cell", label: "Reviews given", figure: median_figure.(@medians.reviews_given),
+                  peak: reviews_peak, reference: @medians.reviews_given, notes: ["Median per person"] %>
+            <% stages.each do |stage| %>
+              <% hours = team_stage_hours[stage] %>
+              <%= render "people/bar_cell", label: t("stages.#{stage}"), figure: (format_duration(hours * 60) if hours), value: hours,
+                    peak: stage_peak, tone: stage_tones[stage], cell_class: (group_edge if stage == stages.first) %>
+            <% end %>
+            <%= render "people/bar_cell", label: "PR size", figure: lines.(@team_pr_size.median_loc), peak: size_peak,
+                  reference: @team_pr_size.median_loc, cell_class: group_edge %>
+            <%= render "people/bar_cell", label: "14-day churn", figure: percent.(@team_churn.churn_percent), peak: churn_peak,
+                  reference: @team_churn.churn_percent, notes: [pluralize(@team_churn.count, "PR")] %>
+            <%= render "people/attribution_cell", result: @team_attribution, few: false if @rules_exist %>
+          </tr>
+
+          <% logins.each do |login| %>
+            <% merged = merged_by_author.fetch(login, 0) %>
+            <tr data-person="<%= login %>" class="max-lg:grid max-lg:grid-cols-2 max-lg:gap-x-4 max-lg:py-3 sm:max-lg:grid-cols-4">
+              <th scope="row" class="h-auto py-2 lg:py-3 align-top text-start font-normal max-lg:col-span-full max-lg:block max-lg:border-b-0 max-lg:px-0">
+                <span class="block break-words font-medium lg:truncate" title="<%= login %>"><%= person_link(login) %></span>
+                <% if merged.positive? && too_few?(merged) %>
+                  <span class="block text-xs text-ink-muted">Based on <%= pluralize(merged, "PR") %></span>
+                <% end %>
+              </th>
+              <%= render "people/bar_cell", label: "PRs merged", figure: (merged unless merged.zero?), value: merged,
+                    peak: merged_peak, reference: @medians.pull_requests_merged, none: "None in this range",
+                    change: merged_changes[login],
+                    notes: [link_to("See #{pluralize(merged, "PR")}", pull_requests_path(q.merge(author: login)), class: link_class)] %>
+              <% reviews = reviews_by_reviewer.fetch(login, 0) %>
+              <% reviewed = @medians.reviewed_by_reviewer.fetch(login, 0) %>
+              <%= render "people/bar_cell", label: "Reviews given", figure: (reviews unless reviews.zero?), value: reviews,
+                    peak: reviews_peak, reference: @medians.reviews_given,
+                    change: review_changes[login],
+                    notes: [link_to("See #{pluralize(reviewed, "PR")}", pull_requests_path(q.merge(reviewer: login, sort: "opened_at")), class: link_class)] %>
+              <% cycle_time = @cycle_time[login] %>
+              <% if cycle_time %>
+                <% stages.each do |stage| %>
+                  <% hours = cycle_time.public_send(:"#{stage}_hours") %>
+                  <%= render "people/bar_cell", label: t("stages.#{stage}"), figure: (format_duration(hours * 60) if hours), value: hours,
+                        peak: stage_peak, reference: team_stage_hours[stage], tone: stage_tones[stage], few: too_few?(cycle_time.count),
+                        cell_class: (group_edge if stage == stages.first) %>
+                <% end %>
+              <% else %>
+                <td data-label="Cycle time" colspan="4" class="h-auto py-2 lg:py-3 align-top max-lg:col-span-full max-lg:px-0 <%= group_edge %>">
+                  <span class="block text-ink-muted">None in this range</span>
+                </td>
+              <% end %>
+              <% pr_size = @pr_size[login] %>
+              <%= render "people/bar_cell", label: "PR size", figure: lines.(pr_size&.median_loc), value: pr_size&.median_loc,
+                    peak: size_peak, reference: @team_pr_size.median_loc, few: pr_size && too_few?(pr_size.count), cell_class: group_edge %>
+              <% churn = @churn[login] %>
+              <% churn_few = churn && too_few?(churn.count) %>
+              <%= render "people/bar_cell", label: "14-day churn", figure: (percent.(churn.churn_percent) || "None" if churn),
+                    value: churn&.churn_percent, peak: churn_peak, reference: @team_churn.churn_percent, few: churn_few,
+                    notes: churn && [("Based on #{pluralize(churn.count, "PR")}" if churn_few),
+                                     link_to("See #{pluralize(churn.count, "PR")}", pull_requests_path(q.merge(author: login, past_churn_window: true)), class: link_class)] %>
+              <% if @rules_exist %>
+                <% attribution = @attribution[login] %>
+                <%= render "people/attribution_cell", result: attribution, few: attribution && too_few?(attribution.total) %>
+              <% end %>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+
+      <details class="text-sm">
+        <summary class="w-fit cursor-pointer py-3.5 text-ink-muted hover:text-ink sm:py-2">How these are measured</summary>
+        <dl class="grid max-w-[80ch] grid-cols-1 gap-x-6 gap-y-2 pb-2 sm:grid-cols-[9rem_1fr]">
+          <dt class="font-medium">Reviews given</dt>
+          <dd class="text-ink-muted">Reviews of other people's PRs. The link counts the PRs reviewed.</dd>
+          <dt class="font-medium">Cycle time</dt>
+          <dd class="text-ink-muted">Stage medians over a person's merged PRs. They don't add up to a total. Coding time starts at a person's own issue when their Jira account is matched, else at the first commit.</dd>
+          <dt class="font-medium">PR size</dt>
+          <dd class="text-ink-muted">Median lines changed per merged PR.</dd>
+          <dt class="font-medium">14-day churn</dt>
+          <dd class="text-ink-muted">Proxy: lines a PR added that later PRs deleted from the same files within 14 days. Counts PRs past their 14-day window.</dd>
+          <dt class="font-medium">Attribution</dt>
+          <dd class="text-ink-muted">Each person's merged PRs per attribution. Not affected by the attribution filter.</dd>
+          <dt class="font-medium">Sample size</dt>
+          <dd class="text-ink-muted">Cycle time and PR size are over the PRs counted under PRs merged, and that link opens them.</dd>
+        </dl>
+      </details>
+    </section>
+  <% end %>
+<% end %>

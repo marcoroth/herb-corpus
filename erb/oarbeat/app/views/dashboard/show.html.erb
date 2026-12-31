@@ -1,0 +1,54 @@
+<% content_for :title, "Delivery" %>
+
+<h1 class="text-lg font-semibold">Delivery</h1>
+
+<% if @first_run %>
+  <section class="panel mt-6 max-w-xl" aria-labelledby="setup-title">
+    <h2 id="setup-title" class="text-md font-semibold">Set up Oarbeat</h2>
+    <p class="mt-1 text-ink-muted">Delivery metrics appear after these three steps.<%= " An admin sets them up in Settings." unless admin? %></p>
+
+    <ol class="mt-4 divide-y divide-hairline border-t border-hairline">
+      <% [
+           ["Connect GitHub", ProviderConnection.for("github").enabled?, edit_settings_provider_connection_path("github")],
+           ["Connect a deploy source", ProviderConnection.deploys_connected?, settings_provider_connections_path],
+           ["Run a backfill, or send a first deploy", Deployment.exists?, nil]
+         ].each do |step, done, path| %>
+        <li class="flex items-center justify-between gap-4 py-3">
+          <span><%= link_to_if path && admin?, step, path, class: "text-accent underline underline-offset-2" %></span>
+          <% if done %>
+            <span class="flex items-center gap-2 text-sm">
+              <svg class="size-4 text-status-good" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2" /></svg>
+              Done
+            </span>
+          <% else %>
+            <span class="flex items-center gap-2 text-sm text-ink-muted">
+              <svg class="size-4" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+              Not done
+            </span>
+          <% end %>
+        </li>
+      <% end %>
+    </ol>
+  </section>
+<% else %>
+  <%= turbo_frame_tag "dashboard", target: "_top", class: "mt-4 flex flex-col gap-6" do %>
+    <%= render "shared/filter_bar", filters: @filters, url: delivery_path, providers: %w[github datadog] | ProviderConnection.deploy_sources %>
+    <%= render "dashboard/beat_strip", result: @beat_strip, filters: @filters, annotations: @annotations %>
+
+    <div class="panel grid gap-px overflow-hidden bg-hairline p-0 sm:grid-cols-2 sm:[&>:last-child:nth-child(odd)]:col-span-2">
+      <%= render "dashboard/deploys", result: @deploys, previous: @previous_deploys, filters: @filters,
+            annotations: @annotations, indicators: leading_indicators(:deploys, @indicator_sources, @filters) %>
+      <%= render "dashboard/lead_time", result: @lead_time, previous: @previous_lead_time, filters: @filters,
+            annotations: @annotations, indicators: leading_indicators(:lead_time, @indicator_sources, @filters) %>
+      <%= render "dashboard/change_failure_rate", result: @change_failure_rate,
+            previous: @previous_change_failure_rate, filters: @filters, annotations: @annotations,
+            indicators: leading_indicators(:change_failure_rate, @indicator_sources, @filters) %>
+      <%= render "dashboard/time_to_restore", result: @time_to_restore, previous: @previous_time_to_restore,
+            filters: @filters, annotations: @annotations,
+            indicators: leading_indicators(:time_to_restore, @indicator_sources, @filters) %>
+      <%= render "dashboard/rework_rate", result: @rework_rate, previous: @previous_rework_rate, filters: @filters,
+            annotations: @annotations %>
+    </div>
+    <%= render "dashboard/dora_levels" %>
+  <% end %>
+<% end %>

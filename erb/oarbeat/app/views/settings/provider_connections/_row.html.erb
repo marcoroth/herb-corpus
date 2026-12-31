@@ -1,0 +1,162 @@
+<% provider = connection.provider %>
+<% name = t("providers.#{provider}") %>
+<% webhook_url = "#{request.base_url}/webhooks/#{provider}" if respond_to?(:"webhooks_#{provider}_path") %>
+<% unprocessed = unprocessed_counts.fetch(provider, 0) %>
+<% failed = failed_counts.fetch(provider, 0) %>
+<% poller = Providers.poller_for(connection) if connection.enabled? %>
+<% stored = stored_records[provider] %>
+
+<li class="flex flex-col gap-4 py-5" aria-labelledby="<%= provider %>-title">
+  <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+    <h3 id="<%= provider %>-title" class="text-md font-semibold"><%= name %></h3>
+
+    <span class="flex items-center gap-2 text-sm">
+      <% case connection.sync_state %>
+      <% when :fresh %>
+        <svg class="size-4 text-status-good" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2" /></svg>
+        Connected
+      <% when :stale %>
+        <svg class="size-4 text-status-warning" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l7 12.5H1z" fill="currentColor" /><path d="M8 6v4M8 11.5v1.5" stroke="var(--color-ink)" stroke-width="1.5" /></svg>
+        <%= connection.last_synced_at ? "Out of date" : "Not synced yet" %>
+      <% when :failed %>
+        <svg class="size-4 text-status-critical" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2" /></svg>
+        Sync failed
+      <% else %>
+        <svg class="size-4 text-ink-muted" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+        <span class="text-ink-muted"><%= connection.persisted? ? "Turned off" : "Not connected" %></span>
+      <% end %>
+    </span>
+
+    <%= link_to connection.persisted? ? "Edit" : "Set up", edit_settings_provider_connection_path(provider),
+          class: "btn btn-secondary ms-auto",
+          aria: { label: connection.persisted? ? "Edit #{name} connection" : "Set up #{name} connection" } %>
+  </div>
+
+  <% if connection.sync_state == :failed %>
+    <p class="max-w-prose text-sm text-critical-text">
+      The last sync failed<%= " #{time_ago_in_words(connection.last_sync_error_at)} ago" if connection.last_sync_error_at %>:
+      <%= connection.last_sync_error %>.
+      Check the credentials and settings, then test the connection.
+    </p>
+  <% end %>
+
+  <% if connection.backfilling? %>
+    <p class="max-w-prose text-sm">
+      Backfill running since <%= connection.backfill_started_at.strftime("%b %-d, %H:%M") %>.
+      Syncs are skipped until it finishes. If it has stopped, start it again.
+      <%= link_to "Check progress", settings_provider_connections_path, class: "text-accent underline underline-offset-2",
+            aria: { label: "Check progress of the #{name} backfill" } %>
+    </p>
+  <% end %>
+
+  <% if connection.persisted? %>
+    <p class="flex flex-wrap gap-x-6 gap-y-1 text-sm text-ink-muted tabular">
+      <% if connection.last_synced_at %>
+        <span>Last synced <%= time_ago_in_words(connection.last_synced_at) %> ago</span>
+      <% end %>
+      <% if stored %>
+        <span>
+          <%= pluralize(number_with_delimiter(stored[:count]), stored[:noun]) %> stored<%= ", from #{stored[:since].strftime('%b %-d, %Y')}" if stored[:since] %>
+        </span>
+      <% end %>
+      <span><%= pluralize(recent_counts.fetch(provider, 0), "event") %> in the last 24 hours</span>
+      <span class="<%= "font-medium text-critical-text" if failed.positive? %>"><%= pluralize(failed, "failed event") %></span>
+      <% if unprocessed.positive? %>
+        <span><%= pluralize(unprocessed, "unprocessed event") %></span>
+      <% end %>
+    </p>
+
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <% if poller %>
+        <%= button_to "Sync now", sync_settings_provider_connection_path(provider), class: "btn btn-secondary",
+              aria: { label: "Sync now for #{name}" } %>
+      <% end %>
+      <% unless connection.push_only? %>
+        <%= button_to "Test connection", test_settings_provider_connection_path(provider),
+              class: "btn btn-secondary", aria: { label: "Test connection for #{name}" },
+              form: { data: { turbo_frame: "test_result_#{provider}" } } %>
+        <%= turbo_frame_tag "test_result_#{provider}", aria: { live: "polite" } %>
+      <% end %>
+    </div>
+  <% end %>
+
+  <% if webhook_url %>
+    <div class="flex flex-col gap-1 text-sm" data-controller="clipboard" data-clipboard-text-value="<%= webhook_url %>">
+      <span class="text-ink-muted">Webhook URL</span>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span class="break-all"><%= webhook_url %></span>
+        <button type="button" class="btn btn-secondary" aria-label="Copy <%= name.delete_suffix(" webhook") %> webhook URL"
+                data-action="clipboard#copy">Copy</button>
+        <span class="text-ink-muted" role="status" data-clipboard-target="status"></span>
+      </div>
+      <% if provider == "github" %>
+        <p class="text-ink-muted">In GitHub, set the webhook's content type to application/json.</p>
+      <% end %>
+      <% if provider == "deploys" %>
+        <p class="max-w-prose text-ink-muted">
+          Any CI or platform can post a signed deploy here. The README section "Sending deploys from CI" has the payload.
+        </p>
+      <% end %>
+      <% if provider == "qlty" %>
+        <p class="max-w-prose text-ink-muted">
+          Reports are pushed from CI after each main build. Send the header
+          <code class="font-mono whitespace-nowrap"><%= Webhooks::BaseController::TOKEN_HEADER %></code>
+          with the webhook token saved on this connection. A report counts only when its repository is one of those on
+          the GitHub connection. The README section "Connecting Qlty" has the CI step.
+        </p>
+      <% end %>
+    </div>
+  <% end %>
+
+  <% if provider == "datadog" %>
+    <% payload = Webhooks::DatadogController::PAYLOAD_TEMPLATE %>
+    <div class="flex flex-col gap-1 text-sm" data-controller="clipboard" data-clipboard-text-value="<%= payload %>">
+      <span class="text-ink-muted">Webhook payload</span>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <code class="font-mono break-all"><%= payload %></code>
+        <button type="button" class="btn btn-secondary" aria-label="Copy Datadog webhook payload"
+                data-action="clipboard#copy">Copy</button>
+        <span class="text-ink-muted" role="status" data-clipboard-target="status"></span>
+      </div>
+      <p class="max-w-prose text-ink-muted">
+        In Datadog, paste this payload into the webhook and add the custom header
+        <code class="font-mono break-all">{"<%= Webhooks::BaseController::TOKEN_HEADER %>":"&lt;webhook token&gt;"}</code>
+        with the webhook token saved on this connection.
+      </p>
+    </div>
+  <% end %>
+
+  <% if poller&.class&.backfillable? %>
+    <%= form_with url: backfill_settings_provider_connection_path(provider), class: "flex flex-col gap-1" do |form| %>
+      <%= form.label :since, "Backfill from", for: "#{provider}_backfill_since", class: "text-sm text-ink-muted" %>
+      <div class="flex flex-wrap items-center gap-2">
+        <%= form.date_field :since, id: "#{provider}_backfill_since", class: "field w-auto", required: true,
+              value: 30.days.ago.to_date, max: Date.current, aria: { describedby: "#{provider}_backfill_hint" } %>
+        <%= form.submit "Start backfill", class: "btn btn-secondary", aria: { label: "Start backfill for #{name}" } %>
+      </div>
+      <p id="<%= provider %>_backfill_hint" class="max-w-prose text-sm text-ink-muted">
+        <%= t("settings.provider_connections.backfill_hints.#{provider}") %>
+      </p>
+    <% end %>
+  <% end %>
+
+  <% if connection.persisted? %>
+    <details class="text-sm">
+      <summary class="w-fit cursor-pointer py-3.5 sm:py-2">Reprocess stored events</summary>
+      <div class="flex flex-col gap-3 pt-1">
+        <p class="max-w-prose text-ink-muted">
+          Rebuilds the data from the <%= name %> events already stored.
+        </p>
+        <div class="flex flex-wrap items-center gap-2">
+          <% if unprocessed.positive? %>
+            <%= button_to "Replay #{pluralize(unprocessed, "unprocessed event")}", replay_settings_provider_connection_path(provider),
+                  class: "btn btn-secondary", aria: { label: "Replay #{pluralize(unprocessed, "unprocessed event")} for #{name}" } %>
+          <% end %>
+          <%= button_to "Reprocess all events", replay_settings_provider_connection_path(provider),
+                params: { scope: "all" }, class: "btn btn-secondary", aria: { label: "Reprocess all events for #{name}" },
+                form: { data: { turbo_confirm: "Reprocess every stored #{name} event?" } } %>
+        </div>
+      </div>
+    </details>
+  <% end %>
+</li>

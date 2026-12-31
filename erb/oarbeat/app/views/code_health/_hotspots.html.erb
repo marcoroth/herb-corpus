@@ -1,0 +1,173 @@
+<% state = tile_state(provider: "github", sample_size: result.rows.size) %>
+<% peak = result.peak_lines_changed.to_f %>
+<% analyzed = result.analyzed_at.present? %>
+<% peak_rank = result.peak_rank.to_f %>
+<% pagy = local_assigns[:pagy] %>
+<% sort = local_assigns[:sort] %>
+<% sort_url = ->(sort_params) { hotspots_path(filters.to_query.merge(sort_params)) } %>
+<% header = ->(key, label, css) { sort&.column(key) ? render("shared/sort_header", sort:, column: sort.column(key), url_for_params: sort_url, class: css) : tag.th(label, scope: "col", class: css) } %>
+<section id="hotspots" class="panel flex flex-col gap-3" aria-labelledby="hotspots-title">
+  <div>
+    <h2 id="hotspots-title" class="text-md font-semibold"><%= pagy ? pluralize(result.file_count, "file") : "Hotspots" %></h2>
+    <% if analyzed %>
+      <p class="text-sm text-ink-muted">Files that change a lot and are hard to follow rank highest: lines changed in this range times complexity. Failed deploys are the ones that shipped a change to the file. A link to look into, not a cause.</p>
+    <% else %>
+      <p class="text-sm text-ink-muted">Files changed most in this range, with the failed deploys that shipped a change to them. A link to look into, not a cause.</p>
+    <% end %>
+  </div>
+
+  <% case state %>
+  <% when :not_connected %>
+    <p class="text-sm text-ink-muted">
+      Connect GitHub to see hotspots.
+      <%= link_to "Open Settings", settings_provider_connections_path, class: "text-accent underline underline-offset-2" if admin? %>
+    </p>
+  <% when :empty %>
+    <% if result.merged_count.zero? %>
+      <p class="text-sm text-ink-muted">No merged PRs <%= between_dates(filters) %>.</p>
+    <% elsif result.stored_file_count.positive? %>
+      <p class="text-sm text-ink-muted">Only files that are not code (generated files, tests, configuration, docs, data, images, migrations) changed in PRs merged <%= between_dates(filters) %>.</p>
+    <% else %>
+      <p class="text-sm text-ink-muted">
+        No file data yet.<% if admin? %> Run a GitHub backfill from
+        <%= link_to "Settings", settings_provider_connections_path, class: "text-accent underline underline-offset-2" %>.<% end %>
+      </p>
+    <% end %>
+  <% else %>
+    <div class="text-sm text-ink-muted">
+      <% if pagy %>
+        <p>From <%= pluralize(result.count, "PR") %></p>
+      <% else %>
+        <p>
+          Top <%= result.rows.size %> of <%= pluralize(result.file_count, "file") %>, from <%= pluralize(result.count, "PR") %><% if result.file_count > result.rows.size %>.
+            <%= link_to "See all #{pluralize(result.file_count, "file")}", hotspots_path(filters.to_query), class: "text-accent underline underline-offset-2" %><% end %>
+        </p>
+      <% end %>
+      <% if analyzed %>
+        <p>Complexity, smells and rating are from the Qlty report of <%= result.analyzed_at.strftime("%b %-d") %>.</p>
+      <% end %>
+    </div>
+    <% if sort %>
+      <%= render "shared/sort_menu", sort:, url_for_params: sort_url, class: "lg:hidden" %>
+    <% end %>
+    <table class="table-dense table-stack-lg">
+      <thead>
+        <tr>
+          <th scope="col">File</th>
+          <% if analyzed %>
+            <%= header.("rank", "Rank", "max-lg:hidden xl:w-32") %>
+          <% end %>
+          <%= header.("lines_changed", "Lines changed", "lg:text-end xl:w-32") %>
+          <%= header.("pull_requests", "PRs", "xl:w-28") %>
+          <% if analyzed %>
+            <%= header.("complexity", "Complexity", "lg:text-end xl:w-28") %>
+            <%= header.("smells", "Smells", "lg:text-end xl:w-20") %>
+            <th scope="col" class="lg:text-center xl:w-20">Rating</th>
+          <% end %>
+          <%= header.("deploys", "Deploys", "lg:text-end xl:w-20") %>
+          <%= header.("failed_deploys", "Failed deploys", "xl:w-36") %>
+        </tr>
+      </thead>
+      <tbody>
+        <% result.rows.each do |row| %>
+          <tr class="max-lg:grid max-lg:grid-cols-2 max-lg:gap-x-4">
+            <%= render "shared/file_path_cell", repository: row.repository, path: row.path, class: "max-lg:col-span-2" %>
+            <% if analyzed %>
+              <td data-label="Rank">
+                <span class="inline-flex items-center gap-2">
+                  <span class="tabular lg:min-w-9 lg:text-end"><%= number_with_delimiter(row.position) %></span>
+                  <span class="block w-16" aria-hidden="true">
+                    <% if row.rank %>
+                      <span class="block h-2 rounded-r-sm bg-ink-muted" style="width: <%= peak_rank.zero? ? 0 : (row.rank / peak_rank * 100).round(1) %>%"></span>
+                    <% end %>
+                  </span>
+                </span>
+              </td>
+              <td data-label="Lines changed" class="tabular lg:text-end"><%= number_with_delimiter(row.lines_changed) %></td>
+            <% else %>
+              <td data-label="Lines changed" class="lg:text-end">
+                <span class="inline-flex items-center gap-2">
+                  <span class="block w-16" aria-hidden="true">
+                    <span class="block h-2 rounded-r-sm bg-ink-muted" style="width: <%= peak.zero? ? 0 : (row.lines_changed / peak * 100).round(1) %>%"></span>
+                  </span>
+                  <span class="tabular min-w-14 text-end"><%= number_with_delimiter(row.lines_changed) %></span>
+                </span>
+              </td>
+            <% end %>
+            <td class="whitespace-nowrap">
+              <%= link_to "See #{pluralize(row.pull_request_count, "PR")}", pull_requests_path(filters.to_query.merge(path: row.path, repository: row.repository)),
+                    class: "text-accent underline underline-offset-2" %>
+            </td>
+            <% if analyzed %>
+              <% if row.analyzed? %>
+                <td data-label="Complexity" class="tabular lg:text-end"><%= row.complexity ? number_with_delimiter(row.complexity) : "None" %></td>
+                <td data-label="Smells" class="tabular lg:text-end">
+                  <% if row.smells.positive? && smells_listed?(row.repository) %>
+                    <%= link_to number_with_delimiter(row.smells), code_smells_path(filters.to_query.merge(repository: row.repository, path: row.path)),
+                          class: "text-accent underline underline-offset-2", aria: { label: "See #{pluralize(row.smells, "smell")} in #{row.path}" } %>
+                  <% else %>
+                    <%= number_with_delimiter(row.smells) %>
+                  <% end %>
+                </td>
+                <% debt = "#{number_with_delimiter(row.debt_minutes)} #{"minute".pluralize(row.debt_minutes)} of technical debt" %>
+                <td data-label="Rating" class="max-lg:col-span-2 lg:text-center">
+                  <span class="inline-block min-w-6 rounded-control border border-hairline px-1 text-center text-ink"
+                        title="<%= debt %>"><%= row.rating %></span>
+                  <span class="lg:sr-only"><%= debt %></span>
+                </td>
+              <% else %>
+                <td colspan="3" class="text-ink-muted max-lg:col-span-2 lg:text-center">Not analyzed</td>
+              <% end %>
+            <% end %>
+            <td data-label="Deploys" class="tabular lg:text-end"><%= row.deploy_count %></td>
+            <td data-label="Failed deploys">
+              <span class="inline-flex items-center gap-2">
+                <span class="tabular"><%= row.failed_deploy_count %></span>
+                <span class="flex items-center gap-1 lg:w-16">
+                  <% if row.failed_deploy_count.positive? %>
+                    <svg class="size-4 text-status-critical" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2" /></svg>
+                    Failed
+                  <% end %>
+                </span>
+              </span>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    <%= render "shared/pagination", pagy: pagy if pagy %>
+    <% if analyzed %>
+      <% limits = CodeRating::LIMITS.map { |letter, minutes| "#{letter} up to #{minutes < 60 ? pluralize(minutes, "minute") : pluralize(minutes / 60, "hour")}" } %>
+      <details class="text-sm">
+        <summary class="w-fit cursor-pointer py-3.5 text-ink-muted hover:text-ink sm:py-2">How files are ranked</summary>
+        <dl class="mt-1 flex max-w-prose flex-col gap-2 text-ink-muted">
+          <div>
+            <dt class="font-medium text-ink">Rank</dt>
+            <dd>Lines changed in this range times complexity. Files with no complexity from Qlty, such as templates and
+              stylesheets, rank last, by lines changed.</dd>
+          </div>
+          <div>
+            <dt class="font-medium text-ink">Complexity</dt>
+            <dd>Qlty's cognitive complexity for the file: how hard its control flow is to follow. A file with no
+              branching has complexity 0.</dd>
+          </div>
+          <div>
+            <dt class="font-medium text-ink">Smells</dt>
+            <dd>Qlty's findings in the file: duplication, or structure over a threshold.</dd>
+          </div>
+          <div>
+            <dt class="font-medium text-ink">Rating</dt>
+            <dd>From the file's technical debt, Qlty's estimate of the time to fix its smells: <%= limits.join(", ") %>,
+              F above. Oarbeat sets these steps; they are not Qlty Cloud's ratings. Most files are A, and a file whose
+              complexity is over 50 is a C or lower from that alone. Rating does not affect the order.</dd>
+          </div>
+          <div>
+            <dt class="font-medium text-ink">Files that are not code</dt>
+            <dd>Left out: generated files, tests, configuration, docs, data files, images and fonts, migrations and
+              one-off tasks.</dd>
+          </div>
+        </dl>
+      </details>
+    <% end %>
+  <% end %>
+</section>

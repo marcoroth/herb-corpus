@@ -1,0 +1,23 @@
+<% labels = result.series.keys.map { chart_date(it, filters) } %>
+<% rework = result.series.values.pluck(:rework) %>
+<%= render layout: "metrics/tile", locals: {
+      label: "Rework rate", definition: "Inferred: deploys made while an incident was open",
+      provider: "datadog", n: result.total, unit: "deploy",
+      value: (number_to_percentage(result.rate, precision: 0) if result.rate),
+      qualifier: "#{result.rework} of #{pluralize(result.total, "deploy")}",
+      change: change_line(current: result.rate, previous: previous.rate, sample_size: result.total,
+                          previous_sample_size: previous.total, kind: :rate, days: filters.days),
+      evidence_label: "See #{pluralize(result.rework, "deploy")}",
+      evidence_path: deployments_path(filters.to_query.merge(rework: true)),
+      note: ("Not filtered by attribution" if filters.attribution),
+      connect_message: "Connect Datadog to measure rework rate.",
+      empty_message: "No deploys #{between_dates(filters)}."
+    } do %>
+  <%= column_chart labels.zip(rework), height: "180px",
+        library: { plugins: { annotation: { annotations: category_scale_markers(annotations, result.series.keys, filters.granularity) } } } %>
+  <%= render "shared/events_line", events: annotations, filters: filters %>
+  <%= render "shared/chart_table", caption: "Deploys made during an incident per #{filters.granularity}",
+        headers: [filters.granularity == :week ? "Week of" : "Day", "During incident", "Deploys"],
+        rows: labels.zip(rework, result.series.values.pluck(:total)),
+        events: annotations, filters: filters %>
+<% end %>

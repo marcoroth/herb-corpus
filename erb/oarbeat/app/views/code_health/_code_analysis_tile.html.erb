@@ -1,0 +1,33 @@
+<% reading = result.latest %>
+<% current = reading && value.(reading) %>
+<% earlier = previous.latest && value.(previous.latest) %>
+<% read_on = result.read_at&.strftime("%b %-d") %>
+<% source = result.count.positive? ? "Latest of #{pluralize(result.count, "report")}, #{read_on}" : "From the report on #{read_on}; none in this range" %>
+<% bucket_dates = result.series.keys %>
+<% labels = bucket_dates.map { chart_date(it, filters) } %>
+<% values = result.series.values.map { it && value.(it) } %>
+<% state = tile_state(provider: "qlty", sample_size: result.count) %>
+<% state = :ok if reading && state != :not_connected %>
+<%= render layout: "metrics/tile", locals: {
+      label:, definition:, state:, n: result.count, unit: "report",
+      value: (format.(current) if reading),
+      qualifier: [detail, source].compact.join(" "),
+      change: change_line(current:, previous: earlier, sample_size: result.count, previous_sample_size: previous.count,
+                          kind: :snapshot, unit:, days: filters.days),
+      evidence_path: (code_analysis_runs_path(filters.to_query.except(:attribution)) if result.count.positive?),
+      evidence_label: "See #{pluralize(result.count, "report")}",
+      more_evidence: local_assigns[:more_evidence],
+      note: ("Not filtered by attribution: Qlty measures the whole codebase." if filters.attribution),
+      connect_message: "Connect Qlty to see #{label.downcase}.",
+      empty_message: "No analysis reports yet. One arrives after each main build."
+    } do %>
+  <% lowest = values.compact.min %>
+  <%= line_chart labels.zip(values), height: "180px", points: false, curve: false, discrete: true,
+        min: (lowest && [(lowest - step).floor, 0].max),
+        library: { plugins: { annotation: { annotations: category_scale_markers(annotations, bucket_dates, filters.granularity) } } } %>
+  <%= render "shared/events_line", events: annotations, filters: filters %>
+  <%= render "shared/chart_table", caption: "#{label} per #{filters.granularity}",
+        headers: [filters.granularity == :week ? "Week of" : "Day", label],
+        rows: labels.zip(values.map { it.nil? ? "None" : format.(it) }),
+        events: annotations, filters: filters %>
+<% end %>

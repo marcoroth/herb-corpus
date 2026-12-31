@@ -1,0 +1,57 @@
+<% title = pull_requests_title(author:, path:, reviewer:, stage:) %>
+<% content_for :title, title %>
+<% carry = params.permit(:deployed, :awaiting_review, :reviewed, :opened, :over_loc, :past_churn_window, :author, :reviewer, :path, :stage, :no_issue, :contributors, :sort, :dir).to_h %>
+<% sort_url = ->(sort_params) { pull_requests_path(carry.merge(@filters.to_query).merge(sort_params)) } %>
+
+<h1 class="text-lg font-semibold"><%= title %></h1>
+
+<%= turbo_frame_tag "dashboard", target: "_top", class: "mt-4 flex flex-col gap-6" do %>
+  <%= render "shared/filter_bar", filters: @filters, url: pull_requests_path, providers: %w[github], carry: %>
+
+  <section id="pull-requests" class="panel flex flex-col gap-3" aria-labelledby="pull-requests-title">
+    <h2 id="pull-requests-title" class="text-md font-semibold">
+      <%= pluralize(@pagy.count, "pull request") %>
+    </h2>
+
+    <% if @pull_requests.empty? %>
+      <p class="text-sm text-ink-muted">No pull requests match these filters.</p>
+    <% else %>
+      <%= render "shared/sort_menu", sort: @sort, url_for_params: sort_url, class: "lg:hidden" %>
+      <table class="table-dense table-stack-lg">
+        <thead>
+          <tr>
+            <th scope="col">PR</th>
+            <th scope="col">Author</th>
+            <th scope="col">Attribution</th>
+            <% @sort.columns.each do |column| %>
+              <%= render "shared/sort_header", sort: @sort, column:, url_for_params: sort_url %>
+            <% end %>
+          </tr>
+        </thead>
+        <tbody>
+          <% @pull_requests.each do |pull_request| %>
+            <tr class="sm:max-lg:grid sm:max-lg:grid-cols-3 sm:max-lg:gap-x-4">
+              <td class="wrap-anywhere max-lg:col-span-full lg:max-w-80 lg:truncate"><%= link_to_pull_request(pull_request) %></td>
+              <td data-label="Author"><%= person_link(pull_request.author) %></td>
+              <td data-label="Attribution"><%= t("attributions.#{pull_request.attribution}") %></td>
+              <td data-label="Lines"><%= number_with_delimiter(pull_request.loc) %></td>
+              <td data-label="Opened" class="whitespace-nowrap"><%= pull_request.opened_at&.strftime("%b %-d, %H:%M") %></td>
+              <td data-label="Merged" class="whitespace-nowrap"><%= pull_request.merged_at&.strftime("%b %-d, %H:%M") %></td>
+              <% if deployed? %>
+                <td data-label="Lead time" class="whitespace-nowrap"><%= format_duration(pull_request.lead_time_hours * 60) %></td>
+              <% end %>
+              <% if reviewed? %>
+                <td data-label="First review" class="whitespace-nowrap"><%= format_duration((pull_request.first_reviewed_at - pull_request.opened_at) / 60) %></td>
+              <% end %>
+              <% if stage %>
+                <td data-label="<%= stage.capitalize %> time" class="whitespace-nowrap"><%= format_duration(pull_request["#{stage}_hours"] * 60) %></td>
+              <% end %>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+
+      <%= render "shared/pagination", pagy: @pagy %>
+    <% end %>
+  </section>
+<% end %>

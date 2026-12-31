@@ -1,0 +1,24 @@
+<% bucket_dates = result.series.keys %>
+<% labels = bucket_dates.map { chart_date(it, filters) } %>
+<% percents = result.series.values.map { it&.round(1) } %>
+<% backfill_hint = " Run the GitHub backfill in Settings to fetch it." if admin? %>
+<%= render layout: "metrics/tile", locals: {
+      label: "14-day churn", definition: "Proxy: lines a PR added that later PRs deleted from the same files within 14 days",
+      provider: "github", n: result.count, unit: "PR",
+      value: (result.churn_percent ? number_to_percentage(result.churn_percent, precision: 0) : "None"),
+      qualifier: "#{pluralize(result.count, "PR")} past their 14-day window",
+      few_qualifier: "Based on #{pluralize(result.count, "PR")} past their 14-day window",
+      change: change_line(current: result.churn_percent, previous: previous.churn_percent, sample_size: result.count,
+                          previous_sample_size: previous.count, kind: :rate, days: filters.days),
+      note: ("No file data for these PRs yet.#{backfill_hint}" if result.added.zero?),
+      connect_message: "Connect GitHub to measure churn.",
+      empty_message: "No merged PRs past their 14-day window #{between_dates(filters)}."
+    } do %>
+  <%= line_chart labels.zip(percents), height: "180px", suffix: "%", points: false, curve: false, discrete: true,
+        library: { plugins: { annotation: { annotations: category_scale_markers(annotations, bucket_dates, :week) } } } %>
+  <%= render "shared/events_line", events: annotations, filters: filters %>
+  <%= render "shared/chart_table", caption: "14-day churn per week",
+        headers: ["Week of", "Churn"],
+        rows: labels.zip(percents.map { it ? number_to_percentage(it, precision: 0) : "None" }),
+        events: annotations, filters: filters %>
+<% end %>

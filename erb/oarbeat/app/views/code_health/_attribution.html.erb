@@ -1,0 +1,52 @@
+<% names = Metrics::AttributionShare::ATTRIBUTIONS %>
+<% colors = { "unknown" => "--color-series-1", "human" => "--color-series-2", "ai_assisted" => "--color-series-3", "agent" => "--color-series-4" } %>
+<% swatches = { "unknown" => "bg-series-1", "human" => "bg-series-2", "ai_assisted" => "bg-series-3", "agent" => "bg-series-4" } %>
+<% bucket_dates = result.series.fetch(names.first).keys %>
+<% labels = bucket_dates.map { chart_date(it, filters) } %>
+<% adds_rules = admin? %>
+
+<section id="attribution-split" class="panel flex flex-col gap-4" aria-labelledby="attribution-title">
+  <div>
+    <h2 id="attribution-title" class="text-md font-semibold">Attribution</h2>
+    <p class="text-sm text-ink-muted">Share of merged PRs per attribution, <%= pluralize(result.total, "merged PR") %></p>
+  </div>
+
+  <% if !rules_exist %>
+    <div class="notice flex flex-wrap items-center justify-between gap-3">
+      <p><%= adds_rules ? "Every PR is Unknown until you add attribution rules." : "Every PR is Unknown until attribution rules are added." %></p>
+      <%= link_to "Add a rule", settings_attribution_rules_path, class: "btn btn-primary" if adds_rules %>
+    </div>
+  <% elsif result.total.zero? %>
+    <p class="text-sm text-ink-muted">
+      No merged PRs <%= between_dates(filters) %>.
+      <%= link_to "See the last 90 days", range_path("90d"), class: "text-accent underline underline-offset-2" %>
+    </p>
+  <% else %>
+    <dl class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <% names.each do |name| %>
+        <div class="flex min-w-0 flex-col gap-1">
+          <dt class="flex items-center gap-2 text-sm font-semibold">
+            <span class="size-2.5 shrink-0 rounded-sm <%= swatches[name] %>" aria-hidden="true"></span>
+            <%= t("attributions.#{name}") %>
+          </dt>
+          <dd class="figure-sm"><%= number_to_percentage(result.percent(name), precision: 0) %></dd>
+          <dd class="text-sm text-ink-muted tabular"><%= pluralize(result.counts[name], "PR") %></dd>
+        </div>
+      <% end %>
+    </dl>
+
+    <%= line_chart names.map { |name| { name: t("attributions.#{name}"), data: labels.zip(result.series[name].values) } },
+          height: "180px", points: false, curve: false, discrete: true, colors: names.map { colors[it] },
+          library: { plugins: { legend: { display: true, position: "bottom" },
+                                annotation: { annotations: category_scale_markers(annotations, bucket_dates, filters.granularity) } } } %>
+    <%= render "shared/events_line", events: annotations, filters: filters %>
+    <%= render "shared/chart_table", caption: "Merged PRs per attribution per #{filters.granularity}",
+          headers: [filters.granularity == :week ? "Week of" : "Day", *names.map { t("attributions.#{it}") }],
+          rows: labels.each_with_index.map { |label, index| [label, *names.map { result.series[it].values[index] }] },
+          events: annotations, filters: filters %>
+  <% end %>
+
+  <% if admin? %>
+    <p class="text-sm"><%= link_to "Attribution rules", settings_attribution_rules_path, class: "text-accent underline underline-offset-2" %></p>
+  <% end %>
+</section>

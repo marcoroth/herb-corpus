@@ -1,0 +1,26 @@
+<% latest = result.latest %>
+<% tile = { result:, previous:, annotations:, filters: } %>
+<% every_repository = filters.repository.nil? && ProviderConnection.tracked_repositories.many? %>
+<% smells_source = every_repository ? "each repository's latest report" : "the latest report" %>
+<div id="code-analysis" class="panel grid gap-px overflow-hidden bg-hairline p-0 xl:grid-cols-3">
+  <%= render "code_health/code_analysis_tile", **tile,
+        label: "Smells", definition: "Qlty's findings on main: duplication, or structure over a threshold. Lower is better",
+        value: ->(reading) { reading.smells }, format: ->(smells) { number_with_delimiter(smells) }, unit: nil, step: 1,
+        detail: (latest && "#{number_with_delimiter(latest.duplication_smells)} duplication, " \
+                           "#{number_with_delimiter(latest.structure_smells)} structure."),
+        more_evidence: (if listed_smells.positive?
+                          link_to "See #{pluralize(number_with_delimiter(listed_smells), "smell")} from #{smells_source}",
+                                  code_smells_path(filters.to_query.except(:attribution)),
+                                  class: "text-accent underline underline-offset-2"
+                        end) %>
+  <%= render "code_health/code_analysis_tile", **tile,
+        label: "Technical debt", definition: "Qlty's estimate of the time to fix every smell on main. Lower is better",
+        value: ->(reading) { reading.debt_hours }, format: ->(hours) { "#{number_with_delimiter(hours)} h" }, unit: "h",
+        step: 1, detail: nil %>
+  <%= render "code_health/code_analysis_tile", **tile,
+        label: "Complexity per 1,000 lines",
+        definition: "Cognitive complexity on main for every 1,000 lines of code. Lower is easier to follow",
+        value: ->(reading) { reading.complexity_per_1000_lines },
+        format: ->(density) { density ? number_with_precision(density, precision: 1) : "None" }, unit: nil, step: 0.5,
+        detail: nil %>
+</div>

@@ -1,0 +1,62 @@
+<% state = tile_state(provider: "jira", sample_size: result.completed_count) %>
+<% peak = result.statuses.map(&:median_hours).max.to_f %>
+
+<section id="time-in-status" class="panel flex flex-col gap-3" aria-labelledby="time-in-status-title">
+  <div>
+    <h2 id="time-in-status-title" class="text-md font-semibold">Time in status</h2>
+    <p class="text-sm text-ink-muted">Median time issues completed in this range spent in each status. Statuses come from Jira's history; the status an issue ended in is left out.</p>
+  </div>
+
+  <% case state %>
+  <% when :not_connected %>
+    <p class="text-sm text-ink-muted">
+      Connect Jira to see time in status.
+      <%= link_to "Open Settings", settings_provider_connections_path, class: "text-accent underline underline-offset-2" if admin? %>
+    </p>
+  <% when :empty %>
+    <p class="text-sm text-ink-muted">
+      No issues completed <%= between_dates(filters) %>.
+      <%= link_to "See the last 90 days", range_path("90d"), class: "text-accent underline underline-offset-2" %>
+    </p>
+  <% else %>
+    <% if result.count.zero? %>
+      <p class="text-sm text-ink-muted">
+        No issue completed <%= between_dates(filters) %> has status history.
+        <% if admin? %>
+          Reprocess all Jira events to fill it. For issues last updated more than
+          <%= ProviderEvent::RETENTION.in_days.to_i %> days ago, run the Jira backfill.
+          <%= link_to "Open Settings", settings_provider_connections_path, class: "text-accent underline underline-offset-2" %>
+        <% end %>
+      </p>
+    <% else %>
+      <table class="table-dense table-stack">
+        <thead>
+          <tr>
+            <th scope="col">Status</th>
+            <th scope="col">Median</th>
+            <th scope="col" class="w-full max-sm:hidden"><span class="sr-only">Relative median</span></th>
+            <th scope="col">Issues</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% result.statuses.each do |status| %>
+            <% few = too_few?(status.count) %>
+            <tr>
+              <td data-label="Status" class="break-words sm:whitespace-nowrap"><%= status.name %></td>
+              <td data-label="Median" class="tabular whitespace-nowrap <%= "text-ink-muted" if few %>"><%= format_duration(status.median_hours * 60) %></td>
+              <td class="max-sm:hidden" aria-hidden="true">
+                <span class="block h-2 rounded-r-sm bg-ink-muted" style="width: <%= peak.zero? ? 0 : (status.median_hours / peak * 100).round(1) %>%"></span>
+              </td>
+              <td data-label="Issues" class="tabular whitespace-nowrap">
+                <%= few ? "Based on #{pluralize(status.count, "issue")}" : status.count %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    <% end %>
+    <p class="text-sm">
+      <%= link_to "See #{pluralize(result.completed_count, "completed issue")}", issues_path(filters.to_query), class: "text-accent underline underline-offset-2" %>
+    </p>
+  <% end %>
+</section>

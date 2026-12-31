@@ -1,0 +1,66 @@
+<% peak = rows.map { it.pull_request.loc }.max.to_f %>
+<section id="largest-open-prs" class="flex flex-col gap-3" aria-labelledby="largest-open-prs-title">
+  <div>
+    <h2 id="largest-open-prs-title" class="text-md font-semibold">Largest open PRs</h2>
+    <% if rows.any? %>
+      <p class="text-sm text-ink-muted">
+        <%= rows.one? ? "The open PR" : "The #{rows.size} open PRs" %> with the most lines changed, drafts included. Bot PRs are left out.
+        Hotspots are the top <%= Metrics::Hotspots::TOP %> files on Code health for <%= date_range(filters.start_date, filters.end_date) %>.
+      </p>
+    <% end %>
+  </div>
+  <% if rows.empty? %>
+    <p class="panel text-sm text-ink-muted">No open PRs.</p>
+  <% else %>
+    <div class="panel p-0">
+      <table class="table-dense table-stack-lg">
+        <thead>
+          <tr>
+            <th scope="col">PR</th>
+            <th scope="col" class="lg:text-end">Lines changed</th>
+            <th scope="col">Open for</th>
+            <th scope="col">State</th>
+            <th scope="col">CI</th>
+            <th scope="col">Author</th>
+            <th scope="col">Hotspots</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% rows.each do |row| %>
+            <% pull_request = row.pull_request %>
+            <tr class="max-lg:grid max-lg:grid-cols-2 max-lg:gap-x-4 [&>td]:h-auto [&>td]:py-2 [&>td]:align-top lg:[&>td]:py-3">
+              <td class="break-words max-lg:col-span-2"><%= link_to_pull_request(pull_request) %></td>
+              <td data-label="Lines changed" class="lg:text-end">
+                <span class="inline-flex items-center gap-2">
+                  <span class="block w-16" aria-hidden="true">
+                    <span class="block h-2 rounded-r-sm bg-ink-muted" style="width: <%= peak.zero? ? 0 : (pull_request.loc / peak * 100).round(1) %>%"></span>
+                  </span>
+                  <span class="tabular font-medium lg:min-w-14 lg:text-end"><%= number_with_delimiter(pull_request.loc) %></span>
+                </span>
+                <span class="block tabular whitespace-nowrap text-ink-muted">+<%= number_with_delimiter(pull_request.additions.to_i) %> −<%= number_with_delimiter(pull_request.deletions.to_i) %></span>
+              </td>
+              <td data-label="Open for" class="whitespace-nowrap">
+                <span class="tabular"><%= duration_since(pull_request.opened_at) %></span>
+                <span class="block text-ink-muted">since <time datetime="<%= pull_request.opened_at.iso8601 %>"><%= pull_request.opened_at.strftime("%b %-d") %></time></span>
+              </td>
+              <td data-label="State"><%= state_pill(row.state) %></td>
+              <td data-label="CI" class="max-lg:empty:hidden"><%= ci_mark(row.ci) if row.ci %></td>
+              <td data-label="Author"><%= person_link(pull_request.author) %></td>
+              <td data-label="Hotspots" class="lg:whitespace-nowrap">
+                <% case row.hotspot_count %>
+                <% when nil %>
+                  <span class="text-ink-muted">No file data yet</span>
+                <% when 0 %>
+                  <span class="text-ink-muted">None</span>
+                <% else %>
+                  <%= link_to "Changes #{pluralize(row.hotspot_count, "hotspot")}", code_health_path(filters.to_query.merge(anchor: "hotspots")),
+                        class: "text-accent underline underline-offset-2" %>
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</section>
