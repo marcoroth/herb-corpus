@@ -256,6 +256,8 @@ stale = before["source"] == "gem" ? (expected_by_file.keys - accepted).sort : []
 
 regressions -= accepted
 
+unlisted = expected_path ? regressions.uniq.sort : []
+
 unless accepted.empty?
   puts
   puts Color.dim("#{pluralize(accepted.size, "change")} listed as intended in #{expected_path}")
@@ -268,7 +270,30 @@ unless stale.empty?
   stale.each { |file| puts "  #{file}" }
 end
 
-def markdown_report(before, after, parse, compile, regressions, worse, better, diagnostics, accepted, expected_by_file, stale, expected_path)
+UNLISTED_LIMIT = 20
+
+def expectation_entries(files)
+  pull_request = ENV["GITHUB_REF"].to_s[%r{\Arefs/pull/(\d+)/}, 1] || "NUMBER"
+
+  files.first(UNLISTED_LIMIT).map { |file|
+    <<~YAML.gsub(/^(?=.)/, "  ")
+      - file: #{file}
+        reason: "TODO"
+        pull_request: #{pull_request}
+    YAML
+  }.join("\n")
+end
+
+unless unlisted.empty?
+  puts
+  puts Color.yellow("#{pluralize(unlisted.size, "regression")} not listed in #{expected_path}")
+  puts "If intended, add the following. Otherwise runs on main fail."
+  puts
+  puts expectation_entries(unlisted)
+  puts Color.dim("  ... and #{unlisted.size - UNLISTED_LIMIT} more") if unlisted.size > UNLISTED_LIMIT
+end
+
+def markdown_report(before, after, parse, compile, regressions, worse, better, diagnostics, accepted, expected_by_file, stale, unlisted, expected_path)
   fixed = parse["lost"] + compile["lost"]
   verdicts_unchanged = regressions.empty? && fixed.empty? && better.empty?
   no_changes = verdicts_unchanged && diagnostics.empty?
@@ -304,6 +329,19 @@ def markdown_report(before, after, parse, compile, regressions, worse, better, d
 
   out << ""
   out << "Measured over #{pluralize(after["files"], "template")} from [`herb-corpus`](https://github.com/marcoroth/herb-corpus)."
+
+  unless unlisted.empty?
+    out << ""
+    out << "> [!WARNING]"
+    out << "> #{pluralize(unlisted.size, "regression")} not listed in `#{expected_path}`. " \
+           "If intended, add the following. Otherwise runs on `main` fail after the merge, " \
+           "also when this pull request has the `corpus-accept-regressions` label."
+    out << ">"
+    out << "> ```yaml"
+    expectation_entries(unlisted).each_line(chomp: true) { |line| out << "> #{line}".rstrip }
+    out << "> ```"
+    out << ">" << "> _… and #{unlisted.size - UNLISTED_LIMIT} more._" if unlisted.size > UNLISTED_LIMIT
+  end
 
   unless stale.empty?
     out << ""
@@ -427,7 +465,7 @@ def markdown_report(before, after, parse, compile, regressions, worse, better, d
 end
 
 if markdown_path
-  File.write(markdown_path, markdown_report(before, after, parse, compile, regressions, worse, better, diagnostics, accepted, expected_by_file, stale, expected_path))
+  File.write(markdown_path, markdown_report(before, after, parse, compile, regressions, worse, better, diagnostics, accepted, expected_by_file, stale, unlisted, expected_path))
   warn "Wrote #{markdown_path}"
 end
 
