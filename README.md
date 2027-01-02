@@ -193,7 +193,7 @@ than only by opening a pull request:
 | `bin/corpus` | management CLI — clone, update, drift, extract, stats, measure, performance |
 | `bin/check` | consistency checks across `.gitmodules`, `corpus.yml`, and `erb/MANIFEST.json` |
 | `bin/measure-herb` | measure one Herb version against the corpus |
-| `bin/diff-runs` | compare two measurement runs |
+| `bin/diff-runs` | compare two measurement runs, down to the changed diagnostics |
 | `bin/measure-action-view` | compare one Herb version with Erubi using Rails main's production configuration |
 | `bin/diff-performance-runs` | compare two normalized ActionView performance runs |
 | `bin/drift-report` | turn `corpus drift --json` into step outputs and annotations |
@@ -1227,6 +1227,10 @@ Three things make the comparison trustworthy:
   and two runs cannot silently disagree about what they counted.
 - **Runs record their corpus commit.** `measure` refuses to diff runs taken over different corpus
   states, where a "newly failing" file might simply be a file that did not exist before.
+
+Every run also records its diagnostics with their position and message. The comparison lists the
+templates and lines that gained or lost a diagnostic, and those where only its message changed, even
+if the totals stay the same. Runs measured before this was recorded are compared by their totals only.
 
 `.github/workflows/measure.yml` tracks released versions weekly. Herb's own CI runs
 `bin/measure-herb --gem-path .` against the last release on every pull request and fails on
