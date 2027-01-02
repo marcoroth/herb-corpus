@@ -221,6 +221,23 @@ end
 
 diagnostics = (results.file_diagnostics || {}).to_h { |path, list| [relative.call(path), list] }
 
+def record_diagnostic(diagnostic, path, root)
+  recorded = diagnostic.to_h.transform_keys(&:to_s).slice("name", "line", "column", "message")
+  message = recorded["message"].to_s.scrub
+
+  if recorded["line"].nil? && (prefix = message.match(/\A#{Regexp.escape(path)}:(\d+):(\d+) - /))
+    recorded["line"] = prefix[1].to_i
+    recorded["column"] = prefix[2].to_i
+    message = prefix.post_match
+  end
+
+  recorded.merge("message" => message.gsub("#{root}/", ""))
+end
+
+recorded_diagnostics = (results.file_diagnostics || {}).to_h do |path, list|
+  [relative.call(path), Array(list).map { |diagnostic| record_diagnostic(diagnostic, path.to_s, options[:root]) }]
+end
+
 by_status = {}
 
 (PARSE_STATUSES + COMPILE_STATUSES).each do |status|
@@ -276,7 +293,8 @@ report = {
   "timeout_rechecks" => timeout_rechecks.transform_keys(&relative).sort.to_h,
   "parse_failing" => parse_failing.sort.to_h,
   "compile_failing" => compile_failing.sort.to_h,
-  "line_drift" => line_drift.sort.to_h
+  "line_drift" => line_drift.sort.to_h,
+  "diagnostics" => recorded_diagnostics.sort.to_h
 }
 
 json = JSON.pretty_generate(report)

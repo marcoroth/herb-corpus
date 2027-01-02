@@ -10,6 +10,7 @@ require "optparse"
 require "set"
 require "yaml"
 
+require_relative "../lib/diagnostic_comparison"
 require_relative "../lib/pluralize"
 
 include Pluralize
@@ -147,6 +148,13 @@ end
 parse = changes(before, after, "parse_failing")
 compile = changes(before, after, "compile_failing")
 diagnostics = diagnostic_changes(before, after)
+comparison = DiagnosticComparison.new(before, after)
+
+DIAGNOSTIC_TITLES = {
+  gained: ->(count) { pluralize(count, "new diagnostic") },
+  lost: ->(count) { "#{pluralize(count, "diagnostic")} no longer reported" },
+  reworded: ->(count) { "#{pluralize(count, "diagnostic")} reworded" }
+}.freeze
 
 left = describe(before)
 right = describe(after)
@@ -193,6 +201,18 @@ unless diagnostics.empty?
   puts Color.dim("  ... and #{diagnostics.size - 20} more") if diagnostics.size > 20
 end
 
+comparison.lists.each do |kind, name, entries|
+  puts "\n#{Color.yellow("#{name}: #{DIAGNOSTIC_TITLES[kind].call(entries.size)}")}"
+
+  comparison.sample(entries, 20).each do |entry|
+    puts "  #{entry.location}"
+    puts Color.dim("    before: #{comparison.shorten(entry.previous_message)}") if entry.previous_message
+    puts Color.dim("    #{"after:  " if entry.previous_message}#{comparison.shorten(entry.message)}")
+  end
+
+  puts Color.dim("  ... and #{entries.size - 20} more") if entries.size > 20
+end
+
 worse = (parse["changed"] + compile["changed"]).select { |_, from, to| worsened?(from, to) }
 better = (parse["changed"] + compile["changed"]).reject { |_, from, to| worsened?(from, to) }
 
@@ -217,10 +237,10 @@ end
 
 if sections.all? { |entries, _, _| entries.empty? }
   puts(
-    if diagnostics.empty?
+    if diagnostics.empty? && comparison.empty?
       "\n#{Color.green("No change in outcomes.")}"
     else
-      "\n#{Color.yellow("No file changed verdict, but diagnostic counts moved (see above).")}"
+      "\n#{Color.yellow("No file changed verdict, but the diagnostics did (see above).")}"
     end
   )
 end
@@ -293,10 +313,51 @@ unless unlisted.empty?
   puts Color.dim("  ... and #{unlisted.size - UNLISTED_LIMIT} more") if unlisted.size > UNLISTED_LIMIT
 end
 
-def markdown_report(before, after, parse, compile, regressions, worse, better, diagnostics, accepted, expected_by_file, stale, unlisted, expected_path)
+MAX_REPORT_LENGTH = 65_000
+
+def diagnostic_details(comparison, kind, name, entries)
+  sampled = comparison.sample(entries)
+  lines = ["", "<details><summary><code>#{name}</code>: #{DIAGNOSTIC_TITLES[kind].call(entries.size)}</summary>", ""]
+  lines.concat(sampled.map { |entry| comparison.markdown_entry(entry) })
+
+  if sampled.size < entries.size
+    lines << "" << "_Showing #{sampled.size} of #{entries.size}, spread over as many apps as possible._"
+  end
+
+  lines << "" << "</details>"
+end
+
+def insert_diagnostic_details(out, index, comparison)
+  length = out.join("\n").length
+  details = []
+  omitted = []
+
+  comparison.lists.each do |kind, name, entries|
+    lines = diagnostic_details(comparison, kind, name, entries)
+    size = lines.sum { |line| line.length + 1 }
+
+    if length + size + 500 > MAX_REPORT_LENGTH
+      omitted << name unless omitted.include?(name)
+    else
+      length += size
+      details.concat(lines)
+    end
+  end
+
+  unless omitted.empty?
+    shown = omitted.first(5).map { |name| "`#{name}`" }
+    shown << "#{omitted.size - 5} more" if omitted.size > 5
+
+    details << "" << "Some templates for #{shown.join(", ")} don't fit into this comment. The `corpus-runs` artifact lists all of them."
+  end
+
+  out.insert(index, *details)
+end
+
+def markdown_report(before, after, parse, compile, regressions, worse, better, diagnostics, comparison, accepted, expected_by_file, stale, unlisted, expected_path)
   fixed = parse["lost"] + compile["lost"]
   verdicts_unchanged = regressions.empty? && fixed.empty? && better.empty?
-  no_changes = verdicts_unchanged && diagnostics.empty?
+  no_changes = verdicts_unchanged && diagnostics.empty? && comparison.empty?
 
   out = []
 
@@ -388,6 +449,8 @@ def markdown_report(before, after, parse, compile, regressions, worse, better, d
     out << "</details>"
   end
 
+  details_index = out.size
+
   render = lambda do |title, files, source, key, limit|
     next if files.empty?
 
@@ -461,11 +524,13 @@ def markdown_report(before, after, parse, compile, regressions, worse, better, d
 
   out << ""
 
+  insert_diagnostic_details(out, details_index, comparison)
+
   out.join("\n")
 end
 
 if markdown_path
-  File.write(markdown_path, markdown_report(before, after, parse, compile, regressions, worse, better, diagnostics, accepted, expected_by_file, stale, unlisted, expected_path))
+  File.write(markdown_path, markdown_report(before, after, parse, compile, regressions, worse, better, diagnostics, comparison, accepted, expected_by_file, stale, unlisted, expected_path))
   warn "Wrote #{markdown_path}"
 end
 
